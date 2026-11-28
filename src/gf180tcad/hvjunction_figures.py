@@ -62,12 +62,13 @@ PREDICTION_RECORDS = (
     "big",
     "bigx",
     "big2",
+    "swap",
     "family",
     "family3",
 )
 #: The records of the ring-sense structures with ring 1 held at 0 V, a later one replacing an
 #: earlier one case by case; never merged with the prediction records.
-P5_RECORDS = ("p5", "p5b", "p5c", "p5d")
+P5_RECORDS = ("p5", "p5b", "p5c", "p5d", "p5e")
 #: Every record: the prediction records, the check cases, the 1D diodes and the Charon cases.
 RECORDS = (*PREDICTION_RECORDS, *P5_RECORDS, "checks", "diodes", "charon-firstpass", "charon")
 #: The text of a value whose record or case is not committed.

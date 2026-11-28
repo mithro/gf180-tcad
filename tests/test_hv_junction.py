@@ -54,12 +54,14 @@ SWEEP_RECORDS = (
     "big",
     "bigx",
     "big2",
+    "swap",
     "family",
     "family3",
     "p5",
     "p5b",
     "p5c",
     "p5d",
+    "p5e",
     "checks",
     "radius",
 )
@@ -77,6 +79,7 @@ PREDICTION_RECORDS = (
     "big",
     "bigx",
     "big2",
+    "swap",
     "family",
     "family3",
 )

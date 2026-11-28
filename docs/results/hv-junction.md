@@ -506,7 +506,6 @@ next section.
 | NAM2_12 | {{ hvj_NAM2_12_AL_edge }} | {{ hvj_NAM2_12_AnL_edge }} | {{ hvj_NAM2_12_AnL_corner }} | {{ hvj_NAM2_12_AnD_edge }} |
 | NAM2_12b | {{ hvj_NAM2_12b_AL_edge }} | {{ hvj_NAM2_12b_AnL_edge }} | {{ hvj_NAM2_12b_AnL_corner }} | {{ hvj_NAM2_12b_AnD_edge }} |
 | NAM2_6 | {{ hvj_NAM2_6_AL_edge }} | {{ hvj_NAM2_6_AnL_edge }} | {{ hvj_NAM2_6_AnL_corner }} | {{ hvj_NAM2_6_AnD_edge }} |
-| NAM2_9 | {{ hvj_NAM2_9_AL_edge }} | {{ hvj_NAM2_9_AnL_edge }} | {{ hvj_NAM2_9_AnL_corner }} | {{ hvj_NAM2_9_AnD_edge }} |
 ~~~
 
 ### Field plates
@@ -535,6 +534,7 @@ plates are plotted against their length in {numref}`fig-hvj-plates-graph`.
 | NM12 | {{ hvj_NM12_AL_edge }} | {{ hvj_NM12_BL_edge }} | {{ hvj_NM12_BL_corner }} | {{ hvj_NM12_BD_edge }} |
 | NM1_10 | {{ hvj_NM1_10_AL_edge }} | {{ hvj_NM1_10_BL_edge }} | {{ hvj_NM1_10_BL_corner }} | {{ hvj_NM1_10_BD_edge }} |
 | NM1_15 | {{ hvj_NM1_15_AL_edge }} | {{ hvj_NM1_15_BL_edge }} | {{ hvj_NM1_15_BL_corner }} | {{ hvj_NM1_15_BD_edge }} |
+| NM1_1p5 | {{ hvj_NM1_1p5_AL_edge }} | {{ hvj_NM1_1p5_BL_edge }} | {{ hvj_NM1_1p5_BL_corner }} | {{ hvj_NM1_1p5_BD_edge }} |
 | NM1_3 | {{ hvj_NM1_3_AL_edge }} | {{ hvj_NM1_3_BL_edge }} | {{ hvj_NM1_3_BL_corner }} | {{ hvj_NM1_3_BD_edge }} |
 | NM1_6 | {{ hvj_NM1_6_AL_edge }} | {{ hvj_NM1_6_BL_edge }} | {{ hvj_NM1_6_BL_corner }} | {{ hvj_NM1_6_BD_edge }} |
 | NM1_6C0 | {{ hvj_NM1_6C0_AL_edge }} | {{ hvj_NM1_6C0_BL_edge }} | {{ hvj_NM1_6C0_BL_corner }} | {{ hvj_NM1_6C0_BD_edge }} |
@@ -544,8 +544,8 @@ plates are plotted against their length in {numref}`fig-hvj-plates-graph`.
 | NM1_6c | {{ hvj_NM1_6c_AL_edge }} | {{ hvj_NM1_6c_BL_edge }} | {{ hvj_NM1_6c_BL_corner }} | {{ hvj_NM1_6c_BD_edge }} |
 | NM2_12 | {{ hvj_NM2_12_AL_edge }} | {{ hvj_NM2_12_BL_edge }} | {{ hvj_NM2_12_BL_corner }} | {{ hvj_NM2_12_BD_edge }} |
 | NM2_12b | {{ hvj_NM2_12b_AL_edge }} | {{ hvj_NM2_12b_BL_edge }} | {{ hvj_NM2_12b_BL_corner }} | {{ hvj_NM2_12b_BD_edge }} |
+| NM2_3 | {{ hvj_NM2_3_AL_edge }} | {{ hvj_NM2_3_BL_edge }} | {{ hvj_NM2_3_BL_corner }} | {{ hvj_NM2_3_BD_edge }} |
 | NM2_6 | {{ hvj_NM2_6_AL_edge }} | {{ hvj_NM2_6_BL_edge }} | {{ hvj_NM2_6_BL_corner }} | {{ hvj_NM2_6_BD_edge }} |
-| NM2_9 | {{ hvj_NM2_9_AL_edge }} | {{ hvj_NM2_9_BL_edge }} | {{ hvj_NM2_9_BL_corner }} | {{ hvj_NM2_9_BD_edge }} |
 | NP1 | {{ hvj_NP1_AL_edge }} | {{ hvj_NP1_BL_edge }} | {{ hvj_NP1_BL_corner }} | {{ hvj_NP1_BD_edge }} |
 | NP2 | {{ hvj_NP2_AL_edge }} | {{ hvj_NP2_BL_edge }} | {{ hvj_NP2_BL_corner }} | {{ hvj_NP2_BD_edge }} |
 | NP4 | {{ hvj_NP4_AL_edge }} | {{ hvj_NP4_BL_edge }} | {{ hvj_NP4_BL_corner }} | {{ hvj_NP4_BD_edge }} |
@@ -591,15 +591,15 @@ record. Its cases are never mixed with the floating-ring cases of {numref}`tab-h
 
 | Structure | AL | BL | BD |
 |---|---|---|---|
-| NAR1S12 | {{ hvj_p5_NAR1S12_AL_edge }} | {{ hvj_p5_NAR1S12_BL_edge }} | {{ hvj_p5_NAR1S12_BD_edge }} |
 | NAR1S2 | {{ hvj_p5_NAR1S2_AL_edge }} | {{ hvj_p5_NAR1S2_BL_edge }} | {{ hvj_p5_NAR1S2_BD_edge }} |
 | NAR1S3 | {{ hvj_p5_NAR1S3_AL_edge }} | {{ hvj_p5_NAR1S3_BL_edge }} | {{ hvj_p5_NAR1S3_BD_edge }} |
+| NAR1S4 | {{ hvj_p5_NAR1S4_AL_edge }} | {{ hvj_p5_NAR1S4_BL_edge }} | {{ hvj_p5_NAR1S4_BD_edge }} |
 | NAR1S5 | {{ hvj_p5_NAR1S5_AL_edge }} | {{ hvj_p5_NAR1S5_BL_edge }} | {{ hvj_p5_NAR1S5_BD_edge }} |
 | NAR1S6p5 | {{ hvj_p5_NAR1S6p5_AL_edge }} | {{ hvj_p5_NAR1S6p5_BL_edge }} | {{ hvj_p5_NAR1S6p5_BD_edge }} |
 | NAR1S8 | {{ hvj_p5_NAR1S8_AL_edge }} | {{ hvj_p5_NAR1S8_BL_edge }} | {{ hvj_p5_NAR1S8_BD_edge }} |
-| NR1S12 | {{ hvj_p5_NR1S12_AL_edge }} | {{ hvj_p5_NR1S12_BL_edge }} | {{ hvj_p5_NR1S12_BD_edge }} |
 | NR1S2 | {{ hvj_p5_NR1S2_AL_edge }} | {{ hvj_p5_NR1S2_BL_edge }} | {{ hvj_p5_NR1S2_BD_edge }} |
 | NR1S3 | {{ hvj_p5_NR1S3_AL_edge }} | {{ hvj_p5_NR1S3_BL_edge }} | {{ hvj_p5_NR1S3_BD_edge }} |
+| NR1S4 | {{ hvj_p5_NR1S4_AL_edge }} | {{ hvj_p5_NR1S4_BL_edge }} | {{ hvj_p5_NR1S4_BD_edge }} |
 | NR1S5 | {{ hvj_p5_NR1S5_AL_edge }} | {{ hvj_p5_NR1S5_BL_edge }} | {{ hvj_p5_NR1S5_BD_edge }} |
 | NR1S5b | {{ hvj_p5_NR1S5b_AL_edge }} | {{ hvj_p5_NR1S5b_BL_edge }} | {{ hvj_p5_NR1S5b_BD_edge }} |
 | NR1S6p5 | {{ hvj_p5_NR1S6p5_AL_edge }} | {{ hvj_p5_NR1S6p5_BL_edge }} | {{ hvj_p5_NR1S6p5_BD_edge }} |
@@ -612,9 +612,9 @@ record. Its cases are never mixed with the floating-ring cases of {numref}`tab-h
 
 | Structure | AL | BL | BL corner | BD |
 |---|---|---|---|---|
-| NAR1S12 | {{ hvj_NAR1S12_AL_edge }} | {{ hvj_NAR1S12_BL_edge }} | {{ hvj_NAR1S12_BL_corner }} | {{ hvj_NAR1S12_BD_edge }} |
 | NAR1S2 | {{ hvj_NAR1S2_AL_edge }} | {{ hvj_NAR1S2_BL_edge }} | {{ hvj_NAR1S2_BL_corner }} | {{ hvj_NAR1S2_BD_edge }} |
 | NAR1S3 | {{ hvj_NAR1S3_AL_edge }} | {{ hvj_NAR1S3_BL_edge }} | {{ hvj_NAR1S3_BL_corner }} | {{ hvj_NAR1S3_BD_edge }} |
+| NAR1S4 | {{ hvj_NAR1S4_AL_edge }} | {{ hvj_NAR1S4_BL_edge }} | {{ hvj_NAR1S4_BL_corner }} | {{ hvj_NAR1S4_BD_edge }} |
 | NAR1S5 | {{ hvj_NAR1S5_AL_edge }} | {{ hvj_NAR1S5_BL_edge }} | {{ hvj_NAR1S5_BL_corner }} | {{ hvj_NAR1S5_BD_edge }} |
 | NAR1S6p5 | {{ hvj_NAR1S6p5_AL_edge }} | {{ hvj_NAR1S6p5_BL_edge }} | {{ hvj_NAR1S6p5_BL_corner }} | {{ hvj_NAR1S6p5_BD_edge }} |
 | NAR1S8 | {{ hvj_NAR1S8_AL_edge }} | {{ hvj_NAR1S8_BL_edge }} | {{ hvj_NAR1S8_BL_corner }} | {{ hvj_NAR1S8_BD_edge }} |
@@ -626,9 +626,9 @@ record. Its cases are never mixed with the floating-ring cases of {numref}`tab-h
 | NAR3_2 | {{ hvj_NAR3_2_AL_edge }} | {{ hvj_NAR3_2_BL_edge }} | {{ hvj_NAR3_2_BL_corner }} | {{ hvj_NAR3_2_BD_edge }} |
 | NAR3_2b | {{ hvj_NAR3_2b_AL_edge }} | {{ hvj_NAR3_2b_BL_edge }} | {{ hvj_NAR3_2b_BL_corner }} | {{ hvj_NAR3_2b_BD_edge }} |
 | NAR5_2 | {{ hvj_NAR5_2_AL_edge }} | {{ hvj_NAR5_2_BL_edge }} | {{ hvj_NAR5_2_BL_corner }} | {{ hvj_NAR5_2_BD_edge }} |
-| NR1S12 | {{ hvj_NR1S12_AL_edge }} | {{ hvj_NR1S12_BL_edge }} | {{ hvj_NR1S12_BL_corner }} | {{ hvj_NR1S12_BD_edge }} |
 | NR1S2 | {{ hvj_NR1S2_AL_edge }} | {{ hvj_NR1S2_BL_edge }} | {{ hvj_NR1S2_BL_corner }} | {{ hvj_NR1S2_BD_edge }} |
 | NR1S3 | {{ hvj_NR1S3_AL_edge }} | {{ hvj_NR1S3_BL_edge }} | {{ hvj_NR1S3_BL_corner }} | {{ hvj_NR1S3_BD_edge }} |
+| NR1S4 | {{ hvj_NR1S4_AL_edge }} | {{ hvj_NR1S4_BL_edge }} | {{ hvj_NR1S4_BL_corner }} | {{ hvj_NR1S4_BD_edge }} |
 | NR1S5 | {{ hvj_NR1S5_AL_edge }} | {{ hvj_NR1S5_BL_edge }} | {{ hvj_NR1S5_BL_corner }} | {{ hvj_NR1S5_BD_edge }} |
 | NR1S5b | {{ hvj_NR1S5b_AL_edge }} | {{ hvj_NR1S5b_BL_edge }} | {{ hvj_NR1S5b_BL_corner }} | {{ hvj_NR1S5b_BD_edge }} |
 | NR1S6p5 | {{ hvj_NR1S6p5_AL_edge }} | {{ hvj_NR1S6p5_BL_edge }} | {{ hvj_NR1S6p5_BL_corner }} | {{ hvj_NR1S6p5_BD_edge }} |

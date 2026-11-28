@@ -124,11 +124,11 @@ case only when the record's `params_sha256` of that case is the hash of the para
 result, prints as a dash. So a record made before a change of the structures or the process
 never prints a superseded number, and the dashes show what a `rest` round has to cover.
 
-The order of the prediction records is `main`, `rest`, `rest2`, `rest3`, `mem`, `gaps`, `sharp`, `rest5`, `ring128` (six multi-ring cases in 128-bit), `big`, `bigx` and `big2` (the structures the half-slot die adds), `family`, `family3` (the family's sharp corners in 128-bit): a
+The order of the prediction records is `main`, `rest`, `rest2`, `rest3`, `mem`, `gaps`, `sharp`, `rest5`, `ring128` (six multi-ring cases in 128-bit), `big`, `bigx`, `big2` and `swap` (the structures the half-slot die adds), `family`, `family3` (the family's sharp corners in 128-bit): a
 case takes the row of the last of them that holds it. A further round needs its name added
 to `PREDICTION_RECORDS` in
 [`src/gf180tcad/hvjunction_figures.py`](../../src/gf180tcad/hvjunction_figures.py) and in
-[`tests/test_hv_junction.py`](../../tests/test_hv_junction.py). The records `p5`, `p5b`, `p5c` and `p5d` are their own
+[`tests/test_hv_junction.py`](../../tests/test_hv_junction.py). The records `p5`, `p5b`, `p5c`, `p5d` and `p5e` are their own
 set, read in that order. Their cases carry the names of ordinary cases with other parameters, so they are never merged
 with the others and have their own table. `charon-firstpass.json` holds six sections of the
 first doping family, against the `main.json` of commit 1b6e59f.
