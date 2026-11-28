@@ -16,6 +16,23 @@
   "sense": false,
   "term": 6.0
  },
+ "CVD2": {
+  "block": false,
+  "corner": 20.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 50.0,
+  "inset": 2.0,
+  "kind": "dnw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 6.0
+ },
  "CVN": {
   "block": false,
   "corner": 20.0,
@@ -39,6 +56,23 @@
   "dualgate": false,
   "gate": false,
   "half": 50.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 6.0
+ },
+ "CVN3": {
+  "block": false,
+  "corner": 20.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 25.0,
   "inset": 2.0,
   "kind": "nw",
   "lead_w": 6.0,
@@ -84,9 +118,94 @@
   "sense": false,
   "term": 11.0
  },
+ "CVNA3": {
+  "block": "ring",
+  "corner": 20.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 25.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": 0.6,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "CVNAb": {
+  "block": "ring",
+  "corner": 20.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 50.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": 0.6,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "CVNV": {
+  "block": false,
+  "corner": 20.0,
+  "dualgate": true,
+  "gate": false,
+  "half": 50.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 6.0
+ },
+ "CVNb": {
+  "block": false,
+  "corner": 20.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 100.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 6.0
+ },
  "DAo1": {
   "block": true,
   "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "dnw",
+  "lead_w": 6.0,
+  "nat_gap": -1.0,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "DAo1C0": {
+  "block": true,
+  "corner": 0.0,
   "dualgate": false,
   "gate": false,
   "half": 15.0,
@@ -120,6 +239,23 @@
   "sense": false,
   "term": 20.0
  },
+ "DAo1b": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "dnw",
+  "lead_w": 6.0,
+  "nat_gap": -1.0,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
  "DC0": {
   "block": true,
   "corner": 0.0,
@@ -132,6 +268,44 @@
   "nat_gap": null,
   "ncomp_w": 2.0,
   "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "DGM1": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": true,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "dnw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {
+   "m1": 6.0
+  },
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "DM1_10": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "dnw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {
+   "m1": 10.0
+  },
   "pwell_gap": null,
   "rings": [],
   "sense": false,
@@ -155,6 +329,63 @@
   "rings": [],
   "sense": false,
   "term": 20.0
+ },
+ "DM1_6b": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "dnw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {
+   "m1": 6.0
+  },
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "DPM12": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "dnw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {
+   "m1": 5.0,
+   "m2": 9.0,
+   "poly": 2.0
+  },
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "DT10": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "dnw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 10.0
  },
  "DT20": {
   "block": true,
@@ -190,6 +421,23 @@
   "sense": false,
   "term": 20.0
  },
+ "DT20c": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "dnw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
  "DT2p6": {
   "block": true,
   "corner": 8.0,
@@ -206,6 +454,40 @@
   "rings": [],
   "sense": false,
   "term": 2.6
+ },
+ "DT5": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "dnw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 5.0
+ },
+ "DW1p5": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "dnw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": 1.5,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
  },
  "NA0p6": {
   "block": true,
@@ -241,6 +523,74 @@
   "sense": false,
   "term": 20.0
  },
+ "NA0p6C0b": {
+  "block": true,
+  "corner": 0.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": 0.6,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "NA0p6C15": {
+  "block": true,
+  "corner": 15.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": 0.6,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "NA0p6C4": {
+  "block": true,
+  "corner": 4.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": 0.6,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "NA0p6L": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 30.0,
+  "nat_gap": 0.6,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
  "NA0p6T10": {
   "block": true,
   "corner": 8.0,
@@ -258,6 +608,40 @@
   "sense": false,
   "term": 10.0
  },
+ "NA0p6T5": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": 0.6,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 5.0
+ },
+ "NA0p6V": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": true,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": 0.6,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
  "NA0p6b": {
   "block": true,
   "corner": 8.0,
@@ -268,6 +652,74 @@
   "kind": "nw",
   "lead_w": 6.0,
   "nat_gap": 0.6,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "NA0p6c": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": 0.6,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "NA1": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": 1.0,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "NA2": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": 2.0,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "NA4": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": 4.0,
   "ncomp_w": 2.0,
   "plates": {},
   "pwell_gap": null,
@@ -294,6 +746,64 @@
   "sense": false,
   "term": 20.0
  },
+ "NAGM1b": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": true,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": 0.6,
+  "ncomp_w": 2.0,
+  "plates": {
+   "m1": 6.0
+  },
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "NAGM2": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": true,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": 0.6,
+  "ncomp_w": 2.0,
+  "plates": {
+   "m2": 6.0
+  },
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "NAM12": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": 0.6,
+  "ncomp_w": 2.0,
+  "plates": {
+   "m1": 5.0,
+   "m2": 9.0
+  },
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
  "NAM1_10": {
   "block": true,
   "corner": 8.0,
@@ -307,6 +817,25 @@
   "ncomp_w": 2.0,
   "plates": {
    "m1": 10.0
+  },
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "NAM1_15": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": 0.6,
+  "ncomp_w": 2.0,
+  "plates": {
+   "m1": 15.0
   },
   "pwell_gap": null,
   "rings": [],
@@ -351,6 +880,44 @@
   "sense": false,
   "term": 20.0
  },
+ "NAM1_6C0": {
+  "block": true,
+  "corner": 0.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": 0.6,
+  "ncomp_w": 2.0,
+  "plates": {
+   "m1": 6.0
+  },
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "NAM1_6b": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": 0.6,
+  "ncomp_w": 2.0,
+  "plates": {
+   "m1": 6.0
+  },
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
  "NAM2_12": {
   "block": true,
   "corner": 8.0,
@@ -368,6 +935,107 @@
   "pwell_gap": null,
   "rings": [],
   "sense": false,
+  "term": 20.0
+ },
+ "NAM2_12b": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": 0.6,
+  "ncomp_w": 2.0,
+  "plates": {
+   "m2": 12.0
+  },
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "NAM2_3": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": 0.6,
+  "ncomp_w": 2.0,
+  "plates": {
+   "m2": 3.0
+  },
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "NAM2_6": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": 0.6,
+  "ncomp_w": 2.0,
+  "plates": {
+   "m2": 6.0
+  },
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "NAR1S12": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": 0.6,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [
+   [
+    12.0,
+    2.0
+   ]
+  ],
+  "sense": true,
+  "term": 32.0
+ },
+ "NAR1S2": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": 0.6,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [
+   [
+    2.0,
+    2.0
+   ]
+  ],
+  "sense": true,
   "term": 20.0
  },
  "NAR1S3": {
@@ -391,6 +1059,50 @@
   ],
   "sense": true,
   "term": 20.0
+ },
+ "NAR1S3b": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": 0.6,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [
+   [
+    3.0,
+    2.0
+   ]
+  ],
+  "sense": true,
+  "term": 20.0
+ },
+ "NAR1S5": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": 0.6,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [
+   [
+    5.0,
+    2.0
+   ]
+  ],
+  "sense": true,
+  "term": 25.0
  },
  "NAR1S8": {
   "block": true,
@@ -436,6 +1148,108 @@
   "sense": false,
   "term": 20.0
  },
+ "NAR1_2b": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": 0.6,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [
+   [
+    2.0,
+    2.0
+   ]
+  ],
+  "sense": false,
+  "term": 20.0
+ },
+ "NAR1_3": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": 0.6,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [
+   [
+    3.0,
+    2.0
+   ]
+  ],
+  "sense": false,
+  "term": 20.0
+ },
+ "NAR2_2": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": 0.6,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [
+   [
+    2.0,
+    2.0
+   ],
+   [
+    2.5,
+    2.0
+   ]
+  ],
+  "sense": false,
+  "term": 25.0
+ },
+ "NAR3M1": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": 0.6,
+  "ncomp_w": 2.0,
+  "plates": {
+   "m1": 3.0
+  },
+  "pwell_gap": null,
+  "rings": [
+   [
+    2.0,
+    2.0
+   ],
+   [
+    2.5,
+    2.0
+   ],
+   [
+    3.0,
+    2.0
+   ]
+  ],
+  "sense": false,
+  "term": 30.0
+ },
  "NAR3_2": {
   "block": true,
   "corner": 8.0,
@@ -465,6 +1279,74 @@
   ],
   "sense": false,
   "term": 30.0
+ },
+ "NAR3_2b": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": 0.6,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [
+   [
+    2.0,
+    2.0
+   ],
+   [
+    2.5,
+    2.0
+   ],
+   [
+    3.0,
+    2.0
+   ]
+  ],
+  "sense": false,
+  "term": 30.0
+ },
+ "NAR5_2": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": 0.6,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [
+   [
+    2.0,
+    2.0
+   ],
+   [
+    2.5,
+    2.0
+   ],
+   [
+    3.0,
+    2.0
+   ],
+   [
+    3.5,
+    2.0
+   ],
+   [
+    4.0,
+    2.0
+   ]
+  ],
+  "sense": false,
+  "term": 40.0
  },
  "NC0": {
   "block": true,
@@ -500,9 +1382,77 @@
   "sense": false,
   "term": 20.0
  },
+ "NC0c": {
+  "block": true,
+  "corner": 0.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
  "NC15": {
   "block": true,
   "corner": 15.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "NC15b": {
+  "block": true,
+  "corner": 15.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "NC2": {
+  "block": true,
+  "corner": 2.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "NC4": {
+  "block": true,
+  "corner": 4.0,
   "dualgate": false,
   "gate": false,
   "half": 15.0,
@@ -536,6 +1486,44 @@
   "sense": false,
   "term": 20.0
  },
+ "NGM1b": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": true,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {
+   "m1": 6.0
+  },
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "NGM2": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": true,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {
+   "m2": 6.0
+  },
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
  "NGP4": {
   "block": true,
   "corner": 8.0,
@@ -555,6 +1543,40 @@
   "sense": false,
   "term": 20.0
  },
+ "NH10": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 10.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "NH35": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 35.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
  "NM1_10": {
   "block": true,
   "corner": 8.0,
@@ -568,6 +1590,25 @@
   "ncomp_w": 2.0,
   "plates": {
    "m1": 10.0
+  },
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "NM1_15": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {
+   "m1": 15.0
   },
   "pwell_gap": null,
   "rings": [],
@@ -631,6 +1672,25 @@
   "sense": false,
   "term": 20.0
  },
+ "NM1_6C0b": {
+  "block": true,
+  "corner": 0.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {
+   "m1": 6.0
+  },
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
  "NM1_6L": {
   "block": true,
   "corner": 8.0,
@@ -650,7 +1710,45 @@
   "sense": false,
   "term": 20.0
  },
+ "NM1_6V": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": true,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {
+   "m1": 6.0
+  },
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
  "NM1_6b": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {
+   "m1": 6.0
+  },
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "NM1_6c": {
   "block": true,
   "corner": 8.0,
   "dualgate": false,
@@ -682,6 +1780,44 @@
   "ncomp_w": 2.0,
   "plates": {
    "m2": 12.0
+  },
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "NM2_12b": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {
+   "m2": 12.0
+  },
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "NM2_3": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {
+   "m2": 3.0
   },
   "pwell_gap": null,
   "rings": [],
@@ -764,7 +1900,66 @@
   "sense": false,
   "term": 20.0
  },
+ "NP4b": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {
+   "poly": 4.0
+  },
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "NP6": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {
+   "poly": 6.0
+  },
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
  "NPM12": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {
+   "m1": 5.0,
+   "m2": 9.0,
+   "poly": 2.0
+  },
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "NPM12b": {
   "block": true,
   "corner": 8.0,
   "dualgate": false,
@@ -851,7 +2046,51 @@
   "sense": true,
   "term": 20.0
  },
+ "NR1S3b": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [
+   [
+    3.0,
+    2.0
+   ]
+  ],
+  "sense": true,
+  "term": 20.0
+ },
  "NR1S5": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [
+   [
+    5.0,
+    2.0
+   ]
+  ],
+  "sense": true,
+  "term": 25.0
+ },
+ "NR1S5b": {
   "block": true,
   "corner": 8.0,
   "dualgate": false,
@@ -961,6 +2200,50 @@
   "sense": false,
   "term": 20.0
  },
+ "NR1_2V": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": true,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [
+   [
+    2.0,
+    2.0
+   ]
+  ],
+  "sense": false,
+  "term": 20.0
+ },
+ "NR1_2b": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [
+   [
+    2.0,
+    2.0
+   ]
+  ],
+  "sense": false,
+  "term": 20.0
+ },
  "NR1_3": {
   "block": true,
   "corner": 8.0,
@@ -982,6 +2265,54 @@
   ],
   "sense": false,
   "term": 20.0
+ },
+ "NR1_5": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [
+   [
+    5.0,
+    2.0
+   ]
+  ],
+  "sense": false,
+  "term": 25.0
+ },
+ "NR2_2": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [
+   [
+    2.0,
+    2.0
+   ],
+   [
+    2.5,
+    2.0
+   ]
+  ],
+  "sense": false,
+  "term": 25.0
  },
  "NR3M1": {
   "block": true,
@@ -1135,6 +2466,66 @@
   "sense": false,
   "term": 30.0
  },
+ "NR3_2b": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [
+   [
+    2.0,
+    2.0
+   ],
+   [
+    2.5,
+    2.0
+   ],
+   [
+    3.0,
+    2.0
+   ]
+  ],
+  "sense": false,
+  "term": 30.0
+ },
+ "NR3_3": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [
+   [
+    3.0,
+    2.0
+   ],
+   [
+    3.5,
+    2.0
+   ],
+   [
+    4.0,
+    2.0
+   ]
+  ],
+  "sense": false,
+  "term": 32.0
+ },
  "NR4S": {
   "block": true,
   "corner": 8.0,
@@ -1262,6 +2653,57 @@
   "sense": false,
   "term": 1.0
  },
+ "NT10": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 10.0
+ },
+ "NT1b": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 1.0
+ },
+ "NT2": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 2.0
+ },
  "NT20": {
   "block": true,
   "corner": 8.0,
@@ -1313,6 +2755,23 @@
   "sense": false,
   "term": 20.0
  },
+ "NT20Vb": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": true,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
  "NT20b": {
   "block": true,
   "corner": 8.0,
@@ -1347,7 +2806,58 @@
   "sense": false,
   "term": 20.0
  },
+ "NT20d": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "NT3": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 3.0
+ },
  "NT5": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 5.0
+ },
+ "NT5b": {
   "block": true,
   "corner": 8.0,
   "dualgate": false,
@@ -1381,6 +2891,23 @@
   "sense": false,
   "term": 20.0
  },
+ "NW0V": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": true,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": 0.0,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
  "NW0b": {
   "block": true,
   "corner": 8.0,
@@ -1394,6 +2921,40 @@
   "ncomp_w": 2.0,
   "plates": {},
   "pwell_gap": 0.0,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "NW0c": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": 0.0,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "NW10": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": 10.0,
   "rings": [],
   "sense": false,
   "term": 20.0
@@ -1415,7 +2976,58 @@
   "sense": false,
   "term": 20.0
  },
+ "NW1p5b": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": 1.5,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "NW2": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": 2.0,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
  "NW3": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": 3.0,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "NW3b": {
   "block": true,
   "corner": 8.0,
   "dualgate": false,
@@ -1449,7 +3061,41 @@
   "sense": false,
   "term": 20.0
  },
+ "NW6b": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "nw",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": 6.0,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
  "OPEN": {
+  "block": true,
+  "corner": 8.0,
+  "dualgate": false,
+  "gate": false,
+  "half": 15.0,
+  "inset": 2.0,
+  "kind": "open",
+  "lead_w": 6.0,
+  "nat_gap": null,
+  "ncomp_w": 2.0,
+  "plates": {},
+  "pwell_gap": null,
+  "rings": [],
+  "sense": false,
+  "term": 20.0
+ },
+ "OPENb": {
   "block": true,
   "corner": 8.0,
   "dualgate": false,
