@@ -51,10 +51,15 @@ SWEEP_RECORDS = (
     "sharp",
     "rest5",
     "ring128",
+    "big",
+    "bigx",
+    "big2",
     "family",
     "family3",
     "p5",
     "p5b",
+    "p5c",
+    "p5d",
     "checks",
     "radius",
 )
@@ -69,6 +74,9 @@ PREDICTION_RECORDS = (
     "sharp",
     "rest5",
     "ring128",
+    "big",
+    "bigx",
+    "big2",
     "family",
     "family3",
 )
@@ -397,11 +405,13 @@ def test_p5_is_its_own_set(hf):
     0 V), so the p5 record is never read as a prediction record: no ordinary row has a p5
     case's parameters, and the page prints the p5 rows under their own keys."""
     p5, main = predict.p5_cases(), _main_cases()
-    assert set(p5) <= set(main) and hf.P5_RECORD not in hf.PREDICTION_RECORDS
+    assert set(p5) <= set(main) and not set(hf.P5_RECORDS) & set(hf.PREDICTION_RECORDS)
     assert all(_sha(p5[c]) != _sha(main[c]) for c in p5)
     assert sorted({c.split("|")[0] for c in p5}) == hf.p5_structures()
-    rows = _load("p5")["cases"] if "p5" in _present() else {}
-    want = {c: r for c, r in rows.items() if c in p5 and r["params_sha256"] == _sha(p5[c])}
+    want = {}
+    for name in hf.P5_RECORDS:
+        rows = _load(name)["cases"] if name in _present() else {}
+        want |= {c: r for c, r in rows.items() if c in p5 and r["params_sha256"] == _sha(p5[c])}
     assert hf.p5_cases() == want
     ordinary = hf.cases()
     assert all(

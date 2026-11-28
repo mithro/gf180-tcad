@@ -7,12 +7,12 @@ and four host modules of that experiment, loaded from their files: ``predict.py`
 sets), ``hvsite.py`` (the drawn structure as a cross-section), ``ionize.py`` (the ionisation
 integral) and ``profile1d.py`` (the sheet resistance and capacitance of a well profile).
 
-The prediction records are ``main``, ``rest``, ``rest2``, ``rest3``, ``mem`` and ``family``: a
-case takes the row of the last of them that holds it. A row is read only when its parameters are
-the ones ``predict.py`` gives now (the record's ``params_sha256``), so a record made before a
-change of the structures or the process never prints a superseded number. The record ``p5`` is
-its own set: its cases have the names of ordinary cases, with the first ring held at 0 V, and
-are never merged with them. A value whose record or case is not committed prints as a dash, and
+The prediction records are those of :data:`PREDICTION_RECORDS`: a case takes the row of the
+last of them that holds it. A row is read only when its parameters are the ones ``predict.py``
+gives now (the record's ``params_sha256``), so a record made before a change of the structures
+or the process never prints a superseded number. The ``p5`` records (:data:`P5_RECORDS`) are
+their own set: their cases have the names of ordinary cases, with the first ring held at 0 V,
+and are never merged with them. A value whose record or case is not committed prints as a dash, and
 its points are missing from the figures. The other records are ``checks``, ``diodes``,
 ``charon-firstpass`` and ``charon``.
 
@@ -59,13 +59,17 @@ PREDICTION_RECORDS = (
     "sharp",
     "rest5",
     "ring128",
+    "big",
+    "bigx",
+    "big2",
     "family",
     "family3",
 )
-#: The record of the ring-sense structures with ring 1 held at 0 V; never merged with the others.
-P5_RECORD = "p5"
+#: The records of the ring-sense structures with ring 1 held at 0 V, a later one replacing an
+#: earlier one case by case; never merged with the prediction records.
+P5_RECORDS = ("p5", "p5b", "p5c", "p5d")
 #: Every record: the prediction records, the check cases, the 1D diodes and the Charon cases.
-RECORDS = (*PREDICTION_RECORDS, P5_RECORD, "checks", "diodes", "charon-firstpass", "charon")
+RECORDS = (*PREDICTION_RECORDS, *P5_RECORDS, "checks", "diodes", "charon-firstpass", "charon")
 #: The text of a value whose record or case is not committed.
 MISSING = "—"
 
@@ -189,11 +193,15 @@ def p5_hashes() -> dict[str, str]:
 
 
 def p5_cases(root: Path = ROOT) -> dict[str, dict]:
-    """``{case name: its row}`` of the ``p5`` record, for the rows run with the parameters
-    ``predict.py`` gives now."""
-    got = records(root).get(P5_RECORD, {}).get("cases", {})
-    now = p5_hashes()
-    return {c: row for c, row in got.items() if row["params_sha256"] == now.get(c)}
+    """``{case name: its row}`` of the ``p5`` records, for the rows run with the parameters
+    ``predict.py`` gives now: the row of the last record of :data:`P5_RECORDS` that holds
+    it."""
+    got, now, out = records(root), p5_hashes(), {}
+    for name in P5_RECORDS:
+        for c, row in got.get(name, {}).get("cases", {}).items():
+            if row["params_sha256"] == now.get(c):
+                out[c] = row
+    return out
 
 
 def cases(root: Path = ROOT) -> dict[str, dict]:
