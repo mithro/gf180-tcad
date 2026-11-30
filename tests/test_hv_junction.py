@@ -29,6 +29,7 @@ import charon_deck
 import charon_mesh
 import charon_record
 import checks
+import edgecap
 import fieldline
 import hvsite
 import ionize
@@ -84,7 +85,7 @@ PREDICTION_RECORDS = (
     "family3",
 )
 CHARON_RECORDS = ("charon-firstpass", "charon")
-ALL_RECORDS = (*SWEEP_RECORDS, "diodes", "capacitance", *CHARON_RECORDS)
+ALL_RECORDS = (*SWEEP_RECORDS, "diodes", "capacitance", "edgecap", *CHARON_RECORDS)
 # The case the sandbox test reruns and its tolerance in volts. It is a case of the record
 # rest3, whose runs used the sweep code as it is now (later commits only reformatted it);
 # main.json's runs used an earlier ramp, which solves other bias points.
@@ -313,6 +314,42 @@ def test_capacitance_record_is_the_profiles():
     assert 0.96 <= min(doc["D"]["over_model"]) and max(doc["D"]["over_model"]) <= 1.03
 
 
+def test_edge_capacitance_record(hf):
+    """edgecap.json was written by edgecap.py as it is now. Its area part is what the 1D column
+    gives now, and lies within 6 % of the fitted depletion-approximation value at 0 V. The
+    electron and hole charges agree, and the two meshes agree within 3 %. The N-well's
+    perimeter capacitance is within 5 % of the diode model's at 0 V with the generated P-well
+    beside it (A) and at least 40 % under it in bare substrate (B); at 3 V, A is 16 % under
+    the model. The page prints the record's values."""
+    doc = json.loads((ROOT / "edgecap.json").read_text("utf-8"))
+    assert doc["pins"] == edgecap.pins() and doc["model"] == edgecap.MODEL
+    assert doc["bias_v"] == list(edgecap.BIAS_V) and set(doc["cases"]) == set(edgecap.CASES)
+    assert (doc["h_um"], doc["h_check_um"], doc["edge_um"]) == (edgecap.H, edgecap.H_CHECK, 8.0)
+    for name, row in doc["cases"].items():
+        assert row["mismatch"] < 1e-9, name
+        coarse = doc["check"][name]["perimeter_f_cm"]
+        assert row["perimeter_f_cm"] == pytest.approx(coarse, rel=0.03), name
+    area = edgecap.area(*edgecap.CASES["nw|BL"])
+    assert doc["cases"]["nw|BL"]["area_f_cm2"] == pytest.approx(list(area), rel=1e-6)
+    assert area[0] == pytest.approx(hf.well_anchors()["nw_c0"], rel=0.06)
+    over = {name: row["over_model"] for name, row in doc["cases"].items()}
+    assert over["nw|AL"][0] == pytest.approx(1.0, abs=0.05) and over["nw|BL"][0] < 0.6
+    assert over["nw|AL"][3] == pytest.approx(0.84, abs=0.01)
+    assert max(over["nw|BL"]) < 0.6 and max(over["nw|BD"]) < 0.6
+    assert over["dnw|AL"] == pytest.approx(over["dnw|BL"], abs=0.03)
+    subs = hf.substitutions()
+    for case in hf.EDGECAP_CASES:
+        well, process = case.split("|")
+        for bias in hf.EDGECAP_BIAS_V:
+            k = doc["bias_v"].index(bias)
+            row = doc["cases"][case]
+            assert (
+                subs[f"hvj_ec_{well}_{process}_{bias:.0f}"]
+                == f"{row['perimeter_f_cm'][k] * 1e11:.3f}"
+            )
+            assert subs[f"hvj_ec_{well}_model_{bias:.0f}"] == f"{row['model_f_cm'][k] * 1e11:.3f}"
+
+
 def _files_at(commit: str, files: dict[str, str]) -> None:
     """Each file of the experiment has the recorded sha256 at ``commit``, an ancestor of HEAD."""
     assert _git("cat-file", "-e", commit + "^{commit}").returncode == 0, commit
@@ -342,6 +379,9 @@ def test_record_pins_what_the_runs_used(name):
     pins = rec["pins"]
     if name == "capacitance":  # a host computation: test_capacitance_record_is_the_profiles
         assert pins == capacitance.pins()
+        return
+    if name == "edgecap":  # a host computation: test_edge_capacitance_record
+        assert pins == edgecap.pins()
         return
     if name == "diodes":
         assert rec["schema"] == 1 and pins["dirty"] is False

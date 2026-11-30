@@ -70,7 +70,12 @@ PREDICTION_RECORDS = (
 #: earlier one case by case; never merged with the prediction records.
 P5_RECORDS = ("p5", "p5b", "p5c", "p5d", "p5e")
 #: Every record: the prediction records, the check cases, the 1D diodes and the Charon cases.
-RECORDS = (*PREDICTION_RECORDS, *P5_RECORDS, "checks", "diodes", "charon-firstpass", "charon")
+RECORDS = (
+    *PREDICTION_RECORDS, *P5_RECORDS, "checks", "diodes", "charon-firstpass", "charon", "edgecap",
+)  # fmt: skip
+#: The cases and biases (V) of the edge capacitance record that the page prints.
+EDGECAP_CASES = ("nw|AL", "nw|BL", "dnw|AL", "dnw|BL")
+EDGECAP_BIAS_V = (0.0, 1.0, 3.0)
 #: The text of a value whose record or case is not committed.
 MISSING = "—"
 
@@ -429,7 +434,9 @@ def substitutions(root: Path = ROOT) -> dict[str, str]:
     :data:`CHARON_FIELDS`); ``hvj_nw_rs``, ``hvj_<well>_<c0|c10>[_model]`` and ``hvj_plane_<name>`` the anchors of
     :func:`well_anchors` (capacitances in fF/µm²); ``hvj_abut_pct`` how far the abutting
     junction lies above the published typical value; ``hvj_step_pair_pct`` the difference of
-    the two bias steps of :data:`STEP_PAIR`."""
+    the two bias steps of :data:`STEP_PAIR`; ``hvj_ec_<well>_<process>_<bias>`` the perimeter
+    capacitance of a case of the edge capacitance record (fF/µm), ``hvj_ec_<well>_model_<bias>``
+    the diode model's and ``hvj_ec_<well>_<process>_pct_<bias>`` their difference in percent."""
     recs = records(root)
     got = cases(root)
     names = {*current_cases(), *table_cases()}
@@ -466,6 +473,20 @@ def substitutions(root: Path = ROOT) -> dict[str, str]:
     out["hvj_step_pair_pct"] = (
         f"{100 * abs(coarse['bv_v'] / fine['bv_v'] - 1):.1f}" if ok else MISSING
     )
+    edge = recs.get("edgecap")
+    for case in EDGECAP_CASES:
+        well, process = case.split("|")
+        for bias in EDGECAP_BIAS_V:
+            row = edge and edge["cases"][case]
+            k = edge and edge["bias_v"].index(bias)
+            tag = f"{bias:.0f}"
+            # F/cm to fF/µm is a factor of 1e11
+            out[f"hvj_ec_{well}_{process}_{tag}"] = (
+                f"{row['perimeter_f_cm'][k] * 1e11:.3f}" if edge else MISSING)  # fmt: skip
+            out[f"hvj_ec_{well}_model_{tag}"] = (
+                f"{row['model_f_cm'][k] * 1e11:.3f}" if edge else MISSING)  # fmt: skip
+            out[f"hvj_ec_{well}_{process}_pct_{tag}"] = (
+                f"{100 * (row['over_model'][k] - 1):+.0f}" if edge else MISSING)  # fmt: skip
     p5 = p5_cases(root)
     for case in p5_hashes():
         out[p5_key(case)] = shown(p5.get(case))

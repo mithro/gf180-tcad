@@ -23,6 +23,7 @@ ionisation integral along a field line reaches 1. The records are in
 | [`profile1d.py`](profile1d.py) | Sheet resistance and capacitance of a well profile, for the doping anchors. |
 | [`diode1d.py`](diode1d.py) | Three abrupt 1D diodes. It runs inside the sandbox. |
 | [`capacitance.py`](capacitance.py) | Writes the N-well's capacitance under the two deep-layer assumptions, against the published model (host, numpy). |
+| [`edgecap.py`](edgecap.py) | Writes the perimeter capacitance of the N-well and deep N-well edges under each process assumption, against the published diode models (host, numpy and scipy). |
 | [`verify.py`](verify.py) | Reruns recorded cases and compares them with the records. |
 | [`run.py`](run.py) | Runs one script through [`tools/sandbox-run`](../../tools/sandbox-run) (8 GiB, one CPU) and gives a run's pins. |
 | [`batch.py`](batch.py) | Runs a case set, one container per case, and writes each case's pins. |
@@ -93,6 +94,9 @@ uv run --locked python experiments/hv-junction/checks.py record $W/diodes \
 
 # capacitance: the N-well's area capacitance with and without the deep P layer (host, a second)
 uv run --locked python experiments/hv-junction/capacitance.py results/hv-junction/capacitance.json
+
+# edgecap: the perimeter capacitance of the well edges (host, 16 processes, about four minutes)
+uv run --locked python experiments/hv-junction/edgecap.py results/hv-junction/edgecap.json
 
 # charon: cases of main on Charon (16 GiB each), compared with the committed DEVSIM record
 uv run --locked python experiments/hv-junction/charon_batch.py $W/charon2 $W/main-cases.json \

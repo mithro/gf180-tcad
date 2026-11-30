@@ -242,6 +242,57 @@ The published N-well breakdown voltage is 14 V typical and 10 V minimum
 ([electrical specification 5.5](https://gf180mcu-pdk.readthedocs.io/en/latest/analog/spice/elec_specs/elec_specs_5_5.html)).
 The family's abutting junction lies {{ hvj_abut_pct }} % above the typical value.
 
+### Perimeter capacitance
+
+The diode models also hold a perimeter capacitance, which the family was not fitted to. It is
+the one published low-bias quantity of the well edge, and it depends on what lies beside the
+well. {repo}`experiments/hv-junction/edgecap.py` computes it for the plain 20 µm termination
+of {numref}`fig-hvj-section`, {math:numref}`eq-hvj-perimeter`.
+
+$$
+C_p = C_s - C_a\,x_e
+$$ (eq-hvj-perimeter)
+
+where
+
+- $C_p$ is the perimeter capacitance, in fF/µm of edge;
+- $C_s$ is the capacitance of the whole section, in fF/µm of edge;
+- $C_a$ is the area capacitance of the column at the symmetry plane, in fF/µm²;
+- $x_e$ is the distance of the drawn well edge from the symmetry plane, 8 µm.
+
+No current flows in reverse bias, so the solve is Poisson's equation
+{math:numref}`eq-hvj-poisson` with the electrons at the well's potential and the holes at the
+substrate's. The capacitance is the change of the electron charge with the bias. The values
+are in {numref}`tab-hvj-edgecap`, under the process assumptions of {ref}`hvj-assumptions`.
+
+~~~{table} Perimeter capacitance (fF/µm) of the well edges: the diode model and the family.
+:name: tab-hvj-edgecap
+
+| Well | Bias (V) | Model | A | A against model (%) | B | B against model (%) |
+|---|---|---|---|---|---|---|
+| N-well | 0 | {{ hvj_ec_nw_model_0 }} | {{ hvj_ec_nw_AL_0 }} | {{ hvj_ec_nw_AL_pct_0 }} | {{ hvj_ec_nw_BL_0 }} | {{ hvj_ec_nw_BL_pct_0 }} |
+| N-well | 1 | {{ hvj_ec_nw_model_1 }} | {{ hvj_ec_nw_AL_1 }} | {{ hvj_ec_nw_AL_pct_1 }} | {{ hvj_ec_nw_BL_1 }} | {{ hvj_ec_nw_BL_pct_1 }} |
+| N-well | 3 | {{ hvj_ec_nw_model_3 }} | {{ hvj_ec_nw_AL_3 }} | {{ hvj_ec_nw_AL_pct_3 }} | {{ hvj_ec_nw_BL_3 }} | {{ hvj_ec_nw_BL_pct_3 }} |
+| Deep N-well | 0 | {{ hvj_ec_dnw_model_0 }} | {{ hvj_ec_dnw_AL_0 }} | {{ hvj_ec_dnw_AL_pct_0 }} | {{ hvj_ec_dnw_BL_0 }} | {{ hvj_ec_dnw_BL_pct_0 }} |
+| Deep N-well | 1 | {{ hvj_ec_dnw_model_1 }} | {{ hvj_ec_dnw_AL_1 }} | {{ hvj_ec_dnw_AL_pct_1 }} | {{ hvj_ec_dnw_BL_1 }} | {{ hvj_ec_dnw_BL_pct_1 }} |
+| Deep N-well | 3 | {{ hvj_ec_dnw_model_3 }} | {{ hvj_ec_dnw_AL_3 }} | {{ hvj_ec_dnw_AL_pct_3 }} | {{ hvj_ec_dnw_BL_3 }} | {{ hvj_ec_dnw_BL_pct_3 }} |
+~~~
+
+The model's values are `cjsw`, `mjsw` and `php` of `diode_nw2ps_06v0`, and `cjp`, `mjsw` and
+`php` of `diode_dw2ps`. Its slow and fast corners scale the capacitance by 10 % each way.
+
+At 0 V the N-well with a generated P-well beside it (A) meets the model, and the N-well in
+bare substrate (B) has about 0.6 of it. Within this model A is therefore the better-supported
+assumption for an N-well with nothing else drawn beside it. Under both assumptions the
+family's capacitance falls faster with the bias than the model's.
+
+The deep N-well's value is the same under A and B, because its P-well stays 1.5 µm away. It
+includes the P silicon above the deep N-well between the contact ring and the well edge. The
+layout of the foundry's perimeter diode is unpublished, so that part may differ.
+
+The model is the foundry's fit. The PDK publishes no measured capacitance of these diodes: the
+reference curves of its model tests are the model's own output.
+
 (hvj-assumptions)=
 
 ### P-well, deep P layer and oxide charge
@@ -859,6 +910,7 @@ of {numref}`fig-hvj-integral` are read from the main record.
 - **p5** holds the ring-sense structures with the first ring at 0 V. It is never merged with
   the others, because its cases carry the names of ordinary cases.
 - **checks** and **diodes** hold the cases of {ref}`hvj-checks`.
+- **capacitance** and **edgecap** hold the area and perimeter capacitances of {ref}`hvj-process`.
 - **charon-firstpass** and **charon** hold the cases of {ref}`hvj-charon`.
 
 A case is printed only when its record row was run with the parameters that
