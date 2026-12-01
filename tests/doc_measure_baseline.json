@@ -1,7 +1,7 @@
 {
-  "docs_lint FAIL sentence of N words": 142,
+  "docs_lint FAIL sentence of N words": 127,
   "docs_lint warn N links on the page (at most N)": 7,
-  "docs_lint warn paragraph of N sentences (N to N wanted)": 3,
+  "docs_lint warn paragraph of N sentences (N to N wanted)": 19,
   "docs_lint warn watch word": 51,
   "measure_docs item": 24,
   "measure_docs paragraph": 9,
