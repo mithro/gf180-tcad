@@ -1242,3 +1242,39 @@ def test_a_close_four_spaces_in_at_top_level_is_content(tmp_path):
     out = _run_page(tmp_path, "# T\n\n   ```\ncode\n    ```\n\nLONG\n")
     assert _sentence_lines(out) == []
     assert ":3: warn fence never closed: it runs to the end of the page" in out
+
+
+def test_a_sentence_starting_with_a_role_is_split_from_the_one_before(tmp_path):
+    """#229: two short sentences, the second opening with a role, are not one long sentence."""
+    page = (
+        "# T\n\nThe first sentence of this pair has exactly fifteen words in it and then it stops.\n"
+        "{repo}`data/process/nfet_05v0.toml` holds the second sentence of the pair, also fairly short.\n"
+    )
+    assert _sentence_lines(_run_page(tmp_path, page)) == []
+
+
+def test_a_sentence_starting_with_a_substitution_or_bold_is_split(tmp_path):
+    page = (
+        "# T\n\nThe first sentence of this pair has exactly fifteen words in it and then it stops.\n"
+        "{{ x_value }} is the value that the second sentence of the pair gives, fairly short.\n\n"
+        "**Locks.** The package set is pinned by the lock file and the image, which the build checks.\n"
+        "**The factor** is the second sentence here and it is short enough to pass the cap alone.\n"
+    )
+    assert _sentence_lines(_run_page(tmp_path, page)) == []
+
+
+def test_a_role_counts_as_its_text_or_one_word(tmp_path):
+    """#229: a role name is not a word; a term counts as its text; a substitution is one word."""
+    words_22 = " ".join(["word"] * 22)
+    ok = f"# T\n\n{words_22} {{term}}`flat band` {{{{ gf180mcu_models }}}}.\n"  # 22 + 2 + 1 = 25
+    assert _sentence_lines(_run_page(tmp_path, ok)) == []
+    over = (
+        f"# T\n\n{words_22} {{term}}`flat band <glossary>` and {{{{ gf180mcu_models }}}}.\n"  # 26
+    )
+    assert _sentence_lines(_run_page(tmp_path, over)) == ["3"]
+
+
+def test_a_long_sentence_after_a_role_still_fails(tmp_path):
+    """Negative control: splitting at a role does not hide a long sentence after it."""
+    page = "# T\n\nShort one.\n{repo}`x.toml` " + " ".join(["word"] * 26) + ".\n"
+    assert _sentence_lines(_run_page(tmp_path, page)) == ["3"]
