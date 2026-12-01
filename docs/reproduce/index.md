@@ -627,10 +627,18 @@ leaves the digest alone; a change to its data moves it. The digest covers every 
 input folder, so a rerun of any SPICE sweep, not only the C–V ones, moves it.
 
 The MOS capacitor folders and the mesh artefacts also read committed results, but record no
-`inputs` ([issue #192](https://github.com/mithro/gf180-tcad/issues/192)). Each of their jobs
-records its selected mesh spec and that spec's source file instead, and the 2D jobs add
-the mesh's sha256. The mesh artefacts record their source job and the sha256 of its mesh and
-C–V meta. The provenance records the calibration applied.
+`inputs`. Each reads one file of an input folder, and records what it took from that file. Each
+job records its mesh spec and the mesh-convergence file it came from, such as
+{repo}`selected.json <results/tcad/meshconv/moscap2d/nfet_05v0/selected.json>`. Each calibrated
+job records the sha256 of the calibration file it applied, and so does its folder's provenance.
+
+Two tests check those records against the committed files:
+{test}`tests/tcad/test_tcad_provenance.py::test_every_committed_job_used_the_committed_mesh_selection`
+and
+{test}`tests/tcad/test_tcad_provenance.py::test_committed_tree_applied_the_committed_calibration`.
+Each mesh artefact records its source job and the sha256 of that job's mesh and C–V meta,
+checked by {test}`tests/test_meshcut.py::test_committed_artefacts_match_their_jobs`. A job made
+from another mesh selection or calibration fails a test, so no whole-folder digest is needed.
 
 ```{figure} /_generated/reproduce/tcad-inputs-light.svg
 :name: fig-tcad-inputs
