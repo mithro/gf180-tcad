@@ -248,6 +248,59 @@ and the committed $n_i$ ({doc}`/limitations/index`). That rule holds at moderate
 fails in very heavily doped silicon ({ref}`Sze and Ng, ch. 1 <lit-sze>`). The gate of
 {numref}`fig-silicon-doping`, at {{ x_ngate_nfet }}, is such a region.
 
+There, Boltzmann statistics place the gate's Fermi level {{ x_degenerate_gate_nfet }} too low,
+an idealised example. {math:numref}`eq-silicon-degenerate` gives that offset
+({ref}`Sze and Ng, ch. 1 <lit-sze>`):
+
+$$
+\Delta E_F = V_t \left[ F_{1/2}^{-1}\!\left(\frac{n}{N_c}\right) - \ln\frac{n}{N_c} \right]
+$$ (eq-silicon-degenerate)
+
+where
+
+- $\Delta E_F$ is the Fermi–Dirac Fermi level minus the Boltzmann one, both measured from the
+  conduction-band edge, in V;
+- $V_t$ is the thermal voltage, {{ x_vt_tcad }} in the simulations, in V;
+- $n$ is the electron density, in cm⁻³;
+- $N_c$ is the effective density of states of the conduction band, in cm⁻³;
+- $F_{1/2}^{-1}$ is the inverse of the Fermi–Dirac integral of order ½, dimensionless.
+
+$N_c$ is {{ x_nc_si300 }} at 300 K<!-- number-ok: cited temperature -->, a textbook value by our
+arithmetic ({ref}`Wikipedia <lit-wikipedia-effective-mass>`). It comes from silicon's
+density-of-states mass ({ref}`display-values`). The simulations run at {{ x_t_tcad }}, so the example scales it with {math:numref}`eq-silicon-nc-temperature`
+({ref}`Ioffe archive <lit-ioffe>`):
+
+$$
+N_c(T) = N_c(300\ \mathrm{K}) \left(\frac{T}{300\ \mathrm{K}}\right)^{3/2}
+$$ (eq-silicon-nc-temperature)
+
+where
+
+- $N_c(T)$ is the effective density of states of the conduction band at $T$, in cm⁻³;
+- $T$ is the temperature, in K.
+
+At {{ x_t_tcad }} that gives {{ x_nc_si_tcad }}, an idealised example.
+{numref}`fig-silicon-degenerate` draws the offset against the electron density.
+
+```{figure} /_generated/explained/silicon-degenerate-light.svg
+:figclass: only-light
+:name: fig-silicon-degenerate
+:alt: A line on a log density axis that stays near zero at low density and rises steeply past a vertical line, with a dot on it at the gate doping.
+
+The Fermi–Dirac minus the Boltzmann Fermi level against the electron density, from
+{math:numref}`eq-silicon-degenerate` with $N_c$ and $V_t$ at the simulations' temperature. The
+vertical line is $N_c$; the dot is the nfet gate doping. All are idealised examples.
+```
+
+```{figure} /_generated/explained/silicon-degenerate-dark.svg
+:figclass: only-dark
+:alt: A line on a log density axis that stays near zero at low density and rises steeply past a vertical line, with a dot on it at the gate doping.
+
+The Fermi–Dirac minus the Boltzmann Fermi level against the electron density, from
+{math:numref}`eq-silicon-degenerate` with $N_c$ and $V_t$ at the simulations' temperature. The
+vertical line is $N_c$; the dot is the nfet gate doping. All are idealised examples.
+```
+
 The calibration absorbs that error in a shift of the gate voltage, one of its three parameters.
 The shift also takes up other offsets, and the fit sets it to {{ x_dv_fb_nfet_cal }}. The note
 on that parameter in {repo}`data/process/nfet_05v0.toml` says what it absorbs.
