@@ -33,42 +33,36 @@ BASELINE = Path(__file__).with_name("doc_measure_baseline.json")
 NOT_COUNTED = ("inline URL not in any footnote definition", "number with no marker")
 
 
-def _measure() -> Counter:
-    pages = [str(p) for p in source_pages()]
-    r = subprocess.run(
-        [sys.executable, "-I", str(TOOL), *pages], capture_output=True, text=True, check=False
-    )
-    assert r.returncode in (0, 1), r.stderr
-    counts: Counter = Counter()
-    for line in r.stdout.splitlines():
-        if line.endswith("file(s) measured") or any(k in line for k in NOT_COUNTED):
-            continue
-        m = re.search(r": (first sentence|sentence|paragraph|item|cell) \d+ words", line)
-        kind = m.group(1) if m else "footnote"
-        counts[f"measure_docs {kind}"] += 1
-    return counts
+def _measure_kind(line: str) -> str | None:
+    """The ceiling kind of one measure_docs.py output line, or None when it is not counted."""
+    if line.endswith("file(s) measured") or any(k in line for k in NOT_COUNTED):
+        return None
+    m = re.search(r": (first sentence|sentence|paragraph|item|cell) \d+ words", line)
+    return f"measure_docs {m.group(1) if m else 'footnote'}"
 
 
-def _lint() -> Counter:
-    pages = [str(p) for p in source_pages()]
-    r = subprocess.run(
-        [sys.executable, "-I", str(LINT), "--no-front-matter", *pages],
-        capture_output=True, text=True, check=False,
-    )  # fmt: skip
-    assert r.returncode in (0, 1), r.stderr
+def _lint_kind(line: str) -> str | None:
+    """The ceiling kind of one docs_lint.py output line, or None when it is not a finding."""
+    m = re.search(r": (FAIL|warn) (.*)$", line)
+    if not m:
+        return None
+    what = re.sub(r"\d+", "N", m.group(2)).split(":")[0]
+    return f"docs_lint {m.group(1)} {re.sub(r" '.*", '', what)}"
+
+
+def _run_counts(pages: list[str]) -> Counter:
+    """Both linters over ``pages``, counted by kind, the way the ceilings count them."""
     counts: Counter = Counter()
-    for line in (r.stdout + r.stderr).splitlines():
-        m = re.search(r": (FAIL|warn) (.*)$", line)
-        if not m:
-            continue
-        what = re.sub(r"\d+", "N", m.group(2)).split(":")[0]
-        what = re.sub(r" '.*", "", what)
-        counts[f"docs_lint {m.group(1)} {what}"] += 1
+    for tool, args, kind in ((TOOL, [], _measure_kind), (LINT, ["--no-front-matter"], _lint_kind)):
+        r = subprocess.run([sys.executable, "-I", str(tool), *args, *pages],
+                           capture_output=True, text=True, check=False)  # fmt: skip
+        assert r.returncode in (0, 1), r.stderr
+        counts.update(k for line in (r.stdout + r.stderr).splitlines() if (k := kind(line)))
     return counts
 
 
 def current() -> dict[str, int]:
-    return dict(sorted((_measure() + _lint()).items()))
+    return dict(sorted(_run_counts([str(p) for p in source_pages()]).items()))
 
 
 def test_measure_docs_selftest():
@@ -122,25 +116,10 @@ FILLED_IN_SKIPPED = ("links on the page",)
 
 
 def _page_findings(page: str) -> Counter:
-    """Every counted finding of both linters on one page, by kind (as the ceilings count them)."""
-    counts: Counter = Counter()
-    for tool, args in ((TOOL, []), (LINT, ["--no-front-matter"])):
-        r = subprocess.run([sys.executable, "-I", str(tool), *args, page],
-                           capture_output=True, text=True, check=False)  # fmt: skip
-        assert r.returncode in (0, 1), r.stderr
-        for line in r.stdout.splitlines():
-            if any(k in line for k in NOT_COUNTED + FILLED_IN_SKIPPED):
-                continue
-            if tool == TOOL:
-                m = re.search(r": (first sentence|sentence|paragraph|item|cell) \d+ words", line)
-                if m:
-                    counts[f"measure_docs {m.group(1)}"] += 1
-                continue
-            m = re.search(r": (FAIL|warn) (.*)$", line)
-            if m:
-                what = re.sub(r" '.*", "", re.sub(r"\d+", "N", m.group(2)).split(":")[0])
-                counts[f"docs_lint {m.group(1)} {what}"] += 1
-    return counts
+    """Every counted finding of both linters on one page, by kind, as the ceilings count them,
+    less :data:`FILLED_IN_SKIPPED`."""
+    counts = _run_counts([page])
+    return Counter({k: v for k, v in counts.items() if not any(x in k for x in FILLED_IN_SKIPPED)})
 
 
 def _filled_in_growth(pages: list[Path], subs: dict[str, str], tmp: Path) -> dict[str, dict]:
@@ -165,7 +144,9 @@ def _filled_in_growth(pages: list[Path], subs: dict[str, str], tmp: Path) -> dic
 def test_filled_in_substitutions_add_no_finding(tmp_path):
     """docs_lint counts a substitution as one word (spec §10.3), and some render as a clause or
     a whole sentence: lint each page again with the values the docs build fills in, and allow
-    no page more findings of any counted kind than its source shows (#245)."""
+    no page more findings of any counted kind than its source shows (#245). The counts are per
+    page and kind, so a value that shortens one finding while it lengthens another of the same
+    kind on the same page would pass; no value does that today."""
     grown = _filled_in_growth(source_pages(), _substitutions(), tmp_path)
     assert not grown, f"findings that grow once substitutions are filled in: {grown}"
 
@@ -186,5 +167,8 @@ def test_positive_control_filled_in_growth(tmp_path):
         "docs_lint warn paragraph of N sentences (N to N wanted)"
         in _filled_in_growth([page], {"long": many}, tmp_path / "out")["p.md"]
     )
+    para = " ".join(["word"] * 100)
+    assert "measure_docs paragraph" in _filled_in_growth([page], {"long": f"{para}."},
+                                                         tmp_path / "out")["p.md"]  # fmt: skip
     with pytest.raises(KeyError):
         _filled_in_growth([page], {}, tmp_path / "out")
