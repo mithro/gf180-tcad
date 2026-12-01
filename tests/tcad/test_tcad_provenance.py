@@ -140,12 +140,12 @@ def test_tree_generators_tie_each_tree_to_its_writer():
 
 
 def test_registry_is_plain_data():
-    """generators.json: the five keys, plain JSON (strings, lists, dicts), and the module-level
+    """generators.json: its keys, plain JSON (strings, lists, dicts), and the module-level
     dicts of gf180tcad.tcad are exactly its contents."""
     reg = json.loads(REGISTRY.read_bytes())
     assert set(reg) == {
         "calibration_dirs", "entry_points", "extra_files", "images", "input_trees",
-        "plugin_excludes", "schema", "trees",
+        "plugin_excludes", "schema", "tested_reads", "trees",
     }  # fmt: skip
     assert reg["schema"] == 1
     assert tcad.REGISTRY_FILE == REGISTRY
@@ -165,6 +165,12 @@ def test_registry_is_plain_data():
         assert all((RESULTS / p).is_dir() for p in prefixes), prefixes
     for files in reg["extra_files"].values():
         assert all((REPO / f).is_file() for f in files), files
+    # tested_reads (#192): trees that read one file of each input folder, drawn on the reproduce
+    # page; no tree is in both, and the edge-fit folder may be absent (no fit committed)
+    assert set(reg["tested_reads"]) <= set(reg["trees"])
+    assert not set(reg["tested_reads"]) & set(reg["input_trees"])
+    for tree, prefixes in reg["tested_reads"].items():
+        assert prefixes == sorted(set(prefixes)) and tree not in prefixes, tree
     for entry, modules in reg["entry_points"].items():
         assert entry in modules and modules == sorted(set(modules)), entry
     # every tree, exclusion and image is of a known entry point / an existing file
@@ -893,7 +899,9 @@ def test_committed_tcad_provenance_current():
         )
 
 
-# The result trees each tree's entry point reads, and where (issue #188).
+# The result trees each tree's entry point reads, and where (issue #188). The MOS capacitor
+# trees and the mesh artefacts read one file of each input folder and record no inputs digest;
+# the #192 tests at the end of this file tie their records to those files.
 READS = {
     "tcad/calibration": {
         # cv.load_curve: the five-corner ngspice Cgg-Vg curves it fits (cv.SPICE_ROOT)
@@ -1063,6 +1071,35 @@ def test_committed_tree_applied_the_committed_calibration(kind):
         device = meta_path.relative_to(RESULTS / "tcad" / kind).parts[0]
         recorded = set(_values_of(json.loads(meta_path.read_bytes()), "calibration_sha256"))
         assert recorded == {prov["calibration"][device]["file_sha256"]}, meta_path
+    for meta_path in _committed_jobs(kind):
+        if "start" in meta_path.parts:  # a start job applies no calibration
+            assert not list(_values_of(json.loads(meta_path.read_bytes()), "calibration_sha256"))
+
+
+def test_every_calibrated_2d_job_used_the_committed_edge_fit():
+    """A calibrated 2D job applies the committed edge fit of its device when there is one
+    (gf180tcad.tcad.edgefit.apply) and records it as ``edge_fit``; without one it records none."""
+    from gf180tcad.tcad import edgefit, process
+
+    jobs = [p for p in _committed_jobs("moscap2d") if "calibrated" in p.parts]
+    assert jobs
+    for meta_path in jobs:
+        device = meta_path.relative_to(RESULTS / "tcad" / "moscap2d").parts[0]
+        want = edgefit.apply(process.load(device))[1]
+        assert json.loads(meta_path.read_bytes()).get("edge_fit") == want, meta_path
+
+
+def test_tested_reads_figure_names_what_the_jobs_record():
+    """The registry's ``tested_reads`` (drawn on the reproduce page) names each job's
+    mesh-convergence folder and the calibration folder."""
+    reads = {k: tuple(v) for k, v in tcad._REGISTRY["tested_reads"].items()}
+    for kind in _JOB_META:
+        assert "tcad/calibration" in reads[f"tcad/{kind}"]
+        for meta_path in _committed_jobs(kind):
+            src = json.loads(meta_path.read_bytes())["mesh_source"]
+            assert src.removeprefix("results/").rsplit("/", 2)[0] in reads[f"tcad/{kind}"], src
+    assert reads["tcad/moscap2d"].count("tcad/edgefit") == 1
+    assert reads["tcad/meshes/stable"] == ("tcad/moscap2d",)
 
 
 def _values_of(obj, key: str):
