@@ -1,29 +1,33 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The host record of a SPICE reference run (issue #144): which CPU a byte-identical rerun of the
-committed reference ran on.
+"""The host record of a SPICE reference rerun (issue #144): which CPU a byte-identical rerun of
+the committed reference ran on.
 
 The generator (:mod:`gf180tcad.reference`) replaces its output tree and must write the same bytes
-on every host, so it cannot name the host. A maintainer who reruns the reference writes this record
-by hand after the rerun, with ``python -m gf180tcad.hostrecord TREE``. It is written only when
-every file of the rerun tree equals the committed manifest entry ``spice/<relpath>`` and the tree
-holds every such entry, so the record never names a host whose run differed. A reproducer never
-writes it, so ``python -m gf180tcad.manifest verify results/`` stays exact.
+on every host, so it cannot name the host. ``python -m gf180tcad.hostrecord --jobs N`` writes
+this record instead: on a clean checkout it runs the whole reference into a scratch tree (never
+``results/spice``), times the run itself, and writes ``results/spice-host.json`` only when every
+file of that tree equals its committed manifest entry ``spice/<relpath>`` and no entry is
+missing. ``make reproduce`` and ``spice-reference`` never call it, so a reproducer's run leaves
+the record alone.
 
-The record (``results/spice-host.json``) holds the run's start and end (UTC), the CPU model and
-logical CPU count read from the host's ``/proc/cpuinfo``, the concurrent jobs, the number of files
-compared and the commit the rerun ran at.
+The record holds the run's start and end (UTC), the CPU model and logical CPU count read from
+``/proc/cpuinfo`` of the host that ran it, the concurrent jobs, the number of files compared, the
+commit, and the digest of the manifest's ``spice/`` entries it matched
+(:func:`gf180tcad.treedigest.prefix_digest`), so a regenerated reference with a rewritten
+manifest shows the record as stale.
 """
 
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import subprocess
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from gf180tcad import manifest
+from gf180tcad import manifest, reference, treedigest
 from gf180tcad.sandbox import REPO_ROOT
 
 #: The committed record.
@@ -53,6 +57,12 @@ def check_tree(tree: Path, against: Path) -> int:
     return len(have)
 
 
+def manifest_digest(against: Path) -> dict:
+    """The digest of the manifest's ``spice/`` entries (provenance left out, as in
+    :func:`gf180tcad.treedigest.prefix_digest`)."""
+    return treedigest.prefix_digest(manifest._load(against), PREFIX.rstrip("/"))
+
+
 def record(tree: Path, *, against: Path, start: str, end: str, jobs: int, cpuinfo: str,
            commit: str) -> dict:  # fmt: skip
     """The host record of a rerun ``tree`` (see the module notes)."""
@@ -65,30 +75,50 @@ def record(tree: Path, *, against: Path, start: str, end: str, jobs: int, cpuinf
         "jobs": jobs,
         "files_compared": files,
         "result": "byte-identical to results/MANIFEST.sha256 (spice/)",
+        "manifest_spice": manifest_digest(against),
         "commit": commit,
     }
+
+
+def _git(*args: str) -> str:
+    return subprocess.run(["git", "-C", str(REPO_ROOT), *args], capture_output=True, text=True,
+                          check=True).stdout.strip()  # fmt: skip
+
+
+def _now() -> str:
+    return datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m gf180tcad.hostrecord", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)  # fmt: skip
-    ap.add_argument("tree", type=Path, help="the rerun's --out tree")
-    ap.add_argument("--start", required=True, help="the run's start, UTC, ISO 8601")
-    ap.add_argument("--end", required=True, help="the run's end, UTC, ISO 8601")
-    ap.add_argument("--jobs", type=int, required=True, help="the run's --jobs")
+    ap.add_argument("--jobs", type=int, required=True, help="concurrent jobs of the rerun")
+    ap.add_argument("--scratch", type=Path, default=REPO_ROOT / "tmp" / "spice-host-rerun",
+                    help="the rerun's tree, replaced; never under results/")  # fmt: skip
     ap.add_argument("--manifest", type=Path, default=REPO_ROOT / "results" / "MANIFEST.sha256")
     ap.add_argument("--out", type=Path, default=RECORD)
     a = ap.parse_args(argv)
-    commit = subprocess.run(["git", "-C", str(REPO_ROOT), "rev-parse", "HEAD"],
-                            capture_output=True, text=True, check=True).stdout.strip()  # fmt: skip
+    if a.scratch.resolve().is_relative_to((REPO_ROOT / "results").resolve()):
+        ap.error(f"--scratch {a.scratch} is under results/: the rerun must not touch the reference")
+    if dirty := _git("status", "--porcelain"):
+        ap.error(f"the checkout has uncommitted changes, so the record's commit would not name the "
+                 f"code that ran:\n{dirty}")  # fmt: skip
+    commit = _git("rev-parse", "HEAD")
+    start = _now()
+    rc = reference.main(["spice-reference", "--engine", "both", "--jobs", str(a.jobs),
+                         "--out", str(a.scratch)])  # fmt: skip
+    end = _now()
+    if rc:
+        print(f"the rerun failed (rc {rc}); no record written", file=sys.stderr)
+        return rc
     try:
-        rec = record(a.tree, against=a.manifest, start=a.start, end=a.end, jobs=a.jobs,
+        rec = record(a.scratch, against=a.manifest, start=start, end=end, jobs=a.jobs,
                      cpuinfo=Path("/proc/cpuinfo").read_text("utf-8"), commit=commit)  # fmt: skip
     except ValueError as e:
         print(e, file=sys.stderr)
         return 1
     a.out.write_text(json.dumps(rec, indent=2) + "\n", "utf-8")
-    print(f"wrote {a.out} ({rec['cpu_model']}, {rec['files_compared']} files)")
+    print(f"wrote {a.out} ({rec['cpu_model']}, {rec['files_compared']} files, {start} to {end})")
     return 0
 
 

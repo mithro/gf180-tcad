@@ -68,4 +68,12 @@ def test_committed_record_names_the_cpu():
     spice = [ln for ln in (ROOT / "results" / "MANIFEST.sha256").read_text().splitlines()
              if ln.split("  ", 1)[1].startswith("spice/")]  # fmt: skip
     assert rec["cpu_model"] and rec["files_compared"] == len(spice)
+    # Tied to the manifest it matched: a regenerated reference with a rewritten manifest shows
+    # this record as stale until it is rewritten with a new rerun.
+    assert rec["manifest_spice"] == hostrecord.manifest_digest(ROOT / "results" / "MANIFEST.sha256")
     assert rec["result"].startswith("byte-identical")
+
+
+def test_the_rerun_tree_is_never_the_reference(tmp_path):
+    with pytest.raises(SystemExit):
+        hostrecord.main(["--jobs", "1", "--scratch", str(ROOT / "results" / "spice")])
