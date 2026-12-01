@@ -12,9 +12,10 @@
 # wraps across lines is a mention; fence indents count from the holding list item's content
 # column, a close is a run of the opener's character at least as long and under that column
 # plus 4, an unclosed fence ends with its list item or the page and is warned about, and a
-# backtick fence opener holds no backtick after its mark). Everything else is the upstream file unchanged. Update by copying the new
-# upstream file below this header, changing the commit and sha256, and carrying the LOCAL
-# parts over.
+# backtick fence opener holds no backtick after its mark; for the sentence count a MyST role is
+# its text ({term}) or one word, a substitution is one word, and bold markers are dropped).
+# Everything else is the upstream file unchanged. Update by copying the new upstream file
+# below this header, changing the commit and sha256, and carrying the LOCAL parts over.
 """Check Markdown documentation pages against the writing-docs rules.
 
 usage: uv run --no-project docs_lint.py [--no-front-matter] [--front-matter-keys type,owner,reader,review]
@@ -75,16 +76,34 @@ def mentions_stripped(line):
     return line
 
 
-# --- LOCAL (gf180-tcad): mentions_stripped in two halves, for the sentence count
+# --- LOCAL (gf180-tcad): mentions_stripped in two halves, for the sentence count, with
+# roles, substitutions and bold (#229)
 def _quotes_stripped(line):
     line = re.sub(r"\"[^\"]*\"", " X ", line)
     return re.sub(r"“[^”]*”", " X ", line)
 
 
+def _role_text(m):
+    # A {term} role is a word of the sentence: keep its text (capitalised, so a sentence may
+    # start with it), without the <target>. Any other role is a mention: one word, and so is a
+    # bare code span (group 1 empty).
+    if m.group(1) != "term":
+        return " X "
+    shown = re.sub(r"\s*<[^>]*>\s*$", "", m.group(2)).strip() or "X"
+    return " " + shown[0].upper() + shown[1:] + " "
+
+
 def _links_and_code_stripped(text):
     text = IMAGE.sub(" ", text)
     text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
-    return re.sub(r"`[^`]*`", " X ", text)
+    # #229: a MyST role counts as its text (term) or as one word, not with its role name; a
+    # substitution {{ name }} is one word; bold markers go, so "**Label.** Text" and a sentence
+    # that opens in bold split like any other.
+    # Roles and code spans go in one left-to-right pass, so a role or {{ written inside a code
+    # span is code, and cannot pair with the backtick of a later span (review of #244).
+    text = re.sub(r"(?:\{([\w:.-]+)\})?`([^`]*)`", _role_text, text)
+    text = re.sub(r"\{\{[^}]*\}\}", " X ", text)
+    return text.replace("**", "")
 # --- end LOCAL
 
 
