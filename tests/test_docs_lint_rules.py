@@ -1278,3 +1278,21 @@ def test_a_long_sentence_after_a_role_still_fails(tmp_path):
     """Negative control: splitting at a role does not hide a long sentence after it."""
     page = "# T\n\nShort one.\n{repo}`x.toml` " + " ".join(["word"] * 26) + ".\n"
     assert _sentence_lines(_run_page(tmp_path, page)) == ["3"]
+
+
+def test_a_role_target_is_not_counted(tmp_path):
+    """Review of #244: a 25-word sentence whose term carries a <target> passes."""
+    words_22 = " ".join(["word"] * 22)
+    page = f"# T\n\n{words_22} {{term}}`flat band <glossary>` {{{{ x }}}}.\n"
+    assert _sentence_lines(_run_page(tmp_path, page)) == []
+
+
+def test_role_syntax_inside_code_is_code(tmp_path):
+    """Review of #244: `{term}` or `{{` written as code does not pair with a later backtick and
+    swallow the prose between; the long sentences still fail."""
+    filler = " ".join(["word"] * 22)
+    page = (
+        f"# T\n\nWrite `{{term}}` and {filler} then `x` and four more words.\n\n"
+        f"Jinja opens with `{{{{` and {filler} closes with `}}}}` here.\n"
+    )
+    assert _sentence_lines(_run_page(tmp_path, page)) == ["3", "5"]
