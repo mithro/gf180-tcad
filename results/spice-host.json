@@ -1,0 +1,10 @@
+{
+  "start_utc": "2026-12-01T07:42:54Z",
+  "end_utc": "2026-12-01T07:45:18Z",
+  "cpu_model": "AMD EPYC 7571",
+  "logical_cpus": 8,
+  "jobs": 4,
+  "files_compared": 662,
+  "result": "byte-identical to results/MANIFEST.sha256 (spice/)",
+  "commit": "e194354e234eaaac72bd4db32e5f590078959b11"
+}
