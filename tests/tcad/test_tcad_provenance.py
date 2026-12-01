@@ -1017,3 +1017,61 @@ def test_manifest_covers_the_tcad_results():
             assert entries.get(rel) == hashlib.sha256(p.read_bytes()).hexdigest(), (
                 f"results/MANIFEST.sha256 does not match results/{rel}; run `make manifest`"
             )
+
+
+# --- the inputs of the MOS capacitor trees (issue #192) ------------------------------------------
+# results/tcad/moscap1d and moscap2d read two committed result trees, and record no ``inputs``
+# digest of them: they read only one file of each. Every job records the mesh spec it used and
+# the selected.json it came from (``mesh``, ``mesh_source``), and each tree root records the
+# sha256 of every calibration file it applied. These tests tie those records to the committed
+# input files, so a job made from another mesh selection or another calibration fails here.
+# (results/tcad/meshes/stable, the third tree of #192, is tied to its source jobs by
+# tests/test_meshcut.py::test_committed_artefacts_match_their_jobs.)
+_JOB_META = {"moscap1d": "per_area.meta.json", "moscap2d": "cv.meta.json"}
+
+
+def _committed_jobs(kind: str):
+    return sorted((RESULTS / "tcad" / kind).rglob(_JOB_META[kind]))
+
+
+@pytest.mark.parametrize("kind", sorted(_JOB_META))
+def test_every_committed_job_used_the_committed_mesh_selection(kind):
+    from gf180tcad.tcad import meshconv
+
+    dim = int(kind[len("moscap")])
+    jobs = _committed_jobs(kind)
+    assert jobs, kind
+    for meta_path in jobs:
+        meta = json.loads(meta_path.read_bytes())
+        device = meta_path.relative_to(RESULTS / "tcad" / kind).parts[0]
+        source = f"results/tcad/meshconv/moscap{dim}d/{device}/selected.json"
+        assert meta["mesh_source"] == source, meta_path
+        assert meta["mesh"] == meshconv.selected_spec(device, dim).as_dict(), meta_path
+
+
+@pytest.mark.parametrize("kind", sorted(_JOB_META))
+def test_committed_tree_applied_the_committed_calibration(kind):
+    prov = json.loads((RESULTS / "tcad" / kind / PROVENANCE_NAME).read_bytes())
+    assert prov["calibration"], kind
+    for device, rec in prov["calibration"].items():
+        cal = calibration.read(tcad.calibration_file(device), device)
+        assert rec["file_sha256"] == calibration.sha256_file(tcad.calibration_file(device)), device
+        assert rec["param_sha256"] == calibration.param_sha256(cal), device
+    calibrated = [p for p in _committed_jobs(kind) if "calibrated" in p.parts]
+    assert calibrated, kind
+    for meta_path in calibrated:
+        device = meta_path.relative_to(RESULTS / "tcad" / kind).parts[0]
+        recorded = set(_values_of(json.loads(meta_path.read_bytes()), "calibration_sha256"))
+        assert recorded == {prov["calibration"][device]["file_sha256"]}, meta_path
+
+
+def _values_of(obj, key: str):
+    """Every value of ``key`` anywhere in the JSON ``obj``."""
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if k == key:
+                yield v
+            yield from _values_of(v, key)
+    elif isinstance(obj, list):
+        for v in obj:
+            yield from _values_of(v, key)
