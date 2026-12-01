@@ -65,8 +65,8 @@ The design-spec requirements that are not built are listed under {ref}`limitatio
   guaranteed only on {term}`x86-64-v2` or newer hosts. The full reference is verified on an
   {{ repro_spice_host_cpu }} ({repo}`results/spice-host.json`) and an AMD EPYC 7763
   ({{ GitHub_hosted_runner }}) only
-  ({ref}`cross-host-determinism`). On an AMD EPYC 9V45 runner only an 8-job subset has passed,
-  and that run did not have the {{ numpy }} fix described there.
+  ({ref}`cross-host-determinism`). An AMD EPYC 9V45 runner passed only an 8-job subset, before
+  the {{ numpy }} fix described there.
 
 The resumed sweeps are the dotted curves of {numref}`Figure %s of The 2D MOS capacitor and the C/Cox > 1 artefact <fig-moscap2d-ccox>`.
 
