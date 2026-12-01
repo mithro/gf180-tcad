@@ -2990,6 +2990,11 @@ def test_degenerate_gate_uses_n_c_at_the_simulation_temperature():
     assert v("nc_si_tcad") == pytest.approx(nc, rel=1e-12)
     want = idealised.degenerate_offset(v("ngate_nfet"), nc, v("vt_tcad"))
     assert v("degenerate_gate_nfet") == pytest.approx(want, rel=1e-12)
+    # By hand, the Joyce–Dixon series: N_c = 2.86e19 × 0.990764 = 2.83358e19, r = 1e20/N_c =
+    # 3.52912, ln r = 1.26104, η = ln r + r/√8 + (3/16 − √3/9)·r² = 1.26104 + 1.24774 − 0.06165
+    # = 2.44713, V_t = 0.0256926 V: ΔE_F = V_t·(η − ln r) = 30.47 mV. The series' next terms
+    # move η by about 0.006 (0.15 mV) at this r, so the exact inverse sits within 0.3 mV.
+    assert v("degenerate_gate_nfet") == pytest.approx(30.47e-3, abs=0.3e-3)
     assert numbers.REGISTRY["degenerate_gate_nfet"].factor == 1e3
 
 
