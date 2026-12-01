@@ -81,7 +81,6 @@ def test_flat_band_numbers_of_the_limitations_page(device):
     offset = idealised.degenerate_offset(base.ngate_cm3, dos, C.vt_v)
     assert offset > 0  # Fermi–Dirac puts the level further past the band edge than Boltzmann
     assert round(1e3 * offset, 1) == want_offset_mv
-    diffs = []
     for which, want, fd_want in (
         ("start", want_start, want_fd),
         ("values", want_cal, None),
@@ -93,9 +92,14 @@ def test_flat_band_numbers_of_the_limitations_page(device):
         if fd_want is not None:
             assert round(fd, 3) == fd_want, fd
         assert abs(fd) > abs(vfb)
-        diffs.append(1e3 * (fd - vfb))
+        # V_fb is the body's bulk potential minus the gate's, so the gate term (and the
+        # Fermi–Dirac shift of it) is the same at any body doping, as the page says.
+        split = (
+            analytic.Semiconductor(s.body_net_cm3).bulk_potential_v
+            - analytic.Semiconductor(s.gate_net_cm3).bulk_potential_v
+        )
+        assert math.isclose(vfb, split, rel_tol=1e-12), (which, vfb, split)
     assert cal["start"]["n_ch_cm3"] == 1.7e17
-    assert math.isclose(diffs[0], diffs[1], rel_tol=1e-9)  # independent of the body doping
 
 
 @pytest.mark.parametrize("case", [NFET, PFET], ids=["nfet", "pfet"])
