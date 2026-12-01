@@ -968,10 +968,19 @@ def substitutions(root: Path = CELL_MESH) -> dict[str, str]:
     from the record it draws. ``repro_cell_gmsh_stable`` and ``repro_cell_gmsh_dev``: each
     image's gmsh version; ``repro_cell_node_count``: the points of each full mesh;
     ``repro_cell_same_number``: the points that keep their number; ``repro_cell_moved``: the
-    points placed differently; ``repro_cell_largest_move``: their largest relative move."""
+    points placed differently; ``repro_cell_largest_move``: their largest relative move. Also
+    the host record of the last SPICE reference rerun (:mod:`gf180tcad.hostrecord`):
+    ``repro_spice_host_cpu``, its CPU model; ``repro_spice_host_date``, its UTC date;
+    ``repro_spice_host_files``, the files it found byte-identical."""
+    from gf180tcad import hostrecord
+
     record = json.loads((root / "record.json").read_text(encoding="utf-8"))
     cmp = record["comparison"]
+    host = json.loads(hostrecord.RECORD.read_text(encoding="utf-8"))
     return {
+        "repro_spice_host_cpu": host["cpu_model"],
+        "repro_spice_host_date": host["start_utc"].split("T")[0],
+        "repro_spice_host_files": f"{host['files_compared']}",
         "repro_cell_gmsh_stable": record["images"]["stable"]["gmsh"],
         "repro_cell_gmsh_dev": record["images"]["dev"]["gmsh"],
         "repro_cell_node_count": f"{cmp['node_count']}",

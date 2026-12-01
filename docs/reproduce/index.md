@@ -156,6 +156,18 @@ manifest with:
 make manifest
 ```
 
+After a change to the SPICE reference, write its host record again once the manifest is
+rewritten and committed. On a clean checkout, this reruns the whole reference into
+`tmp/spice-host-rerun` and writes {repo}`results/spice-host.json` only if every file matches:
+
+```sh
+uv run --locked python -m gf180tcad.hostrecord --jobs 4
+make manifest
+```
+
+The record carries the digest of the manifest's `spice/` entries, so a test fails while it
+names an older reference.
+
 (partial-reference)=
 
 ## Running part of the reference
@@ -1095,8 +1107,11 @@ a results folder's writer hashes changed.
 
 ## The same bytes on another computer
 
-The committed reference is generated on the project's own machine. Recording that machine's
-CPU model with each run is [issue #144](https://github.com/mithro/gf180-tcad/issues/144).
+The committed reference is generated on the project's own machine. On
+{{ repro_spice_host_date }} it was rerun on that machine, an {{ repro_spice_host_cpu }}, and all
+{{ repro_spice_host_files }} files came out byte-identical to the {term}`manifest`
+({repo}`results/spice-host.json`). {py:mod}`gf180tcad.hostrecord` ran that rerun and wrote the
+record; `make reproduce` never calls it, so a reproducer's run leaves the record alone.
 
 To show that the same bytes come out on a different
 host, the `crosscheck` {{ GitHub_Actions }} workflow
