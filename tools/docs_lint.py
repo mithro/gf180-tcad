@@ -12,8 +12,9 @@
 # wraps across lines is a mention; fence indents count from the holding list item's content
 # column, a close is a run of the opener's character at least as long and under that column
 # plus 4, an unclosed fence ends with its list item or the page and is warned about, and a
-# backtick fence opener holds no backtick after its mark). Everything else is the upstream file unchanged. Update by copying the new
-# upstream file below this header, changing the commit and sha256, and carrying the LOCAL
+# backtick fence opener holds no backtick after its mark; for the sentence count a MyST role is
+# its text ({term}) or one word, a substitution is one word, and bold markers are dropped).
+# Everything else is the upstream file unchanged. Update by copying the new upstream file below this header, changing the commit and sha256, and carrying the LOCAL
 # parts over.
 """Check Markdown documentation pages against the writing-docs rules.
 
@@ -81,9 +82,24 @@ def _quotes_stripped(line):
     return re.sub(r"“[^”]*”", " X ", line)
 
 
+def _role_text(m):
+    # A {term} role is a word of the sentence: keep its text (capitalised, so a sentence may
+    # start with it), without the <target>. Any other role is a mention: one word.
+    if m.group(1) != "term":
+        return " X "
+    shown = re.sub(r"\s*<[^>]*>\s*$", "", m.group(2)).strip() or "X"
+    return " " + shown[0].upper() + shown[1:] + " "
+
+
 def _links_and_code_stripped(text):
     text = IMAGE.sub(" ", text)
     text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
+    # #229: a MyST role counts as its text (term) or as one word, not with its role name; a
+    # substitution {{ name }} is one word; bold markers go, so "**Label.** Text" and a sentence
+    # that opens in bold split like any other.
+    text = re.sub(r"\{([\w:.-]+)\}`([^`]*)`", _role_text, text)
+    text = re.sub(r"\{\{[^}]*\}\}", " X ", text)
+    text = text.replace("**", "")
     return re.sub(r"`[^`]*`", " X ", text)
 # --- end LOCAL
 
