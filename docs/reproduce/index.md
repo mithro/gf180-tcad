@@ -601,7 +601,7 @@ every hash. The results folders, their writers and the commands that regenerate 
 | results folder | written by | regenerate |
 |---|---|---|
 | {repo}`results/tcad/moscap1d` | {py:mod}`gf180tcad.tcad.__main__` | `python -m gf180tcad.tcad moscap --device D --dim 1 --params start` (and `--params calibrated`) `--out results/tcad/moscap1d` |
-| {repo}`results/tcad/moscap2d` | {py:mod}`gf180tcad.tcad.__main__` | `python -m gf180tcad.tcad moscap --device D --dim 2 --params start --geometry GID --out results/tcad/moscap2d` |
+| {repo}`results/tcad/moscap2d` | {py:mod}`gf180tcad.tcad.__main__` | `python -m gf180tcad.tcad moscap --device D --dim 2 --params start --geometry GID` (and `--params calibrated`) `--out results/tcad/moscap2d` |
 | {repo}`results/tcad/meshconv` | {py:mod}`gf180tcad.tcad.__main__` | `python -m gf180tcad.tcad meshconv --device D --dim 1` (and `--dim 2 --jobs 1`) `--out results/tcad/meshconv` |
 | {repo}`results/tcad/calibration` | {py:mod}`gf180tcad.calibrate.__main__` | `python -m gf180tcad.calibrate run --device D --out results/tcad/calibration` |
 | {repo}`results/tcad/validation` | {py:mod}`gf180tcad.calibrate.__main__` | `python -m gf180tcad.calibrate validate --device D --out results/tcad/validation` |
@@ -627,18 +627,45 @@ leaves the digest alone; a change to its data moves it. The digest covers every 
 input folder, so a rerun of any SPICE sweep, not only the C–V ones, moves it.
 
 The MOS capacitor folders and the mesh artefacts also read committed results, but record no
-`inputs`. Each reads one file of an input folder, and records what it took from that file. Each
-job records its mesh spec and the mesh-convergence file it came from, such as
-{repo}`selected.json <results/tcad/meshconv/moscap2d/nfet_05v0/selected.json>`. Each calibrated
-job records the sha256 of the calibration file it applied, and so does its folder's provenance.
+`inputs`. Each reads one file of each input folder, and records what it took from that file.
+{numref}`fig-tcad-tested-inputs` draws these reads. Each job records its mesh spec and the
+mesh-convergence file it came from, such as
+{repo}`selected.json <results/tcad/meshconv/moscap2d/nfet_05v0/selected.json>`. A job reads only
+that selected spec, so a mesh-convergence rerun that selects the same spec gives the same jobs.
 
-Two tests check those records against the committed files:
+Each calibrated job records the sha256 of the calibration file it applied, and so does its
+folder's provenance. A calibrated 2D job also records the edge fit it applied, when one is
+committed.
+
+Three tests check those records against the committed files:
 {test}`tests/tcad/test_tcad_provenance.py::test_every_committed_job_used_the_committed_mesh_selection`
+,
+{test}`tests/tcad/test_tcad_provenance.py::test_committed_tree_applied_the_committed_calibration`
 and
-{test}`tests/tcad/test_tcad_provenance.py::test_committed_tree_applied_the_committed_calibration`.
+{test}`tests/tcad/test_tcad_provenance.py::test_every_calibrated_2d_job_used_the_committed_edge_fit`.
 Each mesh artefact records its source job and the sha256 of that job's mesh and C–V meta,
 checked by {test}`tests/test_meshcut.py::test_committed_artefacts_match_their_jobs`. A job made
-from another mesh selection or calibration fails a test, so no whole-folder digest is needed.
+from another mesh selection, calibration or edge fit fails a test, so no whole-folder digest is
+needed.
+
+```{figure} /_generated/reproduce/tcad-tested-inputs-light.svg
+:name: fig-tcad-tested-inputs
+:figclass: only-light
+:alt: Boxes in two columns. Left, the calibration, edge-fit, mesh-convergence and 2D MOS capacitor folders. Right, the 1D and 2D MOS capacitor folders and the mesh artefacts, each joined by an arrow from every folder it reads one file of.
+
+The results folders that record no `inputs` digest (right) and the input folders each reads one
+file of (left). An arrow joins each input folder to every folder that reads it. Tests check
+each job's record of what it read.
+```
+
+```{figure} /_generated/reproduce/tcad-tested-inputs-dark.svg
+:figclass: only-dark
+:alt: Boxes in two columns. Left, the calibration, edge-fit, mesh-convergence and 2D MOS capacitor folders. Right, the 1D and 2D MOS capacitor folders and the mesh artefacts, each joined by an arrow from every folder it reads one file of.
+
+The results folders that record no `inputs` digest (right) and the input folders each reads one
+file of (left). An arrow joins each input folder to every folder that reads it. Tests check
+each job's record of what it read.
+```
 
 ```{figure} /_generated/reproduce/tcad-inputs-light.svg
 :name: fig-tcad-inputs
