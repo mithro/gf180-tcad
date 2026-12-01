@@ -680,7 +680,9 @@ They also list the figures that break the form: no `:name:`, no caption, or no `
   or a code span as one word, a substitution `{{ name }}` as one word, and bold markers are
   dropped. A sentence that opens with a bare lower-case word is not split from the one before,
   because a split before lower case would also split after "et al." or "vs."; a role after such
-  an abbreviation does split, a risk no page meets. A test runs both over `docs/` and `README.md`. It holds the
+  an abbreviation does split, a risk no page meets. Because a substitution can render as a
+  clause, `test_filled_in_substitutions_add_no_finding` lints every page again with the values
+  the docs build fills in, and no page may gain a finding (#245). A test runs both over `docs/` and `README.md`. It holds the
   current counts of findings as a ceiling that may only fall until the pages meet the caps;
 - `tests/test_doc_style.py`: `test_table_cells` (Markdown sources) and
   `test_generated_table_cells` (generated pages) for the one-value-per-cell and 25-word rules,
