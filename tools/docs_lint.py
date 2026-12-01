@@ -9,9 +9,10 @@
 # "# LOCAL" (the --rules option: the house rules FIGURE, EQUATION and FILELINK of gf180-tcad
 # spec §10.3; {table} directives read as tables; fences, directives and pipe tables indented
 # under a list item; links, code and quotes stripped over the joined paragraph, so one that
-# wraps across lines is a mention; a fence closes only under its opener's indent plus 4, an
-# unclosed one ends with its list item or the page and is warned about, and a backtick fence
-# opener holds no backtick after its mark). Everything else is the upstream file unchanged. Update by copying the new
+# wraps across lines is a mention; fence indents count from the holding list item's content
+# column, a close is a run of the opener's character at least as long and under that column
+# plus 4, an unclosed fence ends with its list item or the page and is warned about, and a
+# backtick fence opener holds no backtick after its mark). Everything else is the upstream file unchanged. Update by copying the new
 # upstream file below this header, changing the commit and sha256, and carrying the LOCAL
 # parts over.
 """Check Markdown documentation pages against the writing-docs rules.
@@ -54,6 +55,11 @@ IMAGE = re.compile(r"!\[([^\]]*)\]\([^)]*\)")
 LINK = re.compile(r"(?<!!)\[[^\]]+\]\([^)]+\)")
 DIRECTIVE = re.compile(r"^(```+|~~~+|:::+)\s*\{([a-zA-Z0-9_-]+)\}")
 FENCE = re.compile(r"^(```+|~~~+|:::+)")
+
+
+def _indent(line):  # LOCAL (gf180-tcad, #239): a tab steps to the next multiple of 4
+    wide = line.expandtabs(4)
+    return len(wide) - len(wide.lstrip())
 
 
 def words(s):
@@ -130,12 +136,29 @@ class Page:
             if key and not re.search(rf"^{re.escape(key)}:", fm.group(1), flags=re.M):
                 self.fail(1, f"front matter lacks {key}")
 
+    def item_col(self, i):  # LOCAL (gf180-tcad, #239)
+        """The content column of the list item that holds line i (1-based), 0 at top level."""
+        indent = _indent(self.lines[i - 1])
+        for row in reversed(self.lines[: i - 1]):
+            if not row.strip():
+                continue
+            m = LIST_ITEM.match(row.expandtabs(4))
+            if m:
+                marker_end = len(m.group(0).rstrip())
+                col = marker_end + min(len(m.group(0)) - marker_end, 4)
+                if col <= indent:
+                    return col
+                continue
+            if not row[0].isspace():
+                return 0
+        return 0
+
     def classify(self):
         """Return a list of (lineno, line, kind) for prose lines, with kind in prose/heading/table/callout."""
         out = []
         in_fm = False
         fence = None          # the fence string that opened a skipped block
-        fence_line = fence_indent = 0  # LOCAL (gf180-tcad, #239): where it opened, its indent
+        fence_line = fence_col = 0  # LOCAL (gf180-tcad, #239): where it opened, its item's column
         table_fence = None    # LOCAL (gf180-tcad): the fence of an open {table} directive
         in_callout = 0
         callout_fence = []
@@ -158,17 +181,20 @@ class Page:
                     in_fm = False
                 continue
             if fence:
-                # LOCAL (gf180-tcad, #239): a close counts only under the opener's indent plus
-                # 4 (CommonMark reads a deeper one as content); a fence opened under a list item
-                # ends with the item, at the first non-blank line indented less than the opener.
-                indent = len(line) - len(line.lstrip())  # LOCAL
-                if line.strip() == fence.strip() and indent < fence_indent + 4:  # LOCAL
-                    fence = None
+                # LOCAL (gf180-tcad, #239): indents count from the content column of the list
+                # item that holds the fence (0 at top level), as in CommonMark. A non-blank line
+                # left of that column ends the item and the fence with it. A close is a run of
+                # the opener's character at least as long, indented under that column plus 4.
+                indent = _indent(line)  # LOCAL
+                if line.strip() and indent < fence_col:  # LOCAL
+                    self.warn(fence_line, "fence never closed: it ends with its list item")  # LOCAL
+                    fence = None  # LOCAL
+                    out.append((i, "", "prose"))  # LOCAL: the paragraph before stays apart
+                else:  # LOCAL
+                    close = re.escape(fence[0]) + "{%d,}" % len(fence)  # LOCAL
+                    if re.fullmatch(close, line.strip()) and indent < fence_col + 4:  # LOCAL
+                        fence = None
                     continue
-                if not (fence_indent and line.strip() and indent < fence_indent):  # LOCAL
-                    continue
-                self.warn(fence_line, "fence never closed: it ends with its list item")  # LOCAL
-                fence = None  # LOCAL
             # LOCAL (gf180-tcad): a {table} directive holds a pipe table and its caption, which
             # are checked like any table and sentence; only its fences and options are skipped.
             if table_fence:
@@ -193,7 +219,7 @@ class Page:
                     callout_fence.append(mark)
                     out.append((i, line, "callout-open"))
                 else:
-                    fence, fence_line, fence_indent = mark, i, len(line) - len(line.lstrip())  # LOCAL
+                    fence, fence_line, fence_col = mark, i, self.item_col(i)  # LOCAL
                 continue
             f = FENCE.match(line.lstrip())  # LOCAL
             # LOCAL (gf180-tcad, #239): a backtick fence's info string holds no backtick
@@ -206,7 +232,7 @@ class Page:
                     callout_fence.pop()
                     in_callout -= 1
                     continue
-                fence, fence_line, fence_indent = mark, i, len(line) - len(line.lstrip())  # LOCAL
+                fence, fence_line, fence_col = mark, i, self.item_col(i)  # LOCAL
                 continue
             if line.startswith("%") or line.startswith("<!--"):
                 continue
