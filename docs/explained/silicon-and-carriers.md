@@ -259,11 +259,11 @@ $$ (eq-silicon-degenerate)
 
 where
 
-- $\Delta E_F$ is the Fermi–Dirac Fermi level minus the Boltzmann one, both measured from the
+- $\Delta E_F$ is the Fermi–Dirac {term}`Fermi level` minus the Boltzmann one, both measured from the
   conduction-band edge, in V;
 - $V_t$ is the thermal voltage, {{ x_vt_tcad }} in the simulations, in V;
 - $n$ is the electron density, in cm⁻³;
-- $N_c$ is the effective density of states of the conduction band, in cm⁻³;
+- $N_c$ is the effective density of states of the {term}`conduction band`, in cm⁻³;
 - $F_{1/2}^{-1}$ inverts the Fermi–Dirac integral of order ½, scaled so that
   $F_{1/2}(\eta) \to e^{\eta}$ at low $\eta$, dimensionless.
 
