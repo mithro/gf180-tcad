@@ -222,7 +222,7 @@ def test_non_committed_values_are_labelled():
     assert not bad, "\n".join(bad)
 
 
-# A textbook entry for the controls: N_c, which no page prints.
+# A textbook entry of the test's own for the controls, read from the display file.
 _NC = {"name": "nc_si", "kind": "textbook", "unit": "cm⁻³", "digits": 2,
        "source": "data/render/display.toml", "key": {"toml": ["silicon", "nc_cm3"]}}  # fmt: skip
 
@@ -263,7 +263,7 @@ def test_idealised_table_is_closed_and_documented():
         "abrupt_junction", "boltzmann_fermi", "built_in_potential", "degenerate_offset",
         "depletion_width", "mass_action", "bulk_potential", "flat_band", "threshold",
         "depletion_depth", "surface_bending", "atoms_per_dopant", "doping_mobility",
-        "resistivity", "intrinsic_resistivity",
+        "resistivity", "intrinsic_resistivity", "dos_at_temperature",
     }  # fmt: skip
     for f in idealised.FORMULAS.values():
         doc = " ".join((f.fn.__doc__ or "").split())
@@ -2963,3 +2963,58 @@ def test_parts_mesh_is_the_parts_cell_s_mesh():
     assert meta["full_mesh_sha256"] == cv_meta["mesh_sha256"]
     assert meta["full_mesh_node_count"] == cv_meta["node_count"]
     assert Path(numbers._CELL).parent.parts[-3:] == figures._PARTS_MESH.parts[-3:]
+
+
+def test_dos_at_temperature_hand_value():
+    """#98: N_c scales as T^(3/2). By hand: (298.15 / 300)^1.5 = 0.990763, so 2.86e19 cm⁻³ at
+    300 K is 2.83358e19 cm⁻³ at 298.15 K; at 300 K it is unchanged."""
+    from gf180tcad import display_sources
+    from gf180tcad.explain import idealised
+
+    assert idealised.dos_at_temperature(2.86e19, 298.15) == pytest.approx(2.83358e19, rel=1e-5)
+    assert idealised.dos_at_temperature(2.86e19, 300.0) == 2.86e19
+    # The same ratio as the density-of-states formula at the two temperatures, for one mass.
+    ratio = display_sources.density_of_states_cm3(
+        1.09, 298.15
+    ) / display_sources.density_of_states_cm3(1.09, 300.0)
+    assert idealised.dos_at_temperature(1.0, 298.15) == pytest.approx(ratio, rel=1e-12)
+
+
+def test_degenerate_gate_uses_n_c_at_the_simulation_temperature():
+    """#98: the page's offset takes N_c at the committed temperature, not the 300 K value."""
+    from gf180tcad.explain import idealised
+
+    numbers = _numbers()
+    v = numbers.value
+    nc = idealised.dos_at_temperature(v("nc_si300"), v("t_tcad"))
+    assert v("nc_si_tcad") == pytest.approx(nc, rel=1e-12)
+    want = idealised.degenerate_offset(v("ngate_nfet"), nc, v("vt_tcad"))
+    assert v("degenerate_gate_nfet") == pytest.approx(want, rel=1e-12)
+    # By hand, the Joyce–Dixon series: N_c = 2.86e19 × 0.990764 = 2.83358e19, r = 1e20/N_c =
+    # 3.52912, ln r = 1.26104, η = ln r + r/√8 + (3/16 − √3/9)·r² = 1.26104 + 1.24774 − 0.06165
+    # = 2.44713, V_t = 0.0256926 V: ΔE_F = V_t·(η − ln r) = 30.47 mV. The series' next terms
+    # move η by about 0.006 (0.15 mV) at this r, so the exact inverse sits within 0.3 mV.
+    assert v("degenerate_gate_nfet") == pytest.approx(30.47e-3, abs=0.3e-3)
+    assert numbers.REGISTRY["degenerate_gate_nfet"].factor == 1e3
+
+
+def test_silicon_degenerate_figure_draws_the_numbers():
+    """The degenerate-gate figure: the offset curve from the registry's N_c and V_t, the dot of
+    the page's degenerate_gate_nfet at the gate doping, and N_c as a vertical line."""
+    from gf180tcad.explain import figures, idealised
+
+    numbers = _numbers()
+    v = numbers.value
+    fig = figures.silicon_degenerate_figure("light")
+    (ax,) = fig.axes
+    lines = {ln.get_gid(): ln for ln in ax.get_lines()}
+    assert set(lines) == {"offset", "gate", "nc"}
+    n = lines["offset"].get_xdata()
+    want = [1e3 * idealised.degenerate_offset(x, v("nc_si_tcad"), v("vt_tcad")) for x in n]
+    assert lines["offset"].get_ydata() == pytest.approx(want, rel=1e-12)
+    assert n[0] < v("nc_si_tcad") < v("ngate_nfet") < n[-1]
+    assert list(lines["gate"].get_xdata()) == [pytest.approx(v("ngate_nfet"))]
+    assert list(lines["gate"].get_ydata()) == [pytest.approx(1e3 * v("degenerate_gate_nfet"))]
+    assert list(lines["nc"].get_xdata()) == [pytest.approx(v("nc_si_tcad"))] * 2
+    light = figures.FIGURES["silicon-degenerate"]("light")
+    assert light.startswith(b"<?xml") and light != figures.FIGURES["silicon-degenerate"]("dark")

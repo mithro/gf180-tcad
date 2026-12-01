@@ -133,6 +133,14 @@ _ENTRIES = (
         "fermi_gate_nfet", "idealised", "eV", 3,
         formula="boltzmann_fermi", inputs=("ngate_nfet", "n_i_tcad", "vt_tcad"),
     ),
+    # The Boltzmann error in the degenerate gate (silicon-and-carriers.md, issue #98): N_c at
+    # 300 K scaled to the simulations' temperature, and the Fermi-level offset there, in mV.
+    Number("nc_si300", "textbook", _CM3, 3, DISPLAY, {"toml": ["silicon", "nc_cm3"]}),
+    Number("nc_si_tcad", "idealised", _CM3, 3, formula="dos_at_temperature", inputs=("nc_si300", "t_tcad")),
+    Number(
+        "degenerate_gate_nfet", "idealised", "mV", 3,
+        formula="degenerate_offset", inputs=("ngate_nfet", "nc_si_tcad", "vt_tcad"), factor=1e3,
+    ),
     # Below the middle of the gap: the page prints the distance, so the factor is -1.
     Number(
         "fermi_body_nfet", "idealised", "eV", 3,

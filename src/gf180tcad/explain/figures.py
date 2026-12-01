@@ -181,6 +181,11 @@ STYLE = {
     # The source doping profile: a taller figure for the two rows; depths to (1 + pad) junction
     # depths; along the surface, this many lateral straggles either side of the gate edge.
     "profile_size_in": (6.4, 6.4),
+    # The degenerate-gate figure (issue #98): its size, and its densities as multiples of N_c.
+    "degenerate_size_in": (6.4, 4.4),
+    "degenerate_range": (0.01, 10.0),
+    # Each point inverts a Fermi–Dirac integral by bisection; the curve is smooth on a log axis.
+    "degenerate_points": 121,
     # The resistivity figure's bottom panel: markers drawn above the grid.
     "point_zorder": 3,
     # Its top panel's legend sits above the axes, clear of the curve (axes fraction).
@@ -1745,6 +1750,57 @@ def silicon_resistivity(palette: str) -> bytes:
         return svg_bytes(silicon_resistivity_figure(palette))
 
 
+def degenerate_curve() -> dict[str, np.ndarray | float]:
+    """How far Boltzmann statistics misplace the Fermi level against the electron density, an
+    idealised example (:func:`~gf180tcad.explain.idealised.degenerate_offset`, in mV): the
+    densities ``n_cm3`` from :data:`STYLE` ``degenerate_range`` times N_c, the offsets
+    ``offset_mv`` with N_c at the simulations' temperature (``nc_si_tcad``) and their V_t, and
+    the nfet gate's own density and offset (``n_gate``, ``offset_gate_mv``)."""
+    v = numbers.value
+    nc = v("nc_si_tcad")
+    to_mv = numbers.REGISTRY["degenerate_gate_nfet"].factor
+    n = np.geomspace(*(f * nc for f in STYLE["degenerate_range"]), STYLE["degenerate_points"])
+    return {
+        "n_cm3": n,
+        "offset_mv": np.array(
+            [to_mv * idealised.degenerate_offset(x, nc, v("vt_tcad")) for x in n]
+        ),
+        "nc": nc,
+        "n_gate": v("ngate_nfet"),
+        "offset_gate_mv": v("degenerate_gate_nfet") * to_mv,
+        "t_k": v("t_tcad"),
+    }
+
+
+def silicon_degenerate_figure(palette: str):
+    """The matplotlib figure of :func:`silicon_degenerate`, for the tests to read its lines."""
+    pal = PALETTES[palette]
+    k = degenerate_curve()
+    with matplotlib.rc_context(palette_rc(palette)):
+        fig = Figure(figsize=STYLE["degenerate_size_in"], layout="constrained")
+        FigureCanvasAgg(fig)
+        ax = fig.add_subplot()
+        ax.set_xscale("log")
+        ax.plot(k["n_cm3"], k["offset_mv"], color=pal["electron"], lw=STYLE["line_width"],
+                gid="offset", label="Fermi–Dirac minus Boltzmann Fermi level")  # fmt: skip
+        ax.plot([k["n_gate"]], [k["offset_gate_mv"]], color=pal["electron"], marker="o",
+                ls="none", gid="gate", label="nfet gate doping")  # fmt: skip
+        ax.axvline(k["nc"], color=pal["muted"], lw=STYLE["edge_width"], gid="nc",
+                   label=f"$N_c$ at {k['t_k']:g} K")  # fmt: skip
+        ax.grid(True)
+        ax.set_xlabel("electron density (cm⁻³)")
+        ax.set_ylabel("Fermi-level offset (mV)")
+        ax.legend(loc="upper left", frameon=False)
+        return fig
+
+
+def silicon_degenerate(palette: str) -> bytes:
+    """The Fermi-level offset of Boltzmann statistics against the electron density, with the
+    nfet gate's doping marked and N_c drawn as a line (:func:`degenerate_curve`)."""
+    with matplotlib.rc_context(palette_rc(palette)):
+        return svg_bytes(silicon_degenerate_figure(palette))
+
+
 # The corner-fit figure of docs/reproduce/index.md (Task 16a): the nfet at the longest
 # calibration gate, the geometry of the MOS capacitor page's C-V figure.
 CORNER_DEVICE, CORNER_GEOMETRY = "nfet_05v0", "w10p0_l10p00"
@@ -2283,6 +2339,7 @@ FIGURES: dict[str, Callable[[str], bytes]] = {
     "silicon-bonds": _silicon_bonds,
     "silicon-dopants": _silicon_dopants,
     "silicon-resistivity": silicon_resistivity,
+    "silicon-degenerate": silicon_degenerate,
     "junction-profile": junction_profile,
     "ldd-cell": _ldd_cell,
     "corner-cv": corner_cv,
@@ -2317,6 +2374,7 @@ _PLOTS = (
     "silicon-bonds",
     "silicon-dopants",
     "silicon-resistivity",
+    "silicon-degenerate",
     "corner-cv",
     "corner-bounds",
     "corner-crosscheck",
