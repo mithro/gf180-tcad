@@ -1098,8 +1098,11 @@ def test_tested_reads_figure_names_what_the_jobs_record():
         for meta_path in _committed_jobs(kind):
             src = json.loads(meta_path.read_bytes())["mesh_source"]
             assert src.removeprefix("results/").rsplit("/", 2)[0] in reads[f"tcad/{kind}"], src
-    assert reads["tcad/moscap2d"].count("tcad/edgefit") == 1
-    assert reads["tcad/meshes/stable"] == ("tcad/moscap2d",)
+    assert reads == {
+        "tcad/meshes/stable": ("tcad/moscap2d",),
+        "tcad/moscap1d": ("tcad/calibration", "tcad/meshconv/moscap1d"),
+        "tcad/moscap2d": ("tcad/calibration", "tcad/edgefit", "tcad/meshconv/moscap2d"),
+    }
 
 
 def _values_of(obj, key: str):

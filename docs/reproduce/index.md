@@ -626,6 +626,23 @@ files ({py:func}`gf180tcad.treedigest.prefix_digest`). Updating an input folder'
 leaves the digest alone; a change to its data moves it. The digest covers every file of an
 input folder, so a rerun of any SPICE sweep, not only the C–V ones, moves it.
 
+```{figure} /_generated/reproduce/tcad-inputs-light.svg
+:name: fig-tcad-inputs
+:figclass: only-light
+:alt: Boxes in two columns. Left, the input results folders. Right, the calibration, corner-fit and validation folders, each joined by an arrow from every input folder it reads.
+
+The input results folders of the registry's `input_trees` (left) and the results folders made
+from them (right). An arrow joins each input folder to every folder that reads it.
+```
+
+```{figure} /_generated/reproduce/tcad-inputs-dark.svg
+:figclass: only-dark
+:alt: Boxes in two columns. Left, the input results folders. Right, the calibration, corner-fit and validation folders, each joined by an arrow from every input folder it reads.
+
+The input results folders of the registry's `input_trees` (left) and the results folders made
+from them (right). An arrow joins each input folder to every folder that reads it.
+```
+
 The MOS capacitor folders and the mesh artefacts also read committed results, but record no
 `inputs`. Each reads one file of each input folder, and records what it took from that file.
 {numref}`fig-tcad-tested-inputs` draws these reads. Each job records its mesh spec and the
@@ -638,8 +655,7 @@ folder's provenance. A calibrated 2D job also records the edge fit it applied, w
 committed.
 
 Three tests check those records against the committed files:
-{test}`tests/tcad/test_tcad_provenance.py::test_every_committed_job_used_the_committed_mesh_selection`
-,
+{test}`tests/tcad/test_tcad_provenance.py::test_every_committed_job_used_the_committed_mesh_selection`,
 {test}`tests/tcad/test_tcad_provenance.py::test_committed_tree_applied_the_committed_calibration`
 and
 {test}`tests/tcad/test_tcad_provenance.py::test_every_calibrated_2d_job_used_the_committed_edge_fit`.
@@ -665,23 +681,6 @@ each job's record of what it read.
 The results folders that record no `inputs` digest (right) and the input folders each reads one
 file of (left). An arrow joins each input folder to every folder that reads it. Tests check
 each job's record of what it read.
-```
-
-```{figure} /_generated/reproduce/tcad-inputs-light.svg
-:name: fig-tcad-inputs
-:figclass: only-light
-:alt: Boxes in two columns. Left, the input results folders. Right, the calibration, corner-fit and validation folders, each joined by an arrow from every input folder it reads.
-
-The input results folders of the registry's `input_trees` (left) and the results folders made
-from them (right). An arrow joins each input folder to every folder that reads it.
-```
-
-```{figure} /_generated/reproduce/tcad-inputs-dark.svg
-:figclass: only-dark
-:alt: Boxes in two columns. Left, the input results folders. Right, the calibration, corner-fit and validation folders, each joined by an arrow from every input folder it reads.
-
-The input results folders of the registry's `input_trees` (left) and the results folders made
-from them (right). An arrow joins each input folder to every folder that reads it.
 ```
 
 The test
