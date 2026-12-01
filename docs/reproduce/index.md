@@ -1095,8 +1095,11 @@ a results folder's writer hashes changed.
 
 ## The same bytes on another computer
 
-The committed reference is generated on the project's own machine. Recording that machine's
-CPU model with each run is [issue #144](https://github.com/mithro/gf180-tcad/issues/144).
+The committed reference is generated on the project's own machine. On
+{{ repro_spice_host_date }} it was rerun there, on an {{ repro_spice_host_cpu }}, and all
+{{ repro_spice_host_files }} files came out byte-identical to the {term}`manifest`
+({repo}`results/spice-host.json`). {py:mod}`gf180tcad.hostrecord` writes that record only for
+a rerun that matches the manifest, so a reproducer's run never changes it.
 
 To show that the same bytes come out on a different
 host, the `crosscheck` {{ GitHub_Actions }} workflow
