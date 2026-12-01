@@ -1092,3 +1092,95 @@ def test_a_lone_quote_does_not_hide_the_next_lines(tmp_path):
         The tool is "quoted" here.
         """
     assert len(_sentence_fails(tmp_path, page)) == 1
+
+
+def _run_page(tmp_path, text: str) -> str:
+    page = tmp_path / "page.md"
+    page.write_text(text.replace("LONG", LONG), encoding="utf-8")
+    return _run("--no-front-matter", str(page)).stdout
+
+
+LONG = (
+    "This sentence after the list runs on for well over twenty five words so that the linter "
+    "has to flag it whenever it reads the line as prose at all."
+)
+
+
+def test_an_unclosed_fence_under_a_list_item_ends_with_the_item(tmp_path):
+    """#239: the paragraph after the list is still checked, and the open fence is warned about."""
+    out = _run_page(
+        tmp_path,
+        """# T
+
+- Run this.
+
+  ```
+  make it
+
+LONG
+""",
+    )
+    assert sum("FAIL sentence" in ln for ln in out.splitlines()) == 1
+    assert "page.md:5: warn fence never closed: it ends with its list item" in out
+
+
+def test_an_unclosed_fence_at_column_0_is_warned_about(tmp_path):
+    out = _run_page(
+        tmp_path,
+        """# T
+
+```
+LONG
+""",
+    )
+    assert "FAIL sentence" not in out
+    assert "page.md:3: warn fence never closed: it runs to the end of the page" in out
+
+
+def test_a_close_indented_by_four_more_spaces_is_content(tmp_path):
+    """#239: CommonMark reads a close four or more spaces deeper than the opener as content."""
+    out = _run_page(
+        tmp_path,
+        """# T
+
+```
+    ```
+LONG
+```
+
+LONG
+""",
+    )
+    fails = [ln.split(":")[1] for ln in out.splitlines() if "FAIL sentence" in ln]
+    assert fails == ["8"]
+    assert "never closed" not in out
+
+
+def test_a_close_indented_by_three_spaces_closes(tmp_path):
+    """Positive control for the one above."""
+    out = _run_page(
+        tmp_path,
+        """# T
+
+```
+   ```
+LONG
+""",
+    )
+    assert sum("FAIL sentence" in ln for ln in out.splitlines()) == 1
+
+
+def test_a_wrapped_line_starting_with_inline_code_opens_no_fence(tmp_path):
+    """#239: ```x``` at the start of a wrapped line is a code span, not a fence opener."""
+    out = _run_page(
+        tmp_path,
+        """# T
+
+The command is
+```make docs``` and it builds the site.
+
+LONG
+""",
+    )
+    assert sum("FAIL sentence" in ln for ln in out.splitlines()) == 1
+    assert "never closed" not in out
