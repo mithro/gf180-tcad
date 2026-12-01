@@ -773,7 +773,8 @@ def corner_nearest_limit(root: Path = ROOT) -> CornerFit:
 
 
 def corner_nearest_limit_sentence(root: Path = ROOT) -> str:
-    """A sentence on :func:`corner_nearest_limit`: which value, how far from which limit."""
+    """Two sentences on :func:`corner_nearest_limit`: which value, then how far from which
+    limit (two, so each stays under the 25-word cap once filled in, #245)."""
     f = corner_nearest_limit(root)
     words, unit, _most = TUNABLES[f.name]
     low = f.fitted - f.lower <= f.upper - f.fitted
@@ -781,7 +782,7 @@ def corner_nearest_limit_sentence(root: Path = ROOT) -> str:
     side = "above its lower" if low else "below its upper"
     return (
         f"The value closest to a limit without sitting on it is the {words.lower()} of the "
-        f"{f.device} at {f.corner}, {shortest(d, unit, 2)} {side} limit"
+        f"{f.device} at {f.corner}. It is {shortest(d, unit, 2)} {side} limit"
     )
 
 
@@ -798,7 +799,7 @@ def flatband_half_width(root: Path = ROOT) -> str:
 
 
 def corner_widened(root: Path = ROOT) -> str:
-    """A sentence per corner fit whose flat-band window is widened
+    """Two sentences per corner fit whose flat-band window is widened
     (:data:`gf180tcad.calibrate.corners.FLAT_BAND_STAGE`): the limit it stopped on before, read
     from the window without widening, the widened limit and where the committed fit ends."""
     from gf180tcad.calibrate import corners
@@ -816,7 +817,7 @@ def corner_widened(root: Path = ROOT) -> str:
         times = {1: "once", 2: "twice"}.get(k, f"{k} times")
         out.append(
             f"The {device} {corner} fit stopped on its {'upper' if upper else 'lower'} shift limit "
-            f"of {shortest(before, 'V', 4)}; widened {times}, that limit is "
+            f"of {shortest(before, 'V', 4)}. Widened {times}, that limit is "
             f"{shortest(after, 'V', 4)} and the fit ends at {shortest(v, 'V', 4)}"
         )
     return ". ".join(out) if out else "No corner fit has a widened shift window"

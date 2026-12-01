@@ -4,7 +4,7 @@
 
 {term}`Phase 2` builds its {term}`TCAD` on the {{ DEVSIM }} plugin of {{ gplugins }}, the
 {{ gdsfactory }} plugin collection. The plugin is broken on every recent gplugins release. The
-project fixes it in {{ gplugins_fork }} rather than writing a new one, and old versions are used
+project fixes it in {{ gplugins_fork }} rather than writing a new one. Old versions are used
 only to prove that it once worked. This page is that proof.
 
 The page is a committed record that

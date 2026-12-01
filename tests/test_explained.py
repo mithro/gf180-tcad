@@ -2317,6 +2317,11 @@ def test_corner_nearest_limit_is_the_files():
     sentence = numbers.corner_nearest_limit_sentence()
     assert f"of the {f.device} at {f.corner}" in sentence
     assert numbers.TUNABLES[f.name][0].lower() in sentence
+    low = f.fitted - f.lower <= f.upper - f.fitted
+    d = f.fitted - f.lower if low else f.upper - f.fitted
+    unit = numbers.TUNABLES[f.name][1]
+    side = "above its lower" if low else "below its upper"
+    assert sentence.endswith(f". It is {numbers.shortest(d, unit, 2)} {side} limit"), sentence
 
 
 def test_corner_widened_sentence_is_the_files():
