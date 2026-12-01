@@ -131,7 +131,7 @@ A second independent review checked the revised plan against the code on main, t
 
   The literature citations for these constants are links. Every unit test with a hand value uses the same constants on both sides.
   - **Statistics are Boltzmann** (DEVSIM `simple_physics`-style models, with the constants above). The derived Vt = k_B·T/q is 25.6926 mV. The poly-gate flat band is Vfb = −V_t·ln(NGATE·N_A/n_i²): **−1.029 V** for the nfet (n⁺ 1e20 on p 1.7e17) and **+1.003 V** for the pfet (p⁺ 3.6e19 on n 1.7e17). Every test expects these Boltzmann values.
-  - Boltzmann statistics in the degenerate gates (1e20 and 3.6e19) place E_F beyond the band edge. The degenerate-pinned nfet flat band is ≈ −0.99 V. This difference (≈ 40 mV) is absorbed by `dv_fb_v` and listed as a limitation (Task 13a).
+  - Boltzmann statistics in the degenerate gates (1e20 and 3.6e19) place E_F beyond the band edge. The degenerate-pinned nfet flat band is ≈ −0.99 V. This difference (≈ 40 mV) is absorbed by `dv_fb_v` and listed as a limitation (Task 13a). (Corrected by #242: Fermi–Dirac statistics move the level further past the band edge, not back to it; the flat band moves away from zero by 30.6 mV, nfet, and 10.5 mV, pfet.)
 - **Result files.** Floats are written with `repr`, with `\n` line endings and sorted JSON keys. Write through `gf180tcad.io`, and never modify `io.py` (it is a generator module).
   - Register every result in `results/MANIFEST.sha256` (`make manifest`).
   - **TCAD results layout.** Results live under `results/tcad/`:
@@ -576,7 +576,7 @@ The inversion response time with only a body contact is ≈ 2·τ_g·N_A/n_i ≈
   - **Fallback:** if the CTM equations cannot be evaluated from public information, Δ = 0.5 nm. It is then labelled a **project choice** in `bounds_source`, and the docs say why.
 - **Expected outcome.** The SPICE slopes (Task 9b) imply a total CET of 16.4/16.6 nm (nfet acc/inv) and 15.7/16.7 nm (pfet). Those CETs already include poly depletion and the classical Si accumulation/inversion layer, which the model simulates (≈ 0.2 nm each; ≈ 0.5 nm for the p⁺ 3.6e19 poly). So the oxide actually needed is ≈ 16.2 nm for the nfet and ≈ 15.5–16.0 nm for the pfet. The pfet accumulation side may hit the TOXE lower bound: that is a reported result, not a failure.
 - **`dv_fb_v` is a lumped offset.** It is applied as a rigid gate-bias shift, `vg_device = vg − dv_fb_v` (Task 9b), which is exact for a 1D MOSCAP. It lumps together:
-  - Boltzmann statistics in the degenerate gate (≈ 40 mV, Global Constraints);
+  - Boltzmann statistics in the degenerate gate (≈ 40 mV, Global Constraints; corrected to 30.6 mV with the opposite sign by #242);
   - SPICE's empirical flat band;
   - interface and fixed charge.
 
@@ -889,7 +889,7 @@ The pages `docgen` writes follow the rules of spec §10.3, owner 2026-11-03: a n
 - `docs/limitations/`, which states:
   - QS vs HF;
   - no built-in density-gradient model in DEVSIM 2.11.1, with the effective-oxide folding;
-  - the poly-gate treatment, and **Boltzmann statistics in the degenerate poly gate**: the flat band is −1.029 V (Boltzmann) against ≈ −0.99 V when degenerate-pinned, a ≈ 40 mV difference absorbed by `dv_fb_v`;
+  - the poly-gate treatment, and **Boltzmann statistics in the degenerate poly gate**: the flat band is −1.029 V (Boltzmann) against ≈ −0.99 V when degenerate-pinned, a ≈ 40 mV difference absorbed by `dv_fb_v` (corrected by #242: Fermi–Dirac gives −1.060 V, 30.6 mV further from zero);
   - the **spec §5.2 deviation**: depletion-region ≤ 5 % is replaced by the two ΔV crossings, for the reason and numbers in Task 12;
   - that DLC and the parasitics are reference bookkeeping;
   - that Xyce has no CV analysis;
