@@ -1184,3 +1184,39 @@ LONG
     )
     assert sum("FAIL sentence" in ln for ln in out.splitlines()) == 1
     assert "never closed" not in out
+
+
+def _sentence_lines(out: str) -> list[str]:
+    return [ln.split(":")[1] for ln in out.splitlines() if "FAIL sentence" in ln]
+
+
+def test_a_top_level_fence_indented_one_space_holds_column_0_code(tmp_path):
+    """Review of #240: a top-level opener may sit 1 to 3 spaces in; its content may sit at column 0."""
+    out = _run_page(tmp_path, "# T\n\n ```\ncode at col0\n ```\n\nLONG\n")
+    assert _sentence_lines(out) == ["7"]
+    assert "never closed" not in out
+
+
+def test_a_fence_three_spaces_into_an_item_holds_code_at_the_item_column(tmp_path):
+    out = _run_page(tmp_path, "- item\n\n   ```\n  code at item col\n   ```\n\nLONG\n")
+    assert _sentence_lines(out) == ["7"]
+    assert "never closed" not in out
+
+
+def test_a_close_longer_than_the_opener_closes(tmp_path):
+    out = _run_page(tmp_path, "# T\n\n```\ncode\n````\n\nLONG\n")
+    assert _sentence_lines(out) == ["7"]
+    assert "never closed" not in out
+
+
+def test_a_close_left_of_the_item_column_ends_the_item_first(tmp_path):
+    """CommonMark: the column-0 ``` ends the item, then opens a new fence that hides the rest."""
+    out = _run_page(tmp_path, "- item\n\n  ```\n  code\n```\n\nLONG\n")
+    assert _sentence_lines(out) == []
+    assert ":3: warn fence never closed: it ends with its list item" in out
+    assert ":5: warn fence never closed: it runs to the end of the page" in out
+
+
+def test_a_fence_ended_by_its_item_keeps_the_paragraphs_apart(tmp_path):
+    out = _run_page(tmp_path, "- item\n\t```\n\tcode\n\nLONG\n")
+    assert _sentence_lines(out) == ["5"]
