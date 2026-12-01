@@ -8,5 +8,4 @@ Source: {repo}`src/gf180tcad/hostrecord.py`.
 .. autodata:: gf180tcad.hostrecord.RECORD
    :no-value:
 
-.. autodata:: gf180tcad.hostrecord.PREFIX
 ```

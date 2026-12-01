@@ -77,3 +77,14 @@ def test_committed_record_names_the_cpu():
 def test_the_rerun_tree_is_never_the_reference(tmp_path):
     with pytest.raises(SystemExit):
         hostrecord.main(["--jobs", "1", "--scratch", str(ROOT / "results" / "spice")])
+
+
+def test_a_dirty_checkout_is_refused(tmp_path, monkeypatch):
+    """The record's commit must name the code that ran, so uncommitted changes stop it before
+    any simulator runs."""
+    monkeypatch.setattr(hostrecord, "_git", lambda *a: " M src/x.py" if a[0] == "status" else "c")
+    ran = []
+    monkeypatch.setattr(hostrecord.reference, "main", lambda argv: ran.append(argv) or 0)
+    with pytest.raises(SystemExit):
+        hostrecord.main(["--jobs", "1", "--scratch", str(tmp_path / "rerun")])
+    assert not ran

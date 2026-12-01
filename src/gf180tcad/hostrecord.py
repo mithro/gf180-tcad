@@ -30,7 +30,7 @@ from pathlib import Path
 from gf180tcad import manifest, reference, treedigest
 from gf180tcad.sandbox import REPO_ROOT
 
-#: The committed record.
+# The committed record (documented with :no-value: on the API page: it is a host path).
 RECORD = REPO_ROOT / "results" / "spice-host.json"
 #: The manifest prefix of the SPICE reference tree.
 PREFIX = "spice/"
