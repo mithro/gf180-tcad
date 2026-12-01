@@ -9,7 +9,9 @@
 # "# LOCAL" (the --rules option: the house rules FIGURE, EQUATION and FILELINK of gf180-tcad
 # spec §10.3; {table} directives read as tables; fences, directives and pipe tables indented
 # under a list item; links, code and quotes stripped over the joined paragraph, so one that
-# wraps across lines is a mention). Everything else is the upstream file unchanged. Update by copying the new
+# wraps across lines is a mention; a fence closes only under its opener's indent plus 4, an
+# unclosed one ends with its list item or the page and is warned about, and a backtick fence
+# opener holds no backtick after its mark). Everything else is the upstream file unchanged. Update by copying the new
 # upstream file below this header, changing the commit and sha256, and carrying the LOCAL
 # parts over.
 """Check Markdown documentation pages against the writing-docs rules.
@@ -133,6 +135,7 @@ class Page:
         out = []
         in_fm = False
         fence = None          # the fence string that opened a skipped block
+        fence_line = fence_indent = 0  # LOCAL (gf180-tcad, #239): where it opened, its indent
         table_fence = None    # LOCAL (gf180-tcad): the fence of an open {table} directive
         in_callout = 0
         callout_fence = []
@@ -155,9 +158,17 @@ class Page:
                     in_fm = False
                 continue
             if fence:
-                if line.lstrip().startswith(fence[:3]) and line.strip() == fence.strip():  # LOCAL
+                # LOCAL (gf180-tcad, #239): a close counts only under the opener's indent plus
+                # 4 (CommonMark reads a deeper one as content); a fence opened under a list item
+                # ends with the item, at the first non-blank line indented less than the opener.
+                indent = len(line) - len(line.lstrip())  # LOCAL
+                if line.strip() == fence.strip() and indent < fence_indent + 4:  # LOCAL
                     fence = None
-                continue
+                    continue
+                if not (fence_indent and line.strip() and indent < fence_indent):  # LOCAL
+                    continue
+                self.warn(fence_line, "fence never closed: it ends with its list item")  # LOCAL
+                fence = None  # LOCAL
             # LOCAL (gf180-tcad): a {table} directive holds a pipe table and its caption, which
             # are checked like any table and sentence; only its fences and options are skipped.
             if table_fence:
@@ -182,16 +193,20 @@ class Page:
                     callout_fence.append(mark)
                     out.append((i, line, "callout-open"))
                 else:
-                    fence = mark
+                    fence, fence_line, fence_indent = mark, i, len(line) - len(line.lstrip())  # LOCAL
                 continue
             f = FENCE.match(line.lstrip())  # LOCAL
+            # LOCAL (gf180-tcad, #239): a backtick fence's info string holds no backtick
+            # (CommonMark), so a wrapped prose line that starts with ```code``` opens nothing.
+            if f and f.group(1)[0] == "`" and "`" in line.lstrip()[len(f.group(1)):]:  # LOCAL
+                f = None  # LOCAL
             if f:
                 mark = f.group(1)
                 if callout_fence and mark[:3] == callout_fence[-1][:3] and line.strip() == mark:
                     callout_fence.pop()
                     in_callout -= 1
                     continue
-                fence = mark
+                fence, fence_line, fence_indent = mark, i, len(line) - len(line.lstrip())  # LOCAL
                 continue
             if line.startswith("%") or line.startswith("<!--"):
                 continue
@@ -208,6 +223,8 @@ class Page:
                 continue
             kind = "callout" if in_callout else "prose"
             out.append((i, line.lstrip("> ") if line.startswith(">") and in_callout else line, kind))
+        if fence:  # LOCAL (gf180-tcad, #239)
+            self.warn(fence_line, "fence never closed: it runs to the end of the page")  # LOCAL
         return out
 
     def headings_and_lists(self, prose):
