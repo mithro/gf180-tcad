@@ -1220,3 +1220,25 @@ def test_a_close_left_of_the_item_column_ends_the_item_first(tmp_path):
 def test_a_fence_ended_by_its_item_keeps_the_paragraphs_apart(tmp_path):
     out = _run_page(tmp_path, "- item\n\t```\n\tcode\n\nLONG\n")
     assert _sentence_lines(out) == ["5"]
+
+
+def test_a_lazy_continuation_line_keeps_the_fence_in_its_item(tmp_path):
+    """Re-review of #240: an unindented wrapped line after an item's text is still the item."""
+    out = _run_page(
+        tmp_path, "# T\n\n- item text\nlazy continuation line\n\n  ```\n  code\n\nLONG\n"
+    )
+    assert _sentence_lines(out) == ["9"]
+    assert ":6: warn fence never closed: it ends with its list item" in out
+
+
+def test_five_spaces_after_a_marker_set_the_column_one_past_it(tmp_path):
+    """Re-review of #240: five or more spaces after the marker start an indented code block."""
+    out = _run_page(tmp_path, "# T\n\n-     code block start\n\n  ```\n  code\n\nLONG\n")
+    assert _sentence_lines(out) == ["8"]
+
+
+def test_a_close_four_spaces_in_at_top_level_is_content(tmp_path):
+    """Re-review of #240: the close limit counts from the item column (0 here), not the opener."""
+    out = _run_page(tmp_path, "# T\n\n   ```\ncode\n    ```\n\nLONG\n")
+    assert _sentence_lines(out) == []
+    assert ":3: warn fence never closed: it runs to the end of the page" in out

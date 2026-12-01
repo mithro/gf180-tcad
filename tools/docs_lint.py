@@ -139,17 +139,21 @@ class Page:
     def item_col(self, i):  # LOCAL (gf180-tcad, #239)
         """The content column of the list item that holds line i (1-based), 0 at top level."""
         indent = _indent(self.lines[i - 1])
-        for row in reversed(self.lines[: i - 1]):
+        for k in range(i - 2, -1, -1):
+            row = self.lines[k]
             if not row.strip():
                 continue
             m = LIST_ITEM.match(row.expandtabs(4))
             if m:
+                # 1 to 4 spaces after the marker set the column; 5 or more start indented code
                 marker_end = len(m.group(0).rstrip())
-                col = marker_end + min(len(m.group(0)) - marker_end, 4)
+                gap = len(m.group(0)) - marker_end
+                col = marker_end + (gap if gap <= 4 else 1)
                 if col <= indent:
                     return col
                 continue
-            if not row[0].isspace():
+            # an unindented row after a non-blank row is lazy continuation of that paragraph
+            if not row[0].isspace() and (k == 0 or not self.lines[k - 1].strip()):
                 return 0
         return 0
 
