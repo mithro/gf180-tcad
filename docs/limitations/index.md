@@ -155,12 +155,13 @@ values are not read as more physical than they are.
   the nfet and **+1.003 V** for the pfet; at the calibrated body doping (`n_ch_cm3`
   8.81e16 cm⁻³ for the nfet, 2.15e17 cm⁻³ for the pfet,
   {repo}`results/tcad/calibration`) it is −1.012 V and +1.009 V ({py:mod}`gf180tcad.tcad.analytic`).
-  With the degenerate gate's Fermi level pinned at its band edge instead (Eg/2 = 0.56 V from the
-  intrinsic level, an estimate), the start flat band would be −0.993 V for the nfet and
-  +0.993 V for the pfet. The Boltzmann gate puts the Fermi level beyond the band edge by
-  36.5 mV in the nfet's n+ gate and 10.2 mV in the pfet's p+ gate, at any body doping. That
-  difference is absorbed by the flat-band offset `dv_fb_v` with SPICE's empirical flat band
-  and any interface charge ({ref}`process-data-tunables`). All of these numbers are checked by
+  In the gates, Fermi–Dirac statistics put the Fermi level further past the band edge. By our
+  arithmetic it moves 30.6 mV in the nfet gate and 10.5 mV in the pfet gate
+  ({ref}`explained-silicon-differs`). That uses the band-edge densities of states $N_c$ and $N_v$
+  at the simulations' temperature ({doc}`/reproduce/display-values`). The flat band moves by the
+  same amount at any body doping. At the start doping it becomes −1.060 V and +1.013 V, by our
+  arithmetic. This shift is absorbed by `dv_fb_v`, together with SPICE's empirical flat band and
+  any interface charge ({ref}`process-data-tunables`). All of these numbers are checked by
   {test}`tests/tcad/test_analytic.py::test_flat_band_numbers_of_the_limitations_page`.
 - **{term}`DLC` and the parasitics are reference bookkeeping.** The 1D C per area becomes a Cgg of one
   geometry through fixed BSIM4 values of the {term}`card <model card>`: the capacitance area

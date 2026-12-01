@@ -8,6 +8,7 @@ on the host; the TCAD-against-analytic comparison is in tests/tcad/test_moscap1d
 import dataclasses
 import json
 import math
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -50,40 +51,55 @@ def test_boltzmann_flat_band(case, vfb):
 
 
 # The flat-band numbers of docs/limitations/index.md (the poly gate is Boltzmann): the
-# Boltzmann flat band at the start and the calibrated body doping, the flat band with the
-# degenerate gate's Fermi level pinned at its band edge (Eg/2 = 0.56 V from the intrinsic level,
-# Eg = 1.12 eV), and the difference, which is the Boltzmann gate's Fermi level beyond the band
-# edge and so independent of the body doping. Rounded as the page writes them.
-EG_HALF_V = 0.56
+# Boltzmann flat band at the start and the calibrated body doping, the flat band with the gate's
+# Fermi level placed by Fermi–Dirac statistics instead (issue #242), and the Fermi–Dirac minus
+# Boltzmann gate level in mV. That offset is gf180tcad.explain.idealised.degenerate_offset at
+# the gate doping, measured from the band edge with N_c (nfet) or N_v (pfet) of
+# data/render/display.toml scaled to the simulations' temperature (dos_at_temperature); it
+# moves the flat band away from zero, so it is independent of the body doping. Rounded as the
+# page writes them.
 CALIBRATION = Path(__file__).resolve().parents[2] / "results" / "tcad" / "calibration"
+DISPLAY = Path(__file__).resolve().parents[2] / "data" / "render" / "display.toml"
 FLAT_BAND = {
-    # device: (Boltzmann start, Boltzmann calibrated, pinned start, pinned - Boltzmann in mV)
-    "nfet_05v0": (-1.029, -1.012, -0.993, 36.5),
-    "pfet_05v0": (1.003, 1.009, 0.993, -10.2),
+    # device: (Boltzmann start, Boltzmann calibrated, Fermi–Dirac start, offset in mV, DOS key)
+    "nfet_05v0": (-1.029, -1.012, -1.060, 30.6, "nc_cm3"),
+    "pfet_05v0": (1.003, 1.009, 1.013, 10.5, "nv_cm3"),
 }
 
 
 @pytest.mark.parametrize("device", FLAT_BAND)
 def test_flat_band_numbers_of_the_limitations_page(device):
-    want_start, want_cal, want_pinned, want_diff_mv = FLAT_BAND[device]
+    from gf180tcad.explain import idealised
+
+    want_start, want_cal, want_fd, want_offset_mv, dos_key = FLAT_BAND[device]
     cal = json.loads((CALIBRATION / f"{device}.result.json").read_text("utf-8"))
     base = stack_of(process.load(device))
     pol = 1 if base.polarity == "n" else -1
-    diffs = []
-    for which, want, pinned_want in (
-        ("start", want_start, want_pinned),
+    dos = idealised.dos_at_temperature(
+        tomllib.loads(DISPLAY.read_text("utf-8"))["silicon"][dos_key], C.t_k
+    )
+    offset = idealised.degenerate_offset(base.ngate_cm3, dos, C.vt_v)
+    assert offset > 0  # Fermi–Dirac puts the level further past the band edge than Boltzmann
+    assert round(1e3 * offset, 1) == want_offset_mv
+    for which, want, fd_want in (
+        ("start", want_start, want_fd),
         ("values", want_cal, None),
     ):
         s = dataclasses.replace(base, n_ch_cm3=cal[which]["n_ch_cm3"])
         vfb = analytic.moscap(s.body_net_cm3, s.t_ox_nm, s.gate_net_cm3, eps_ox=s.eps_ox).vfb_v
         assert round(vfb, 3) == want, (which, vfb)
-        pinned = analytic.Semiconductor(s.body_net_cm3).bulk_potential_v - pol * EG_HALF_V
-        if pinned_want is not None:
-            assert round(pinned, 3) == pinned_want, pinned
-        diffs.append(1e3 * (pinned - vfb))
+        fd = vfb - pol * offset  # the n+ gate's higher level lowers V_fb; the p+ gate's raises it
+        if fd_want is not None:
+            assert round(fd, 3) == fd_want, fd
+        assert abs(fd) > abs(vfb)
+        # V_fb is the body's bulk potential minus the gate's, so the gate term (and the
+        # Fermi–Dirac shift of it) is the same at any body doping, as the page says.
+        split = (
+            analytic.Semiconductor(s.body_net_cm3).bulk_potential_v
+            - analytic.Semiconductor(s.gate_net_cm3).bulk_potential_v
+        )
+        assert math.isclose(vfb, split, rel_tol=1e-12), (which, vfb, split)
     assert cal["start"]["n_ch_cm3"] == 1.7e17
-    assert round(diffs[0], 1) == want_diff_mv
-    assert math.isclose(diffs[0], diffs[1], rel_tol=1e-9)  # independent of the body doping
 
 
 @pytest.mark.parametrize("case", [NFET, PFET], ids=["nfet", "pfet"])
