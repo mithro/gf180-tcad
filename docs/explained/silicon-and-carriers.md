@@ -248,9 +248,10 @@ and the committed $n_i$ ({doc}`/limitations/index`). That rule holds at moderate
 fails in very heavily doped silicon ({ref}`Sze and Ng, ch. 1 <lit-sze>`). The gate of
 {numref}`fig-silicon-doping`, at {{ x_ngate_nfet }}, is such a region.
 
-There, Boltzmann statistics place the gate's Fermi level {{ x_degenerate_gate_nfet }} too low,
-an idealised example. {math:numref}`eq-silicon-degenerate` gives that offset
-({ref}`Sze and Ng, ch. 1 <lit-sze>`):
+There, measured from the conduction-band edge, Boltzmann statistics place the gate's Fermi
+level {{ x_degenerate_gate_nfet }} too low, an idealised example. The TCAD places it through
+$n_i$ instead, so this is the size of its error, not the exact value. The offset follows
+{math:numref}`eq-silicon-degenerate` ({ref}`Sze and Ng, ch. 1 <lit-sze>`):
 
 $$
 \Delta E_F = V_t \left[ F_{1/2}^{-1}\!\left(\frac{n}{N_c}\right) - \ln\frac{n}{N_c} \right]
@@ -263,11 +264,13 @@ where
 - $V_t$ is the thermal voltage, {{ x_vt_tcad }} in the simulations, in V;
 - $n$ is the electron density, in cm⁻³;
 - $N_c$ is the effective density of states of the conduction band, in cm⁻³;
-- $F_{1/2}^{-1}$ is the inverse of the Fermi–Dirac integral of order ½, dimensionless.
+- $F_{1/2}^{-1}$ inverts the Fermi–Dirac integral of order ½, scaled so that
+  $F_{1/2}(\eta) \to e^{\eta}$ at low $\eta$, dimensionless.
 
 $N_c$ is {{ x_nc_si300 }} at 300 K<!-- number-ok: cited temperature -->, a textbook value by our
-arithmetic ({ref}`Wikipedia <lit-wikipedia-effective-mass>`). It comes from silicon's
-density-of-states mass ({ref}`display-values`). The simulations run at {{ x_t_tcad }}, so the example scales it with {math:numref}`eq-silicon-nc-temperature`
+arithmetic ({ref}`Wikipedia <lit-wikipedia-effective-mass>`). The arithmetic, from silicon's
+density-of-states mass, is on {doc}`/reproduce/display-values`. The simulations run at {{ x_t_tcad }},
+so the example scales $N_c$ with {math:numref}`eq-silicon-nc-temperature`
 ({ref}`Ioffe archive <lit-ioffe>`):
 
 $$
@@ -277,6 +280,7 @@ $$ (eq-silicon-nc-temperature)
 where
 
 - $N_c(T)$ is the effective density of states of the conduction band at $T$, in cm⁻³;
+- $N_c(300\ \mathrm{K})$ is its value at the reference temperature, in cm⁻³;
 - $T$ is the temperature, in K.
 
 At {{ x_t_tcad }} that gives {{ x_nc_si_tcad }}, an idealised example.
