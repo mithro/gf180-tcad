@@ -184,6 +184,8 @@ STYLE = {
     # The degenerate-gate figure (issue #98): its size, and its densities as multiples of N_c.
     "degenerate_size_in": (6.4, 4.4),
     "degenerate_range": (0.01, 10.0),
+    # Each point inverts a Fermi–Dirac integral by bisection; the curve is smooth on a log axis.
+    "degenerate_points": 121,
     # The resistivity figure's bottom panel: markers drawn above the grid.
     "point_zorder": 3,
     # Its top panel's legend sits above the axes, clear of the curve (axes fraction).
@@ -1757,7 +1759,7 @@ def degenerate_curve() -> dict[str, np.ndarray | float]:
     v = numbers.value
     nc = v("nc_si_tcad")
     to_mv = numbers.REGISTRY["degenerate_gate_nfet"].factor
-    n = np.geomspace(*(f * nc for f in STYLE["degenerate_range"]), STYLE["regime_points"])
+    n = np.geomspace(*(f * nc for f in STYLE["degenerate_range"]), STYLE["degenerate_points"])
     return {
         "n_cm3": n,
         "offset_mv": np.array(
