@@ -133,6 +133,14 @@ _ENTRIES = (
         "fermi_gate_nfet", "idealised", "eV", 3,
         formula="boltzmann_fermi", inputs=("ngate_nfet", "n_i_tcad", "vt_tcad"),
     ),
+    # The Boltzmann error in the degenerate gate (silicon-and-carriers.md, issue #98): N_c at
+    # 300 K scaled to the simulations' temperature, and the Fermi-level offset there, in mV.
+    Number("nc_si300", "textbook", _CM3, 3, DISPLAY, {"toml": ["silicon", "nc_cm3"]}),
+    Number("nc_si_tcad", "idealised", _CM3, 3, formula="dos_at_temperature", inputs=("nc_si300", "t_tcad")),
+    Number(
+        "degenerate_gate_nfet", "idealised", "mV", 3,
+        formula="degenerate_offset", inputs=("ngate_nfet", "nc_si_tcad", "vt_tcad"), factor=1e3,
+    ),
     # Below the middle of the gap: the page prints the distance, so the factor is -1.
     Number(
         "fermi_body_nfet", "idealised", "eV", 3,
@@ -182,6 +190,7 @@ _ENTRIES = (
     # The transistor's parts (transistor-parts.md): the calibrated nfet 2D cell w10p0_l0p70.
     Number("l_cell", "committed", "µm", 1, _CELL, {"json": ["geometry", "l_um"]}),
     Number("w_cell", "committed", "µm", 2, _CELL, {"json": ["geometry", "w_um"]}),
+    Number("poly_bias_cell", "committed", "nm", 2, _CELL, {"json": ["edge_fit", "poly_bias_nm"]}),
     Number("t_ox_cell", "committed", "nm", 4, _CELL, {"json": ["meshed_t_ox_nm"]}),
     Number("node_count_cell", "committed", "", 3, _CELL, {"json": ["node_count"]}),
     Number("node_count_window", "committed", "", 3, _CELL_MESH, {"json": ["node_count"]}),
@@ -765,7 +774,8 @@ def corner_nearest_limit(root: Path = ROOT) -> CornerFit:
 
 
 def corner_nearest_limit_sentence(root: Path = ROOT) -> str:
-    """A sentence on :func:`corner_nearest_limit`: which value, how far from which limit."""
+    """Two sentences on :func:`corner_nearest_limit`: which value, then how far from which
+    limit (two, so each stays under the 25-word cap once filled in, #245)."""
     f = corner_nearest_limit(root)
     words, unit, _most = TUNABLES[f.name]
     low = f.fitted - f.lower <= f.upper - f.fitted
@@ -773,7 +783,7 @@ def corner_nearest_limit_sentence(root: Path = ROOT) -> str:
     side = "above its lower" if low else "below its upper"
     return (
         f"The value closest to a limit without sitting on it is the {words.lower()} of the "
-        f"{f.device} at {f.corner}, {shortest(d, unit, 2)} {side} limit"
+        f"{f.device} at {f.corner}. It is {shortest(d, unit, 2)} {side} limit"
     )
 
 
@@ -790,7 +800,7 @@ def flatband_half_width(root: Path = ROOT) -> str:
 
 
 def corner_widened(root: Path = ROOT) -> str:
-    """A sentence per corner fit whose flat-band window is widened
+    """Two sentences per corner fit whose flat-band window is widened
     (:data:`gf180tcad.calibrate.corners.FLAT_BAND_STAGE`): the limit it stopped on before, read
     from the window without widening, the widened limit and where the committed fit ends."""
     from gf180tcad.calibrate import corners
@@ -808,7 +818,7 @@ def corner_widened(root: Path = ROOT) -> str:
         times = {1: "once", 2: "twice"}.get(k, f"{k} times")
         out.append(
             f"The {device} {corner} fit stopped on its {'upper' if upper else 'lower'} shift limit "
-            f"of {shortest(before, 'V', 4)}; widened {times}, that limit is "
+            f"of {shortest(before, 'V', 4)}. Widened {times}, that limit is "
             f"{shortest(after, 'V', 4)} and the fit ends at {shortest(v, 'V', 4)}"
         )
     return ". ".join(out) if out else "No corner fit has a widened shift window"

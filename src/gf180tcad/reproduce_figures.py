@@ -446,6 +446,20 @@ def inputs_figure(palette: str):
     return _two_columns(left, right, edges, palette)
 
 
+def tested_inputs_figure(palette: str):
+    """The registry's ``tested_reads`` (issue #192): the results folders that read committed
+    results but record no ``inputs`` digest (right), and the input folders each reads one file of
+    (left), drawn as :func:`inputs_figure`. Tests tie each job's records to those files
+    (tests/tcad/test_tcad_provenance.py, tests/test_meshcut.py); the edge fit is read only by a
+    calibrated 2D job, and only when a fit is committed."""
+    reads = registry()["tested_reads"]
+    sources = sorted({p for prefixes in reads.values() for p in prefixes})
+    left = [(f"input {p}", _folder_lines(p), "stage") for p in sources]
+    right = [(tree, [f"results/{tree}"], "image") for tree in sorted(reads)]
+    edges = [(f"input {p}", t) for t, prefixes in sorted(reads.items()) for p in prefixes]
+    return _two_columns(left, right, edges, palette)
+
+
 # --- the cross-check workflow -----------------------------------------------------------------------
 
 
@@ -927,6 +941,7 @@ def cell_mesh_figure(palette: str):
         fig = Figure(figsize=STYLE["cell_mesh_in"], layout="constrained")
         FigureCanvasAgg(fig)
         axes = fig.subplots(1, len(SQUARE_PANELS), sharey=True)
+        ylims = []
         for ax, (key, name) in zip(axes, SQUARE_PANELS, strict=True):
             entry = record["images"][key]
             box = entry["box"]
@@ -948,9 +963,12 @@ def cell_mesh_figure(palette: str):
             (x0, y0), (x1, y1) = xy.min(axis=0), xy.max(axis=0)
             pad = STYLE["cell_margin"] * max(x1 - x0, y1 - y0)
             ax.set_xlim(x0 - pad, x1 + pad)
-            ax.set_ylim(y0 - pad, y1 + pad)
+            ylims.append((y0 - pad, y1 + pad))
             ax.set_aspect("equal")
             ax.set_xlabel("position across the cell (nm)")
+        # the panels share y: the limits hold both images' points (a moved point may be the
+        # lowest or highest of its box)
+        axes[0].set_ylim(min(lo for lo, _ in ylims), max(hi for _, hi in ylims))
         axes[0].set_ylabel("height (nm)")
         handle = [c for c in axes[0].collections if c.get_gid() == f"{SQUARE_PANELS[0][0]} moved"]
         fig.legend(handles=handle, loc="outside lower center", frameon=False)
@@ -968,10 +986,19 @@ def substitutions(root: Path = CELL_MESH) -> dict[str, str]:
     from the record it draws. ``repro_cell_gmsh_stable`` and ``repro_cell_gmsh_dev``: each
     image's gmsh version; ``repro_cell_node_count``: the points of each full mesh;
     ``repro_cell_same_number``: the points that keep their number; ``repro_cell_moved``: the
-    points placed differently; ``repro_cell_largest_move``: their largest relative move."""
+    points placed differently; ``repro_cell_largest_move``: their largest relative move. Also
+    the host record of the last SPICE reference rerun (:mod:`gf180tcad.hostrecord`):
+    ``repro_spice_host_cpu``, its CPU model; ``repro_spice_host_date``, its UTC date;
+    ``repro_spice_host_files``, the files it found byte-identical."""
+    from gf180tcad import hostrecord
+
     record = json.loads((root / "record.json").read_text(encoding="utf-8"))
     cmp = record["comparison"]
+    host = json.loads(hostrecord.RECORD.read_text(encoding="utf-8"))
     return {
+        "repro_spice_host_cpu": host["cpu_model"],
+        "repro_spice_host_date": host["start_utc"].split("T")[0],
+        "repro_spice_host_files": f"{host['files_compared']}",
         "repro_cell_gmsh_stable": record["images"]["stable"]["gmsh"],
         "repro_cell_gmsh_dev": record["images"]["dev"]["gmsh"],
         "repro_cell_node_count": f"{cmp['node_count']}",
@@ -999,6 +1026,7 @@ DRAW: dict[str, Callable] = {
     "reference-jobs": jobs_figure,
     "tcad-registry": registry_figure,
     "tcad-inputs": inputs_figure,
+    "tcad-tested-inputs": tested_inputs_figure,
     "crosscheck-steps": crosscheck_figure,
     "crosscheck-tcad-steps": crosscheck_tcad_figure,
     "output-cache-flow": cache_flow_figure,

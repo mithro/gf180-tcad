@@ -56,6 +56,7 @@ EXPLAINED_FIGURES = [
     "silicon-bonds",
     "silicon-dopants",
     "silicon-resistivity",
+    "silicon-degenerate",
     "junction-profile",
     "ldd-cell",
     "cv-overview",

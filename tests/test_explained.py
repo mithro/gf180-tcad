@@ -222,7 +222,7 @@ def test_non_committed_values_are_labelled():
     assert not bad, "\n".join(bad)
 
 
-# A textbook entry for the controls: N_c, which no page prints.
+# A textbook entry of the test's own for the controls, read from the display file.
 _NC = {"name": "nc_si", "kind": "textbook", "unit": "cm⁻³", "digits": 2,
        "source": "data/render/display.toml", "key": {"toml": ["silicon", "nc_cm3"]}}  # fmt: skip
 
@@ -263,7 +263,7 @@ def test_idealised_table_is_closed_and_documented():
         "abrupt_junction", "boltzmann_fermi", "built_in_potential", "degenerate_offset",
         "depletion_width", "mass_action", "bulk_potential", "flat_band", "threshold",
         "depletion_depth", "surface_bending", "atoms_per_dopant", "doping_mobility",
-        "resistivity", "intrinsic_resistivity",
+        "resistivity", "intrinsic_resistivity", "dos_at_temperature",
     }  # fmt: skip
     for f in idealised.FORMULAS.values():
         doc = " ".join((f.fn.__doc__ or "").split())
@@ -1068,7 +1068,8 @@ def test_cell_source_and_drain_widths_come_from_the_artefact():
 def test_cell_gate_is_drawn_as_meshed(tmp_path, monkeypatch):
     """Plan Task E3: a cell whose meta records a fitted poly length bias draws its gate (and the
     oxide under it) longer by that bias at each end, and the meshcut window around it grows
-    with it; without one, the gate is the drawn L."""
+    with it; without one, the gate is the drawn L. The committed cell records the fit; a copy
+    of its meta without it draws the drawn L."""
     import shutil
 
     from gf180tcad.explain import figures as ef
@@ -1076,19 +1077,28 @@ def test_cell_gate_is_drawn_as_meshed(tmp_path, monkeypatch):
 
     args = ("nfet_05v0", "calibrated", "w10p0_l0p70")
     committed = model.cell(*args, scales={})
-    assert committed.poly_bias_um == 0.0 and committed.gate_um == committed.l_um
+    fit = json.loads((ROOT / model.cell_meta_path(*args)).read_text("utf-8"))["edge_fit"]
+    nm_per_um = 1e3
+    bias_um = fit["poly_bias_nm"] / nm_per_um
+    assert committed.poly_bias_um == pytest.approx(bias_um) and bias_um > 0
+    assert committed.gate_um == pytest.approx(committed.l_um + 2 * bias_um)
+    ext = ef.cell_extents(committed)
+    for part in ("gate", "oxide"):
+        assert ext[part].x1 - ext[part].x0 == pytest.approx(committed.gate_um)
+    w = ef.window_box(committed)
+    assert (ext["gate"].x0 - w.x0) == pytest.approx(meshcut_kx() * committed.gate_um)
     for rel in (model.cell_meta_path(*args), model.meta_path(*args[:2]),
                 model.artefact_meta_path(*args), f"data/process/{args[0]}.toml"):  # fmt: skip
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / rel, tmp_path / rel)
     meta_file = tmp_path / model.cell_meta_path(*args)
     meta = json.loads(meta_file.read_text("utf-8"))
-    meta["edge_fit"] = {"poly_bias_nm": 40.0, "sha256": "0" * 64}
+    del meta["edge_fit"]
     meta_file.write_text(json.dumps(meta), "utf-8")
     monkeypatch.setattr(model, "ROOT", tmp_path)
     c = model.cell(*args, scales={})
-    assert c.poly_bias_um == pytest.approx(0.04)
-    assert c.gate_um == pytest.approx(committed.l_um + 0.08)
+    assert c.poly_bias_um == 0.0
+    assert c.gate_um == c.l_um
     ext = ef.cell_extents(c)
     for part in ("gate", "oxide"):
         assert ext[part].x1 - ext[part].x0 == pytest.approx(c.gate_um)
@@ -1137,10 +1147,10 @@ def test_cross_section_matches_cell():
     ext = figures.cell_extents(c)
     s_ox = c.scales.get("oxide", 1)
     gx0, gx1, gy0, gy1 = ext["gate"]
-    assert gx1 - gx0 == pytest.approx(c.l_um)
+    assert gx1 - gx0 == pytest.approx(c.gate_um)  # the meshed gate: L + 2 δ
     assert gy1 - gy0 == pytest.approx(c.poly_um)
     ox = ext["oxide"]
-    assert ox[1] - ox[0] == pytest.approx(c.l_um) and ox[3] - ox[2] == pytest.approx(
+    assert ox[1] - ox[0] == pytest.approx(c.gate_um) and ox[3] - ox[2] == pytest.approx(
         c.t_ox_um * s_ox
     )
     assert ox[2] == pytest.approx(gy1) and ox[3] == pytest.approx(0)
@@ -1742,7 +1752,7 @@ REPRODUCE_PAGE = ROOT / "docs" / "reproduce" / "index.md"
 
 def test_mesh_window_figure_draws_the_window_rule():
     """The reproduce page's figure outlines the window that meshcut cuts with its default rule:
-    a quarter gate length either side of the gate, from the drawn poly top down to
+    a quarter of the meshed gate length either side of the gate, from the drawn poly top down to
     WINDOW_DEPTH_UM below the silicon surface (depth grows downwards in the drawing)."""
     from gf180tcad import meshcut
     from gf180tcad.explain import figures, model
@@ -1750,8 +1760,9 @@ def test_mesh_window_figure_draws_the_window_rule():
     c = model.cell("nfet_05v0", "calibrated", "w10p0_l0p60", scales=figures.STYLE["scales"])
     gate = figures.cell_extents(c)["gate"]
     box = figures.window_box(c)
-    assert box.x0 == pytest.approx(gate.x0 - meshcut.WINDOW_KX * c.l_um)
-    assert box.x1 == pytest.approx(gate.x1 + meshcut.WINDOW_KX * c.l_um)
+    assert gate.x1 - gate.x0 == pytest.approx(c.gate_um)
+    assert box.x0 == pytest.approx(gate.x0 - meshcut.WINDOW_KX * c.gate_um)
+    assert box.x1 == pytest.approx(gate.x1 + meshcut.WINDOW_KX * c.gate_um)
     assert box.y0 == pytest.approx(gate.y0)  # the poly top
     assert box.y1 == pytest.approx(meshcut.WINDOW_DEPTH_UM)
     assert "mesh-window" in figures.FIGURES
@@ -2317,6 +2328,11 @@ def test_corner_nearest_limit_is_the_files():
     sentence = numbers.corner_nearest_limit_sentence()
     assert f"of the {f.device} at {f.corner}" in sentence
     assert numbers.TUNABLES[f.name][0].lower() in sentence
+    low = f.fitted - f.lower <= f.upper - f.fitted
+    d = f.fitted - f.lower if low else f.upper - f.fitted
+    unit = numbers.TUNABLES[f.name][1]
+    side = "above its lower" if low else "below its upper"
+    assert sentence.endswith(f". It is {numbers.shortest(d, unit, 2)} {side} limit"), sentence
 
 
 def test_corner_widened_sentence_is_the_files():
@@ -2963,3 +2979,58 @@ def test_parts_mesh_is_the_parts_cell_s_mesh():
     assert meta["full_mesh_sha256"] == cv_meta["mesh_sha256"]
     assert meta["full_mesh_node_count"] == cv_meta["node_count"]
     assert Path(numbers._CELL).parent.parts[-3:] == figures._PARTS_MESH.parts[-3:]
+
+
+def test_dos_at_temperature_hand_value():
+    """#98: N_c scales as T^(3/2). By hand: (298.15 / 300)^1.5 = 0.990763, so 2.86e19 cm⁻³ at
+    300 K is 2.83358e19 cm⁻³ at 298.15 K; at 300 K it is unchanged."""
+    from gf180tcad import display_sources
+    from gf180tcad.explain import idealised
+
+    assert idealised.dos_at_temperature(2.86e19, 298.15) == pytest.approx(2.83358e19, rel=1e-5)
+    assert idealised.dos_at_temperature(2.86e19, 300.0) == 2.86e19
+    # The same ratio as the density-of-states formula at the two temperatures, for one mass.
+    ratio = display_sources.density_of_states_cm3(
+        1.09, 298.15
+    ) / display_sources.density_of_states_cm3(1.09, 300.0)
+    assert idealised.dos_at_temperature(1.0, 298.15) == pytest.approx(ratio, rel=1e-12)
+
+
+def test_degenerate_gate_uses_n_c_at_the_simulation_temperature():
+    """#98: the page's offset takes N_c at the committed temperature, not the 300 K value."""
+    from gf180tcad.explain import idealised
+
+    numbers = _numbers()
+    v = numbers.value
+    nc = idealised.dos_at_temperature(v("nc_si300"), v("t_tcad"))
+    assert v("nc_si_tcad") == pytest.approx(nc, rel=1e-12)
+    want = idealised.degenerate_offset(v("ngate_nfet"), nc, v("vt_tcad"))
+    assert v("degenerate_gate_nfet") == pytest.approx(want, rel=1e-12)
+    # By hand, the Joyce–Dixon series: N_c = 2.86e19 × 0.990764 = 2.83358e19, r = 1e20/N_c =
+    # 3.52912, ln r = 1.26104, η = ln r + r/√8 + (3/16 − √3/9)·r² = 1.26104 + 1.24774 − 0.06165
+    # = 2.44713, V_t = 0.0256926 V: ΔE_F = V_t·(η − ln r) = 30.47 mV. The series' next terms
+    # move η by about 0.006 (0.15 mV) at this r, so the exact inverse sits within 0.3 mV.
+    assert v("degenerate_gate_nfet") == pytest.approx(30.47e-3, abs=0.3e-3)
+    assert numbers.REGISTRY["degenerate_gate_nfet"].factor == 1e3
+
+
+def test_silicon_degenerate_figure_draws_the_numbers():
+    """The degenerate-gate figure: the offset curve from the registry's N_c and V_t, the dot of
+    the page's degenerate_gate_nfet at the gate doping, and N_c as a vertical line."""
+    from gf180tcad.explain import figures, idealised
+
+    numbers = _numbers()
+    v = numbers.value
+    fig = figures.silicon_degenerate_figure("light")
+    (ax,) = fig.axes
+    lines = {ln.get_gid(): ln for ln in ax.get_lines()}
+    assert set(lines) == {"offset", "gate", "nc"}
+    n = lines["offset"].get_xdata()
+    want = [1e3 * idealised.degenerate_offset(x, v("nc_si_tcad"), v("vt_tcad")) for x in n]
+    assert lines["offset"].get_ydata() == pytest.approx(want, rel=1e-12)
+    assert n[0] < v("nc_si_tcad") < v("ngate_nfet") < n[-1]
+    assert list(lines["gate"].get_xdata()) == [pytest.approx(v("ngate_nfet"))]
+    assert list(lines["gate"].get_ydata()) == [pytest.approx(1e3 * v("degenerate_gate_nfet"))]
+    assert list(lines["nc"].get_xdata()) == [pytest.approx(v("nc_si_tcad"))] * 2
+    light = figures.FIGURES["silicon-degenerate"]("light")
+    assert light.startswith(b"<?xml") and light != figures.FIGURES["silicon-degenerate"]("dark")

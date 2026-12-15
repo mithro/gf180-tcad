@@ -7,9 +7,15 @@
 # Copyright Tim Ansell; Apache License 2.0 (the LICENSE at the root of that branch).
 # Local additions: the block between "--- LOCAL" and "--- end LOCAL" and the lines marked
 # "# LOCAL" (the --rules option: the house rules FIGURE, EQUATION and FILELINK of gf180-tcad
-# spec §10.3). Everything else is the upstream file unchanged. Update by copying the new
-# upstream file below this header, changing the commit and sha256, and carrying the LOCAL
-# parts over.
+# spec §10.3; {table} directives read as tables; fences, directives and pipe tables indented
+# under a list item; links, code and quotes stripped over the joined paragraph, so one that
+# wraps across lines is a mention; fence indents count from the holding list item's content
+# column, a close is a run of the opener's character at least as long and under that column
+# plus 4, an unclosed fence ends with its list item or the page and is warned about, and a
+# backtick fence opener holds no backtick after its mark; for the sentence count a MyST role is
+# its text ({term}) or one word, a substitution is one word, and bold markers are dropped).
+# Everything else is the upstream file unchanged. Update by copying the new upstream file
+# below this header, changing the commit and sha256, and carrying the LOCAL parts over.
 """Check Markdown documentation pages against the writing-docs rules.
 
 usage: uv run --no-project docs_lint.py [--no-front-matter] [--front-matter-keys type,owner,reader,review]
@@ -52,6 +58,11 @@ DIRECTIVE = re.compile(r"^(```+|~~~+|:::+)\s*\{([a-zA-Z0-9_-]+)\}")
 FENCE = re.compile(r"^(```+|~~~+|:::+)")
 
 
+def _indent(line):  # LOCAL (gf180-tcad, #239): a tab steps to the next multiple of 4
+    wide = line.expandtabs(4)
+    return len(wide) - len(wide.lstrip())
+
+
 def words(s):
     return len(re.findall(r"[A-Za-z0-9'’`-]+", s))
 
@@ -63,6 +74,37 @@ def mentions_stripped(line):
     line = re.sub(r"\"[^\"]*\"", " X ", line)              # quoted spans are mentions
     line = re.sub(r"“[^”]*”", " X ", line)
     return line
+
+
+# --- LOCAL (gf180-tcad): mentions_stripped in two halves, for the sentence count, with
+# roles, substitutions and bold (#229)
+def _quotes_stripped(line):
+    line = re.sub(r"\"[^\"]*\"", " X ", line)
+    return re.sub(r"“[^”]*”", " X ", line)
+
+
+def _role_text(m):
+    # A {term} role is a word of the sentence: keep its text (capitalised, so a sentence may
+    # start with it), without the <target>. Any other role is a mention: one word, and so is a
+    # bare code span (group 1 empty).
+    if m.group(1) != "term":
+        return " X "
+    shown = re.sub(r"\s*<[^>]*>\s*$", "", m.group(2)).strip() or "X"
+    return " " + shown[0].upper() + shown[1:] + " "
+
+
+def _links_and_code_stripped(text):
+    text = IMAGE.sub(" ", text)
+    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
+    # #229: a MyST role counts as its text (term) or as one word, not with its role name; a
+    # substitution {{ name }} is one word; bold markers go, so "**Label.** Text" and a sentence
+    # that opens in bold split like any other.
+    # Roles and code spans go in one left-to-right pass, so a role or {{ written inside a code
+    # span is code, and cannot pair with the backtick of a later span (review of #244).
+    text = re.sub(r"(?:\{([\w:.-]+)\})?`([^`]*)`", _role_text, text)
+    text = re.sub(r"\{\{[^}]*\}\}", " X ", text)
+    return text.replace("**", "")
+# --- end LOCAL
 
 
 class Page:
@@ -113,14 +155,46 @@ class Page:
             if key and not re.search(rf"^{re.escape(key)}:", fm.group(1), flags=re.M):
                 self.fail(1, f"front matter lacks {key}")
 
+    def item_col(self, i):  # LOCAL (gf180-tcad, #239)
+        """The content column of the list item that holds line i (1-based), 0 at top level."""
+        indent = _indent(self.lines[i - 1])
+        for k in range(i - 2, -1, -1):
+            row = self.lines[k]
+            if not row.strip():
+                continue
+            m = LIST_ITEM.match(row.expandtabs(4))
+            if m:
+                # 1 to 4 spaces after the marker set the column; 5 or more start indented code
+                marker_end = len(m.group(0).rstrip())
+                gap = len(m.group(0)) - marker_end
+                col = marker_end + (gap if gap <= 4 else 1)
+                if col <= indent:
+                    return col
+                continue
+            # an unindented row after a non-blank row is lazy continuation of that paragraph
+            if not row[0].isspace() and (k == 0 or not self.lines[k - 1].strip()):
+                return 0
+        return 0
+
     def classify(self):
         """Return a list of (lineno, line, kind) for prose lines, with kind in prose/heading/table/callout."""
         out = []
         in_fm = False
         fence = None          # the fence string that opened a skipped block
+        fence_line = fence_col = 0  # LOCAL (gf180-tcad, #239): where it opened, its item's column
         table_fence = None    # LOCAL (gf180-tcad): the fence of an open {table} directive
         in_callout = 0
         callout_fence = []
+        # LOCAL (gf180-tcad): the line numbers of indented pipe tables (a block of lines that
+        # start with | after their indent and hold a |---| delimiter row).
+        indented_rows, block = set(), []
+        for j, row in enumerate([*self.lines, ""], 1):
+            if row.startswith((" ", "\t")) and row.lstrip().startswith("|"):
+                block.append(j)
+                continue
+            if any(re.match(r"^\|[\s:|-]*-[\s:|-]*\|$", self.lines[k - 1].strip()) for k in block):
+                indented_rows.update(block)
+            block = []
         for i, line in enumerate(self.lines, 1):
             if i == 1 and line.strip() == "---":
                 in_fm = True
@@ -130,9 +204,20 @@ class Page:
                     in_fm = False
                 continue
             if fence:
-                if line.startswith(fence[:3]) and line.strip() == fence.strip():
-                    fence = None
-                continue
+                # LOCAL (gf180-tcad, #239): indents count from the content column of the list
+                # item that holds the fence (0 at top level), as in CommonMark. A non-blank line
+                # left of that column ends the item and the fence with it. A close is a run of
+                # the opener's character at least as long, indented under that column plus 4.
+                indent = _indent(line)  # LOCAL
+                if line.strip() and indent < fence_col:  # LOCAL
+                    self.warn(fence_line, "fence never closed: it ends with its list item")  # LOCAL
+                    fence = None  # LOCAL
+                    out.append((i, "", "prose"))  # LOCAL: the paragraph before stays apart
+                else:  # LOCAL
+                    close = re.escape(fence[0]) + "{%d,}" % len(fence)  # LOCAL
+                    if re.fullmatch(close, line.strip()) and indent < fence_col + 4:  # LOCAL
+                        fence = None
+                    continue
             # LOCAL (gf180-tcad): a {table} directive holds a pipe table and its caption, which
             # are checked like any table and sentence; only its fences and options are skipped.
             if table_fence:
@@ -141,10 +226,12 @@ class Page:
                     continue
                 if re.match(r"^\s*:[\w-]+:", line):
                     continue
-            d = DIRECTIVE.match(line)
+            # LOCAL (gf180-tcad): a fence, a directive or a pipe table may sit indented under a
+            # list item, as CommonMark and MyST allow; it is read as if it started the line.
+            d = DIRECTIVE.match(line.lstrip())
             if d and d.group(2).lower() == "table" and not table_fence:
                 table_fence = d.group(1)
-                caption = line[d.end():].strip()
+                caption = line.lstrip()[d.end():].strip()
                 if caption:
                     out.append((i, caption, "prose"))
                 continue
@@ -155,23 +242,29 @@ class Page:
                     callout_fence.append(mark)
                     out.append((i, line, "callout-open"))
                 else:
-                    fence = mark
+                    fence, fence_line, fence_col = mark, i, self.item_col(i)  # LOCAL
                 continue
-            f = FENCE.match(line)
+            f = FENCE.match(line.lstrip())  # LOCAL
+            # LOCAL (gf180-tcad, #239): a backtick fence's info string holds no backtick
+            # (CommonMark), so a wrapped prose line that starts with ```code``` opens nothing.
+            if f and f.group(1)[0] == "`" and "`" in line.lstrip()[len(f.group(1)):]:  # LOCAL
+                f = None  # LOCAL
             if f:
                 mark = f.group(1)
                 if callout_fence and mark[:3] == callout_fence[-1][:3] and line.strip() == mark:
                     callout_fence.pop()
                     in_callout -= 1
                     continue
-                fence = mark
+                fence, fence_line, fence_col = mark, i, self.item_col(i)  # LOCAL
                 continue
             if line.startswith("%") or line.startswith("<!--"):
                 continue
             if re.match(r"^\s*>\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]", line, flags=re.I):
                 out.append((i, line, "callout-open"))
                 continue
-            if line.startswith("|"):
+            # LOCAL (gf180-tcad): an indented pipe line is a table row only in a block of such
+            # lines with a delimiter row; a wrapped prose line can start with |x|.
+            if line.startswith("|") or i in indented_rows:
                 out.append((i, line, "table"))
                 continue
             if line.startswith("#"):
@@ -179,6 +272,8 @@ class Page:
                 continue
             kind = "callout" if in_callout else "prose"
             out.append((i, line.lstrip("> ") if line.startswith(">") and in_callout else line, kind))
+        if fence:  # LOCAL (gf180-tcad, #239)
+            self.warn(fence_line, "fence never closed: it runs to the end of the page")  # LOCAL
         return out
 
     def headings_and_lists(self, prose):
@@ -252,7 +347,11 @@ class Page:
         def flush():
             if not para:
                 return
-            joined = " ".join(mentions_stripped(l).strip() for l in para)
+            # LOCAL (gf180-tcad): quotes are stripped per line, so a lone " (an inch mark, a typo)
+            # cannot hide the rest of the paragraph; links and code spans over the joined
+            # paragraph, so one that wraps across lines is a mention.
+            joined = " ".join(_quotes_stripped(l).strip() for l in para)  # LOCAL
+            joined = _links_and_code_stripped(joined)  # LOCAL
             joined = re.sub(r"^\s*(\d+[.)]|[-*+])\s+", "", joined)
             sents = [x for x in re.split(r"(?<=[.!?])\s+(?=[A-Z\"'(“])", joined.strip()) if x.strip()]
             for x in sents:
