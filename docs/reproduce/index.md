@@ -651,8 +651,7 @@ mesh-convergence file it came from, such as
 that selected spec, so a mesh-convergence rerun that selects the same spec gives the same jobs.
 
 Each calibrated job records the sha256 of the calibration file it applied, and so does its
-folder's provenance. A calibrated 2D job also records the edge fit it applied, when one is
-committed.
+folder's provenance. A calibrated 2D job also records the edge fit it applied.
 
 Three tests check those records against the committed files:
 {test}`tests/tcad/test_tcad_provenance.py::test_every_committed_job_used_the_committed_mesh_selection`,

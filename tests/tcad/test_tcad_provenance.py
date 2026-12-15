@@ -168,7 +168,7 @@ def test_registry_is_plain_data():
     for files in reg["extra_files"].values():
         assert all((REPO / f).is_file() for f in files), files
     # tested_reads (#192): trees that read one file of each input folder, drawn on the reproduce
-    # page; no tree is in both, and the edge-fit folder may be absent (no fit committed)
+    # page; no tree is in both
     assert set(reg["tested_reads"]) <= set(reg["trees"])
     assert not set(reg["tested_reads"]) & set(reg["input_trees"])
     for tree, prefixes in reg["tested_reads"].items():

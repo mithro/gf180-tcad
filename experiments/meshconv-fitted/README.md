@@ -12,7 +12,7 @@ values with the poly as drawn. The record of this rerun is in
 
 | File | What it is |
 |---|---|
-| [`level.py`](level.py) | One refinement level's QS sweep, with the calibrated values and the committed fit. It runs inside the sandbox and saves each point, so a cut-off job resumes. |
+| [`level.py`](level.py) | One level's QS sweep at the calibrated values and the committed fit. It saves each point in the sandbox, so a cut-off job resumes. |
 | [`run.py`](run.py) | Runs levels one at a time through [`tools/sandbox-run`](../../tools/sandbox-run) (16 GiB, one CPU). It refuses uncommitted changes and writes each level's pins. |
 | [`record.py`](record.py) | Writes one device's record from the level directories. |
 

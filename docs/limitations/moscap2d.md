@@ -741,8 +741,10 @@ plateau's miss is tagged `spice-fit`: the card's bias-dependent overlap.
 as {numref}`fig-moscap2d-edge-rerun` shows. That is {{ lim_edge_nfet_want }} fF/µm (nfet) and
 {{ lim_edge_pfet_want }} fF/µm (pfet). The largest miss is
 {{ lim_edge_nfet_rerun_miss }} fF/µm (nfet) and {{ lim_edge_pfet_rerun_miss }} fF/µm (pfet).
-{test}`tests/test_edge_fit_rerun.py::test_each_rerun_cell_gains_slope_times_delta` checks it. The record
-measured the gain at one length only, so this also shows that the gain does not depend on L.
+{test}`tests/test_edge_fit_rerun.py::test_each_rerun_cell_gains_slope_times_delta` checks it.
+
+The record measured the gain at one length only, so this also shows that the gain does not
+depend on L.
 
 ```{figure} /_generated/limitations/edge-rerun-light.svg
 :name: fig-moscap2d-edge-rerun
