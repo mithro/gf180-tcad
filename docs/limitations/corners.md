@@ -77,7 +77,9 @@ where
 
 The card's VTH0 offset is the size of the corner's own threshold move. Each widening gives the
 fit one more move of that size on each side, so the window favours neither direction. A fit
-still on its limit is widened again. {{ x_corner_widened }}
+still on its limit is widened again.
+
+{{ x_corner_widened }}
 ([first ff fit](https://github.com/mithro/gf180-tcad/blob/f60ca2d28138751903df564d3f98faf9a7671d61/results/tcad/corners/pfet_05v0/ff.json),
 [first sf fit](https://github.com/mithro/gf180-tcad/blob/f60ca2d28138751903df564d3f98faf9a7671d61/results/tcad/corners/pfet_05v0/sf.json)).
 
