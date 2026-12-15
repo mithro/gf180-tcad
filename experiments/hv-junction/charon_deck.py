@@ -57,8 +57,12 @@ def describe_params(p, blocks):
 
     blocks: [(region, material)] as the mesh dump lists them. The doping repeats
     structure.net_doping_expr term by term: uniform acceptors, then one box per well
-    (donors) and per pfield entry (acceptors).
+    (donors) and per pfield entry (acceptors). ValueError for a section the decks cannot
+    describe: cylindrical coordinates, a fixed oxide charge or a gate bias.
     """
+    for k in ("cyl", "qf", "gate_v"):
+        if p.get(k):
+            raise ValueError(f"the Charon decks have no {k} (here {p[k]!r})")
     doping = [{"kind": "uniform", "type": "acceptor", "value": p["sub"]}]
     for w in p["wells"]:
         doping.append({"kind": "box", "type": "donor", **_box(w)})

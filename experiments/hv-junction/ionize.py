@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Impact-ionisation coefficients of silicon and the ionisation integral.
 
 Pure numpy, no simulator needed. The coefficients are those of van Overstraeten
@@ -54,7 +55,7 @@ def ionisation_integrals(s, e):
     diff = _cumtrapz(an - ap, s)  # int_0^s (an - ap)
     total = diff[-1]
     i_n = _cumtrapz(an * np.exp(-diff), s)[-1]
-    i_p = _cumtrapz(ap * np.exp(diff - total), s)[-1]
+    i_p = _cumtrapz(ap * np.exp(total - diff), s)[-1]
     return float(i_n), float(i_p)
 
 

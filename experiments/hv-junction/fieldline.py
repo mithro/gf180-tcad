@@ -22,8 +22,13 @@ def to_grid(x, y, values):
 
 
 def field(xs, ys, psi):
-    """E = -grad(psi) on the grid; zero where psi or a neighbour is absent."""
+    """E = -grad(psi) on the grid; zero where psi or a neighbour is absent.
+
+    The first column is the symmetry plane (the axis of a corner section), where E_x is zero:
+    a line that starts on it stays on it. A one-sided difference there pushed lines off the
+    grid, where they stopped."""
     ex, ey = np.gradient(-psi, xs, ys, edge_order=1)
+    ex[0] = np.where(np.isfinite(ex[0]), 0.0, np.nan)
     bad = ~np.isfinite(ex) | ~np.isfinite(ey)
     ex[bad], ey[bad] = 0.0, 0.0
     return ex, ey

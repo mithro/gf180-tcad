@@ -30,8 +30,11 @@ Parameter dictionary (all lengths in um, dopings in cm^-3):
 
 from __future__ import annotations
 
+import math
+
 import dd
 import devsim as ds
+import numpy as np
 
 UM = 1e-4
 
@@ -78,6 +81,31 @@ def _lines(p):
         ys[pl["y0"]] = max(fine, 2 * surf)
         ys[pl["y1"]] = max(fine, 2 * surf)
     return xs, ys
+
+
+def annular_volumes(x, y, triangles):
+    """The volume of revolution about x = 0 of each node's control volume (cm^3).
+
+    The mesh is a tensor grid whose cells are each two right triangles, so in a cell of the
+    region each of the four nodes owns the quarter next to it: in x from the node to the middle
+    of the cell, an annulus, and half the cell's height in y. DEVSIM's CylindricalNodeVolume is
+    5/3 of this on the axis and too large by about h/(6 r) at radius r on spacing h, while its
+    edge couples are exact. With it the charge of a section near the axis was too large, and
+    so was the field of a plane junction there."""
+    vol = np.zeros(len(x))
+    for tri in np.asarray(triangles, dtype=int):
+        tx, ty = x[tri], y[tri]
+        x0, x1, height = tx.min(), tx.max(), ty.max() - ty.min()
+        mid = (x0 + x1) / 2
+        inner = math.pi * (mid**2 - x0**2) * height / 2
+        outer = math.pi * (x1**2 - mid**2) * height / 2
+        for n, nx, ny in zip(tri, tx, ty, strict=True):
+            # the right-angle node has a neighbour along x and one along y in its triangle and
+            # owns its whole quarter; each of the other two owns half, and the cell's second
+            # triangle holds the other half
+            right = (ty == ny).sum() == 2 and (tx == nx).sum() == 2
+            vol[n] += (inner if nx < mid else outer) * (1.0 if right else 0.5)
+    return vol
 
 
 def build(p, device="hv"):
@@ -129,8 +157,15 @@ def build(p, device="hv"):
             ds.cylindrical_edge_couple(device=device, region=r)
             ds.cylindrical_node_volume(device=device, region=r)
             ds.cylindrical_surface_area(device=device, region=r)
+            x = np.array(ds.get_node_model_values(device=device, region=r, name="x"))
+            y = np.array(ds.get_node_model_values(device=device, region=r, name="y"))
+            vol = annular_volumes(x, y, ds.get_element_node_list(device=device, region=r))
+            ds.node_solution(device=device, region=r, name="AnnularNodeVolume")
+            ds.set_node_values(
+                device=device, region=r, name="AnnularNodeVolume", values=vol.tolist()
+            )
         for name, value in (
-            ("node_volume_model", "CylindricalNodeVolume"),
+            ("node_volume_model", "AnnularNodeVolume"),
             ("edge_couple_model", "CylindricalEdgeCouple"),
             ("element_edge_couple_model", "ElementCylindricalEdgeCouple"),
             ("element_node0_volume_model", "ElementCylindricalNodeVolume@en0"),

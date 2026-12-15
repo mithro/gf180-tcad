@@ -45,9 +45,9 @@ DEFAULT_PROCESS = {
     "nplus": [{"peak": 1e20, "rp": 0.0, "sy": 0.08, "sx": 0.08}],
     "qf": 0.0,
     # A P layer about 4.4 um down, which the deep N-well's capacitance model and its 30 V
-    # breakdown need (fit.py). The N-well's capacitance model, which reaches only 10 V,
-    # cannot tell whether that layer lies under deep N-well only ("dnw") or under the
-    # whole wafer ("blanket"); "none" leaves it out.
+    # breakdown need (fit.py). It lies under deep N-well only ("dnw") or under the whole
+    # wafer ("blanket"); "none" leaves it out. The N-well's capacitance model up to 10 V
+    # fits the blanket layer better (capacitance.py).
     "deep_p": [{"peak": 4.99e17, "rp": 4.36, "sy": 0.3, "sx": 0.3}],
     "deep_p_where": "dnw",
     # whether the generated P-well fills the strip between an N-well and a NAT region
@@ -141,7 +141,7 @@ def section(struct, process=None, corner=None, vmax=140.0, gate_v=0.0, ring_grou
         sti[k : k + 1] = [[sti[k][0], tap[0]], [tap[1], sti[k][1]]]
         wells += _boxes(tap[0], tap[1], pr["nplus"])
         contacts["ring"] = tap
-    return {
+    out = {
         "width": width, "depth": 18.0, "ox_top": top, "sub": pr["sub"],
         "cyl": corner is not None,
         "wells": wells, "pfield": pfield, "sti": sti, "sti_depth": STI,
@@ -150,3 +150,9 @@ def section(struct, process=None, corner=None, vmax=140.0, gate_v=0.0, ring_grou
         "mesh": {"fine": 0.05, "surf": 0.02, "coarse": 0.5},
         "vmax": vmax, "vstep": 4.0, "probes": probes, "extended": False,
     }  # fmt: skip
+    if out["cyl"]:
+        # structure.annular_volumes. The key names the node volumes of a corner section, so that
+        # the rows run with DEVSIM's own cylindrical volumes have other parameters and are
+        # never read as results.
+        out["node_volume"] = "annulus"
+    return out

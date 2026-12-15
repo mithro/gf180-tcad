@@ -11,8 +11,8 @@ tied to the well.
 
 SET "main" is every structure under the main assumptions. SET "family" is a few key
 structures under the lighter and heavier substrate and a higher oxide charge. SET "rest
-RECORD.json ..." is every case of "main" that the records named do not hold with its present
-parameters. SET "p5" is each ring-sense structure with its first ring held at 0 V.
+RECORD.json ..." is every case of "main" and "family" that the records named do not hold with its
+present parameters. SET "p5" is each ring-sense structure with its first ring held at 0 V.
 """
 
 from __future__ import annotations
@@ -58,7 +58,7 @@ MIN_CORNER = 1.0
 # not leave 0 V): they are solved in 128-bit floats, like the sharp corners.
 EXTENDED_CASES = frozenset({
     "NR3_1p5|AL|edge", "NR5_1p4|AL|edge", "NR5_1p4|BLq|corner", "NR5_1p4|BLq|edge",
-    "NR5_2|BLq|edge", "NR5_2|BL|corner",
+    "NR5_2|BLq|edge", "NR5_2|BL|corner", "NAR5_2|BL|corner",
 })  # fmt: skip
 # The process assumptions of the set "p5".
 P5_PROCESSES = ("AL", "BL", "BD")
@@ -113,6 +113,10 @@ def cases(names, processes):
                         and not a_like
                         and proc["pwell"] != "everywhere"
                     ) or s["term"] <= 2.0
+                    # a deep N-well breaks down at its plane junction with the deep P layer,
+                    # 3.4 um down, whose field the 0.1 um mesh does not resolve: checks.py's
+                    # deep cases
+                    near = near or s["kind"] == "dnw"
                     p["mesh"] = (
                         {"fine": 0.03, "surf": 0.02, "coarse": 0.6}
                         if a_like or near
@@ -150,9 +154,9 @@ def family_cases():
 
 
 def rest_cases(have):
-    """Set "rest": the cases of "main" that the record rows `have` ({case: row}) do not hold
+    """Set "rest": the cases of "main" and "family" that the record rows `have` ({case: row}) do not hold
     with their present parameters."""
-    return {n: p for n, p in main_cases().items()
+    return {n: p for n, p in {**main_cases(), **family_cases()}.items()
             if n not in have or have[n]["params_sha256"] != digest(p)}  # fmt: skip
 
 

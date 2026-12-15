@@ -1,7 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
 """1D check: DEVSIM reverse-biased abrupt N+/P diode, breakdown from the ionisation integral.
 
 Compares the simulated field's breakdown voltage with the triangular-field value from
-test_ionize._abrupt_bv. Writes diode1d.json. Run through run.py.
+tests/test_hv_junction.py (_abrupt_bv). Writes diode1d.json. Run through run.py.
 """
 
 import json

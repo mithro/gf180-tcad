@@ -17,6 +17,12 @@
   abut-f0.05          the N-well with the generated P-well abutting (cases.calib3)
   abut-f0.03          the same on the mesh of the abutting prediction cases
   abut-f0.02          the same on a finer mesh
+  deep-f0.1, -f0.03, -f0.02     the deep N-well DT20 under BL, straight edge, on three
+                      meshes; 0.03 is predict.py's
+  layer-f0.1, -f0.05  the N-well NT20 under BD, straight edge, on two meshes; 0.1 is
+                      predict.py's
+  corner-f0.1, -f0.05 the N-well NT20 under BL, corner section, on two meshes; 0.1 is
+                      predict.py's
 
 ``diodes`` runs diode1d.py (three abrupt N+/P diodes) in the sandbox and writes
 WORKDIR/diode1d.json, its log and pins.json. ``record`` writes the diode record
@@ -32,6 +38,7 @@ import pathlib
 import sys
 
 import cases
+import predict
 import run as runner
 
 BARE_MESH = {
@@ -53,6 +60,16 @@ ABUT_MESH = {
     "abut-f0.03": {"fine": 0.03, "surf": 0.02, "coarse": 0.5},
     "abut-f0.02": {"fine": 0.02, "surf": 0.02, "coarse": 0.5},
 }
+# Sections of predict.py on further meshes: name, case, spacings.
+SECTION_MESH = {
+    "deep-f0.1": ("DT20|BL|edge", {"fine": 0.1, "surf": 0.04, "coarse": 0.6}),
+    "deep-f0.03": ("DT20|BL|edge", {"fine": 0.03, "surf": 0.02, "coarse": 0.6}),
+    "deep-f0.02": ("DT20|BL|edge", {"fine": 0.02, "surf": 0.01, "coarse": 0.6}),
+    "layer-f0.1": ("NT20|BD|edge", {"fine": 0.1, "surf": 0.04, "coarse": 0.6}),
+    "layer-f0.05": ("NT20|BD|edge", {"fine": 0.05, "surf": 0.02, "coarse": 0.3}),
+    "corner-f0.1": ("NT20|BL|corner", {"fine": 0.1, "surf": 0.04, "coarse": 0.6}),
+    "corner-f0.05": ("NT20|BL|corner", {"fine": 0.05, "surf": 0.02, "coarse": 0.3}),
+}
 DIODES = ("1e+15", "1e+16", "1e+17")
 
 
@@ -68,6 +85,11 @@ def check_cases() -> dict:
     abut = cases.calib3()["nw-abut-f0.05"]
     for name, mesh in ABUT_MESH.items():
         p = copy.deepcopy(abut)
+        p["mesh"] = dict(mesh)
+        out[name] = p
+    sections = predict.main_cases()
+    for name, (case, mesh) in SECTION_MESH.items():
+        p = copy.deepcopy(sections[case])
         p["mesh"] = dict(mesh)
         out[name] = p
     return out
