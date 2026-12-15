@@ -651,8 +651,7 @@ mesh-convergence file it came from, such as
 that selected spec, so a mesh-convergence rerun that selects the same spec gives the same jobs.
 
 Each calibrated job records the sha256 of the calibration file it applied, and so does its
-folder's provenance. A calibrated 2D job also records the edge fit it applied, when one is
-committed.
+folder's provenance. A calibrated 2D job also records the edge fit it applied.
 
 Three tests check those records against the committed files:
 {test}`tests/tcad/test_tcad_provenance.py::test_every_committed_job_used_the_committed_mesh_selection`,
@@ -1136,6 +1135,25 @@ a results folder's writer hashes changed.
   The records are pinned to the commit they ran at, so they were not rerun in full.
 - The other folders were not rerun. No fit file is committed, so every 2D job computes what it
   computed before.
+
+**The poly length bias fit, applied.**
+The fit files are in {repo}`results/tcad/edgefit`. They were written by `python -m
+gf180tcad.calibrate.edge` at commit
+`61cc886`,
+from the δ = 0 cells committed there. With a fit committed, every calibrated 2D job applies δ.
+No writer's hash moved, so nothing was restamped.
+
+These folders were regenerated with their own commands, in this order:
+
+1. The ten calibrated cells in {repo}`results/tcad/moscap2d`, by the 2D commands of `make
+   tcad-calibrated`. Each ran as one 16 GiB job at a time, and each cell was
+   committed as it finished.
+2. {repo}`results/tcad/validation`, by `make tcad-validate`.
+3. {repo}`results/tcad/meshes/stable`, by the `tcad-meshes` commands with `--cache` naming a
+   checkout of the output cache that holds the rerun meshes.
+4. The 2D mesh-convergence check at the fitted bias, by the commands of
+   {repo}`experiments/meshconv-fitted`.
+5. The manifest of every results file, by `make manifest`.
 
 (cross-host-determinism)=
 
