@@ -156,6 +156,18 @@ manifest with:
 make manifest
 ```
 
+After a change to the SPICE reference, write its host record again once the manifest is
+rewritten and committed. On a clean checkout, this reruns the whole reference into
+`tmp/spice-host-rerun` and writes {repo}`results/spice-host.json` only if every file matches:
+
+```sh
+uv run --locked python -m gf180tcad.hostrecord --jobs 4
+make manifest
+```
+
+The record carries the digest of the manifest's `spice/` entries, so a test fails while it
+names an older reference.
+
 (partial-reference)=
 
 ## Running part of the reference
@@ -589,7 +601,7 @@ every hash. The results folders, their writers and the commands that regenerate 
 | results folder | written by | regenerate |
 |---|---|---|
 | {repo}`results/tcad/moscap1d` | {py:mod}`gf180tcad.tcad.__main__` | `python -m gf180tcad.tcad moscap --device D --dim 1 --params start` (and `--params calibrated`) `--out results/tcad/moscap1d` |
-| {repo}`results/tcad/moscap2d` | {py:mod}`gf180tcad.tcad.__main__` | `python -m gf180tcad.tcad moscap --device D --dim 2 --params start --geometry GID --out results/tcad/moscap2d` |
+| {repo}`results/tcad/moscap2d` | {py:mod}`gf180tcad.tcad.__main__` | `python -m gf180tcad.tcad moscap --device D --dim 2 --params start --geometry GID` (and `--params calibrated`) `--out results/tcad/moscap2d` |
 | {repo}`results/tcad/meshconv` | {py:mod}`gf180tcad.tcad.__main__` | `python -m gf180tcad.tcad meshconv --device D --dim 1` (and `--dim 2 --jobs 1`) `--out results/tcad/meshconv` |
 | {repo}`results/tcad/calibration` | {py:mod}`gf180tcad.calibrate.__main__` | `python -m gf180tcad.calibrate run --device D --out results/tcad/calibration` |
 | {repo}`results/tcad/validation` | {py:mod}`gf180tcad.calibrate.__main__` | `python -m gf180tcad.calibrate validate --device D --out results/tcad/validation` |
@@ -614,12 +626,6 @@ files ({py:func}`gf180tcad.treedigest.prefix_digest`). Updating an input folder'
 leaves the digest alone; a change to its data moves it. The digest covers every file of an
 input folder, so a rerun of any SPICE sweep, not only the C–V ones, moves it.
 
-The MOS capacitor folders and the mesh artefacts also read committed results, but record no
-`inputs` ([issue #192](https://github.com/mithro/gf180-tcad/issues/192)). Each of their jobs
-records its selected mesh spec and that spec's source file instead, and the 2D jobs add
-the mesh's sha256. The mesh artefacts record their source job and the sha256 of its mesh and
-C–V meta. The provenance records the calibration applied.
-
 ```{figure} /_generated/reproduce/tcad-inputs-light.svg
 :name: fig-tcad-inputs
 :figclass: only-light
@@ -635,6 +641,46 @@ from them (right). An arrow joins each input folder to every folder that reads i
 
 The input results folders of the registry's `input_trees` (left) and the results folders made
 from them (right). An arrow joins each input folder to every folder that reads it.
+```
+
+The MOS capacitor folders and the mesh artefacts also read committed results, but record no
+`inputs`. Each reads one file of each input folder, and records what it took from that file.
+{numref}`fig-tcad-tested-inputs` draws these reads. Each job records its mesh spec and the
+mesh-convergence file it came from, such as
+{repo}`selected.json <results/tcad/meshconv/moscap2d/nfet_05v0/selected.json>`. A job reads only
+that selected spec, so a mesh-convergence rerun that selects the same spec gives the same jobs.
+
+Each calibrated job records the sha256 of the calibration file it applied, and so does its
+folder's provenance. A calibrated 2D job also records the edge fit it applied, when one is
+committed.
+
+Three tests check those records against the committed files:
+{test}`tests/tcad/test_tcad_provenance.py::test_every_committed_job_used_the_committed_mesh_selection`,
+{test}`tests/tcad/test_tcad_provenance.py::test_committed_tree_applied_the_committed_calibration`
+and
+{test}`tests/tcad/test_tcad_provenance.py::test_every_calibrated_2d_job_used_the_committed_edge_fit`.
+Each mesh artefact records its source job and the sha256 of that job's mesh and C–V meta,
+checked by {test}`tests/test_meshcut.py::test_committed_artefacts_match_their_jobs`. A job made
+from another mesh selection, calibration or edge fit fails a test, so no whole-folder digest is
+needed.
+
+```{figure} /_generated/reproduce/tcad-tested-inputs-light.svg
+:name: fig-tcad-tested-inputs
+:figclass: only-light
+:alt: Boxes in two columns. Left, the calibration, edge-fit, mesh-convergence and 2D MOS capacitor folders. Right, the 1D and 2D MOS capacitor folders and the mesh artefacts, each joined by an arrow from every folder it reads one file of.
+
+The results folders that record no `inputs` digest (right) and the input folders each reads one
+file of (left). An arrow joins each input folder to every folder that reads it. Tests check
+each job's record of what it read.
+```
+
+```{figure} /_generated/reproduce/tcad-tested-inputs-dark.svg
+:figclass: only-dark
+:alt: Boxes in two columns. Left, the calibration, edge-fit, mesh-convergence and 2D MOS capacitor folders. Right, the 1D and 2D MOS capacitor folders and the mesh artefacts, each joined by an arrow from every folder it reads one file of.
+
+The results folders that record no `inputs` digest (right) and the input folders each reads one
+file of (left). An arrow joins each input folder to every folder that reads it. Tests check
+each job's record of what it read.
 ```
 
 The test
@@ -1095,8 +1141,11 @@ a results folder's writer hashes changed.
 
 ## The same bytes on another computer
 
-The committed reference is generated on the project's own machine. Recording that machine's
-CPU model with each run is [issue #144](https://github.com/mithro/gf180-tcad/issues/144).
+The committed reference is generated on the project's own machine. On
+{{ repro_spice_host_date }} it was rerun on that machine, an {{ repro_spice_host_cpu }}, and all
+{{ repro_spice_host_files }} files came out byte-identical to the {term}`manifest`
+({repo}`results/spice-host.json`). {py:mod}`gf180tcad.hostrecord` ran that rerun and wrote the
+record; `make reproduce` never calls it, so a reproducer's run leaves the record alone.
 
 To show that the same bytes come out on a different
 host, the `crosscheck` {{ GitHub_Actions }} workflow

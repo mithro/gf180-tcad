@@ -98,6 +98,22 @@ def degenerate_offset(n_cm3, nc_cm3, vt_v):
     return vt_v * (_inverse_fermi_dirac_half(r) - math.log(r))
 
 
+@_formula(
+    "N(T) = N(300 K)·(T / 300 K)^{3/2}",
+    "Ioffe archive (lit-ioffe), silicon, effective density of states in the conduction band",
+)
+def dos_at_temperature(n300_cm3, t_k):
+    """The effective density of states of a band edge at the temperature t_k (K), from its
+    300 K value: N(T) = N(300 K)·(T / 300 K)^{3/2} (cm⁻³). It is the ratio of
+    N = 2 (2π m k_B T / h²)^{3/2} (:func:`gf180tcad.display_sources.density_of_states_cm3`) at
+    the two temperatures with the same density-of-states mass m (issue #98).
+
+    Reference: Ioffe archive (lit-ioffe), silicon, effective density of states in the conduction
+    band.
+    """
+    return n300_cm3 * (t_k / 300.0) ** 1.5
+
+
 @_formula("V_bi = V_t·ln(N_A·N_D / n_i²)", f"{_SZE}, ch. 2 (the built-in potential)")
 def built_in_potential(n_a_cm3, n_d_cm3, n_i_cm3, vt_v):
     """The built-in potential of an abrupt p-n junction, V_bi = V_t·ln(N_A·N_D / n_i²) (V), with

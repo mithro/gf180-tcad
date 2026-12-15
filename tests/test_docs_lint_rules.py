@@ -1001,3 +1001,298 @@ def test_number_ref_skips_pages_read_on_github():
     page = "# T\n\n![a](a.svg)\n\nAs Figure 1 shows.\n"
     assert [c for _, c, _ in lint().rule_findings(page, sphinx=False) if c == "NUMBER-REF"] == []
     assert [c for _, c, _ in lint().rule_findings(page) if c == "NUMBER-REF"]
+
+
+# --- Blocks indented under a list item -----------------------------------------------------
+
+
+def _sentence_fails(tmp_path, text: str) -> list[str]:
+    page = tmp_path / "page.md"
+    page.write_text(textwrap.dedent(text).lstrip("\n"), encoding="utf-8")
+    out = _run("--no-front-matter", str(page)).stdout
+    return [ln for ln in out.splitlines() if "FAIL sentence" in ln]
+
+
+def test_table_indented_under_a_list_item_is_a_table(tmp_path):
+    """A {table} directive inside a list item: its rows are a table, its caption a sentence."""
+    page = """
+        # T
+
+        - An item that gives a table.
+
+          ~~~{table} The values.
+          :name: tab-a
+
+          | Sweep | ngspice 4.5 (PDK as published) | ngspice 4.6 (forced version) | the difference of the two settings |
+          |---|---|---|---|
+          | `idvg_lin` | 5.62e-3 | 1.47e-4 | 1 |
+          ~~~
+        """
+    assert _sentence_fails(tmp_path, page) == []
+    long_caption = page.replace("The values.", "The values " + "of the sweep " * 9 + "here.")
+    assert len(_sentence_fails(tmp_path, long_caption)) == 1
+
+
+def test_wrapped_prose_line_starting_with_a_pipe_is_prose(tmp_path):
+    """Negative control: an indented line that starts with |x| but does not end in a pipe."""
+    page = """
+        # T
+
+        - The relative error is
+          |update| / (|psi| + 1e-10 V) per node, summed over the equations and the regions of
+          the device and over every node of every region in it.
+        """
+    assert len(_sentence_fails(tmp_path, page)) == 1
+
+
+def test_code_fence_indented_under_a_list_item_is_skipped(tmp_path):
+    page = """
+        # T
+
+        - Run this.
+
+          ```
+          a very long command line that has far more than twenty five words in it so that it would fail as prose if it were read as a sentence by the linter
+          ```
+        """
+    assert _sentence_fails(tmp_path, page) == []
+
+
+def test_indented_pipe_lines_without_a_delimiter_row_are_prose(tmp_path):
+    """Negative control: a wrapped prose line that starts and ends with a pipe is not a table."""
+    page = """
+        # T
+
+        - The relative error of the update in every node of the device that the solver checks is
+          |update| / |psi|
+          summed over the equations and the regions.
+        """
+    assert len(_sentence_fails(tmp_path, page)) == 1
+
+
+def test_a_link_wrapped_across_lines_is_counted_by_its_text(tmp_path):
+    """The URL of a link that wraps onto a second line is not counted as words."""
+    page = """
+        # T
+
+        - Altermatt, Schenk, Geelhaar and Heiser, "[Reassessment of the intrinsic carrier density in
+          crystalline silicon in view of band-gap narrowing](https://doi.org/10.1063/1.1529297)".
+          J. Appl. Phys. 93(3), 1598-1604, 2003.
+        """
+    assert _sentence_fails(tmp_path, page) == []
+
+
+def test_a_lone_quote_does_not_hide_the_next_lines(tmp_path):
+    """An unmatched straight quote (an inch mark) hides nothing beyond its own line."""
+    page = """
+        # T
+
+        The chuck holds a 3.5" wafer.
+        The wafer is held on the chuck by a vacuum that the operator checks before every run with a gauge on the side of the tool.
+        The tool is "quoted" here.
+        """
+    assert len(_sentence_fails(tmp_path, page)) == 1
+
+
+def _run_page(tmp_path, text: str) -> str:
+    page = tmp_path / "page.md"
+    page.write_text(text.replace("LONG", LONG), encoding="utf-8")
+    return _run("--no-front-matter", str(page)).stdout
+
+
+LONG = (
+    "This sentence after the list runs on for well over twenty five words so that the linter "
+    "has to flag it whenever it reads the line as prose at all."
+)
+
+
+def test_an_unclosed_fence_under_a_list_item_ends_with_the_item(tmp_path):
+    """#239: the paragraph after the list is still checked, and the open fence is warned about."""
+    out = _run_page(
+        tmp_path,
+        """# T
+
+- Run this.
+
+  ```
+  make it
+
+LONG
+""",
+    )
+    assert sum("FAIL sentence" in ln for ln in out.splitlines()) == 1
+    assert "page.md:5: warn fence never closed: it ends with its list item" in out
+
+
+def test_an_unclosed_fence_at_column_0_is_warned_about(tmp_path):
+    out = _run_page(
+        tmp_path,
+        """# T
+
+```
+LONG
+""",
+    )
+    assert "FAIL sentence" not in out
+    assert "page.md:3: warn fence never closed: it runs to the end of the page" in out
+
+
+def test_a_close_indented_by_four_more_spaces_is_content(tmp_path):
+    """#239: CommonMark reads a close four or more spaces deeper than the opener as content."""
+    out = _run_page(
+        tmp_path,
+        """# T
+
+```
+    ```
+LONG
+```
+
+LONG
+""",
+    )
+    fails = [ln.split(":")[1] for ln in out.splitlines() if "FAIL sentence" in ln]
+    assert fails == ["8"]
+    assert "never closed" not in out
+
+
+def test_a_close_indented_by_three_spaces_closes(tmp_path):
+    """Positive control for the one above."""
+    out = _run_page(
+        tmp_path,
+        """# T
+
+```
+   ```
+LONG
+""",
+    )
+    assert sum("FAIL sentence" in ln for ln in out.splitlines()) == 1
+
+
+def test_a_wrapped_line_starting_with_inline_code_opens_no_fence(tmp_path):
+    """#239: ```x``` at the start of a wrapped line is a code span, not a fence opener."""
+    out = _run_page(
+        tmp_path,
+        """# T
+
+The command is
+```make docs``` and it builds the site.
+
+LONG
+""",
+    )
+    assert sum("FAIL sentence" in ln for ln in out.splitlines()) == 1
+    assert "never closed" not in out
+
+
+def _sentence_lines(out: str) -> list[str]:
+    return [ln.split(":")[1] for ln in out.splitlines() if "FAIL sentence" in ln]
+
+
+def test_a_top_level_fence_indented_one_space_holds_column_0_code(tmp_path):
+    """Review of #240: a top-level opener may sit 1 to 3 spaces in; its content may sit at column 0."""
+    out = _run_page(tmp_path, "# T\n\n ```\ncode at col0\n ```\n\nLONG\n")
+    assert _sentence_lines(out) == ["7"]
+    assert "never closed" not in out
+
+
+def test_a_fence_three_spaces_into_an_item_holds_code_at_the_item_column(tmp_path):
+    out = _run_page(tmp_path, "- item\n\n   ```\n  code at item col\n   ```\n\nLONG\n")
+    assert _sentence_lines(out) == ["7"]
+    assert "never closed" not in out
+
+
+def test_a_close_longer_than_the_opener_closes(tmp_path):
+    out = _run_page(tmp_path, "# T\n\n```\ncode\n````\n\nLONG\n")
+    assert _sentence_lines(out) == ["7"]
+    assert "never closed" not in out
+
+
+def test_a_close_left_of_the_item_column_ends_the_item_first(tmp_path):
+    """CommonMark: the column-0 ``` ends the item, then opens a new fence that hides the rest."""
+    out = _run_page(tmp_path, "- item\n\n  ```\n  code\n```\n\nLONG\n")
+    assert _sentence_lines(out) == []
+    assert ":3: warn fence never closed: it ends with its list item" in out
+    assert ":5: warn fence never closed: it runs to the end of the page" in out
+
+
+def test_a_fence_ended_by_its_item_keeps_the_paragraphs_apart(tmp_path):
+    out = _run_page(tmp_path, "- item\n\t```\n\tcode\n\nLONG\n")
+    assert _sentence_lines(out) == ["5"]
+
+
+def test_a_lazy_continuation_line_keeps_the_fence_in_its_item(tmp_path):
+    """Re-review of #240: an unindented wrapped line after an item's text is still the item."""
+    out = _run_page(
+        tmp_path, "# T\n\n- item text\nlazy continuation line\n\n  ```\n  code\n\nLONG\n"
+    )
+    assert _sentence_lines(out) == ["9"]
+    assert ":6: warn fence never closed: it ends with its list item" in out
+
+
+def test_five_spaces_after_a_marker_set_the_column_one_past_it(tmp_path):
+    """Re-review of #240: five or more spaces after the marker start an indented code block."""
+    out = _run_page(tmp_path, "# T\n\n-     code block start\n\n  ```\n  code\n\nLONG\n")
+    assert _sentence_lines(out) == ["8"]
+
+
+def test_a_close_four_spaces_in_at_top_level_is_content(tmp_path):
+    """Re-review of #240: the close limit counts from the item column (0 here), not the opener."""
+    out = _run_page(tmp_path, "# T\n\n   ```\ncode\n    ```\n\nLONG\n")
+    assert _sentence_lines(out) == []
+    assert ":3: warn fence never closed: it runs to the end of the page" in out
+
+
+def test_a_sentence_starting_with_a_role_is_split_from_the_one_before(tmp_path):
+    """#229: two short sentences, the second opening with a role, are not one long sentence."""
+    page = (
+        "# T\n\nThe first sentence of this pair has exactly fifteen words in it and then it stops.\n"
+        "{repo}`data/process/nfet_05v0.toml` holds the second sentence of the pair, also fairly short.\n"
+    )
+    assert _sentence_lines(_run_page(tmp_path, page)) == []
+
+
+def test_a_sentence_starting_with_a_substitution_or_bold_is_split(tmp_path):
+    page = (
+        "# T\n\nThe first sentence of this pair has exactly fifteen words in it and then it stops.\n"
+        "{{ x_value }} is the value that the second sentence of the pair gives, fairly short.\n\n"
+        "**Locks.** The package set is pinned by the lock file and the image, which the build checks.\n"
+        "**The factor** is the second sentence here and it is short enough to pass the cap alone.\n"
+    )
+    assert _sentence_lines(_run_page(tmp_path, page)) == []
+
+
+def test_a_role_counts_as_its_text_or_one_word(tmp_path):
+    """#229: a role name is not a word; a term counts as its text; a substitution is one word."""
+    words_22 = " ".join(["word"] * 22)
+    ok = f"# T\n\n{words_22} {{term}}`flat band` {{{{ gf180mcu_models }}}}.\n"  # 22 + 2 + 1 = 25
+    assert _sentence_lines(_run_page(tmp_path, ok)) == []
+    over = (
+        f"# T\n\n{words_22} {{term}}`flat band <glossary>` and {{{{ gf180mcu_models }}}}.\n"  # 26
+    )
+    assert _sentence_lines(_run_page(tmp_path, over)) == ["3"]
+
+
+def test_a_long_sentence_after_a_role_still_fails(tmp_path):
+    """Negative control: splitting at a role does not hide a long sentence after it."""
+    page = "# T\n\nShort one.\n{repo}`x.toml` " + " ".join(["word"] * 26) + ".\n"
+    assert _sentence_lines(_run_page(tmp_path, page)) == ["3"]
+
+
+def test_a_role_target_is_not_counted(tmp_path):
+    """Review of #244: a 25-word sentence whose term carries a <target> passes."""
+    words_22 = " ".join(["word"] * 22)
+    page = f"# T\n\n{words_22} {{term}}`flat band <glossary>` {{{{ x }}}}.\n"
+    assert _sentence_lines(_run_page(tmp_path, page)) == []
+
+
+def test_role_syntax_inside_code_is_code(tmp_path):
+    """Review of #244: `{term}` or `{{` written as code does not pair with a later backtick and
+    swallow the prose between; the long sentences still fail."""
+    filler = " ".join(["word"] * 22)
+    page = (
+        f"# T\n\nWrite `{{term}}` and {filler} then `x` and four more words.\n\n"
+        f"Jinja opens with `{{{{` and {filler} closes with `}}}}` here.\n"
+    )
+    assert _sentence_lines(_run_page(tmp_path, page)) == ["3", "5"]

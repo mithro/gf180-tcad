@@ -172,6 +172,20 @@
     ]
   },
   "schema": 1,
+  "tested_reads": {
+    "tcad/meshes/stable": [
+      "tcad/moscap2d"
+    ],
+    "tcad/moscap1d": [
+      "tcad/calibration",
+      "tcad/meshconv/moscap1d"
+    ],
+    "tcad/moscap2d": [
+      "tcad/calibration",
+      "tcad/edgefit",
+      "tcad/meshconv/moscap2d"
+    ]
+  },
   "trees": {
     "tcad/calibration": "gf180tcad.calibrate.__main__",
     "tcad/corners": "gf180tcad.calibrate.corners",

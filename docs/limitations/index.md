@@ -57,9 +57,6 @@ The design-spec requirements that are not built are listed under {ref}`limitatio
   full rerun ({ref}`tcad-provenance`). Only the `crosscheck-tcad` subset is rerun byte for byte:
   two calibrated 1D {term}`jobs <job>` and the calibrated mesh artefacts. The other results
   folders have no byte-for-byte evidence.
-- **Three TCAD results folders record no input folders.** The MOS capacitor folders and the mesh
-  artefacts record no `inputs` digest ({ref}`input results folders <tcad-input-trees>`,
-  [issue #192](https://github.com/mithro/gf180-tcad/issues/192)).
 - **`make reproduce` does not reproduce the 2D TCAD files.** It has not been run end to end.
   The 2D job files lack entries the current job writes. The L = 2 µm
   {term}`sweeps <sweep>` are resumed ones. A fresh run therefore differs from them
@@ -67,10 +64,11 @@ The design-spec requirements that are not built are listed under {ref}`limitatio
   {term}`MOS capacitor` is cross-checked on a {{ GitHub_hosted_runner }} ({ref}`cross-host-tcad`);
   `make reproduce-quick` runs the same check locally ({ref}`make reproduce-quick <reproduce-quick>`).
 - **The same bytes on another computer: only on some processors.** Byte-identical results are
-  guaranteed only on {term}`x86-64-v2` or newer hosts. The full reference is verified on the
-  local machine ([issue #144](https://github.com/mithro/gf180-tcad/issues/144)) and an AMD EPYC 7763 ({{ GitHub_hosted_runner }}) only
-  ({ref}`cross-host-determinism`). On an AMD EPYC 9V45 runner only an 8-job subset has passed,
-  and that run did not have the {{ numpy }} fix described there.
+  guaranteed only on {term}`x86-64-v2` or newer hosts. The full reference is verified on an
+  {{ repro_spice_host_cpu }} ({repo}`results/spice-host.json`) and an AMD EPYC 7763
+  ({{ GitHub_hosted_runner }}) only
+  ({ref}`cross-host-determinism`). An AMD EPYC 9V45 runner passed only an 8-job subset, before
+  the {{ numpy }} fix described there.
 
 The resumed sweeps are the dotted curves of {numref}`Figure %s of The 2D MOS capacitor and the C/Cox > 1 artefact <fig-moscap2d-ccox>`.
 
@@ -160,12 +158,13 @@ values are not read as more physical than they are.
   the nfet and **+1.003 V** for the pfet; at the calibrated body doping (`n_ch_cm3`
   8.81e16 cm⁻³ for the nfet, 2.15e17 cm⁻³ for the pfet,
   {repo}`results/tcad/calibration`) it is −1.012 V and +1.009 V ({py:mod}`gf180tcad.tcad.analytic`).
-  With the degenerate gate's Fermi level pinned at its band edge instead (Eg/2 = 0.56 V from the
-  intrinsic level, an estimate), the start flat band would be −0.993 V for the nfet and
-  +0.993 V for the pfet. The Boltzmann gate puts the Fermi level beyond the band edge by
-  36.5 mV in the nfet's n+ gate and 10.2 mV in the pfet's p+ gate, at any body doping. That
-  difference is absorbed by the flat-band offset `dv_fb_v` with SPICE's empirical flat band
-  and any interface charge ({ref}`process-data-tunables`). All of these numbers are checked by
+  In the gates, Fermi–Dirac statistics put the Fermi level further past the band edge. By our
+  arithmetic it moves 30.6 mV in the nfet gate and 10.5 mV in the pfet gate
+  ({ref}`explained-silicon-differs`). That uses the band-edge densities of states $N_c$ and $N_v$
+  at the simulations' temperature ({doc}`/reproduce/display-values`). The flat band moves by the
+  same amount at any body doping. At the start doping it becomes −1.060 V and +1.013 V, by our
+  arithmetic. This shift is absorbed by `dv_fb_v`, together with SPICE's empirical flat band and
+  any interface charge ({ref}`process-data-tunables`). All of these numbers are checked by
   {test}`tests/tcad/test_analytic.py::test_flat_band_numbers_of_the_limitations_page`.
 - **{term}`DLC` and the parasitics are reference bookkeeping.** The 1D C per area becomes a Cgg of one
   geometry through fixed BSIM4 values of the {term}`card <model card>`: the capacitance area

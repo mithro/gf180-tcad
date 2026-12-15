@@ -48,6 +48,7 @@ FIGURES = [
     "reference-jobs",
     "tcad-registry",
     "tcad-inputs",
+    "tcad-tested-inputs",
     "crosscheck-steps",
     "crosscheck-tcad-steps",
     "output-cache-flow",
@@ -277,6 +278,18 @@ def check_tcad_inputs(fig):
     assert_box_texts_inside(fig, [*(f"input {p}" for p in sources), *reg])
     assert_box_arrows(
         fig, {f"input {p}->{t}": (f"input {p}", t) for t, ps in reg.items() for p in ps}
+    )
+
+
+def check_tcad_tested_inputs(fig):
+    reads = _registry()["tested_reads"]
+    sources = {p for prefixes in reads.values() for p in prefixes}
+    want = {f"text input {p}": " ".join(rf._folder_lines(p)) for p in sources}
+    want |= {f"text {t}": f"results/{t}" for t in reads}
+    assert_texts(fig, want)
+    assert_box_texts_inside(fig, [*(f"input {p}" for p in sources), *reads])
+    assert_box_arrows(
+        fig, {f"input {p}->{t}": (f"input {p}", t) for t, ps in reads.items() for p in ps}
     )
 
 
@@ -757,6 +770,7 @@ CHECKS = {
     "reference-jobs": check_reference_jobs,
     "tcad-registry": check_tcad_registry,
     "tcad-inputs": check_tcad_inputs,
+    "tcad-tested-inputs": check_tcad_tested_inputs,
     "crosscheck-steps": _check_steps("crosscheck"),
     "crosscheck-tcad-steps": _check_steps("crosscheck-tcad"),
     "output-cache-flow": check_cache_flow,
