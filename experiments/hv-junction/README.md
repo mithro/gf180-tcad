@@ -14,7 +14,7 @@ ionisation integral along a field line reaches 1. The records are in
 |---|---|
 | [`structures.json`](structures.json) | The drawn structures, exported by evampire's layout generator. |
 | [`hvsite.py`](hvsite.py) | Turns one structure and one process assumption into the parameters of its cross-section. It holds the doping family. |
-| [`predict.py`](predict.py) | Writes the case sets `main`, `family`, `rest` and `p5`. |
+| [`predict.py`](predict.py) | Writes the case sets `main`, `family`, `rest`, `record` and `p5`. |
 | [`cases.py`](cases.py) | The bare-edge and calibration sections that the check cases build on. |
 | [`checks.py`](checks.py) | Writes the check cases, runs the 1D diodes and writes the diode record. |
 | [`structure.py`](structure.py), [`dd.py`](dd.py) | The DEVSIM mesh, doping and drift-diffusion set-up. They run inside the sandbox. |
@@ -67,9 +67,15 @@ uv run --locked python experiments/hv-junction/record.py $W/rest $W/rest-cases.j
 uv run --locked python experiments/hv-junction/batch.py $W/mem $W/mem-cases.json --jobs 8 --mem 24g
 uv run --locked python experiments/hv-junction/record.py $W/mem $W/mem-cases.json \
     results/hv-junction/mem.json --allow-missing
-# gaps: cases of the main set that still had no breakdown value (a case file of those cases)
-# sharp: the sharp-corner sections, which predict.py runs in 128-bit precision; take them
-# from `predict.py OUT.json rest RECORD.json ...` (the cases whose parameters changed)
+# any other record: its cases with their present parameters, from the record itself. This holds
+# for rest2 to rest5, gaps, sharp, ring128, big, bigx, big2, swap, family3, annulus, annulus128
+# and p5b to p5e. The 128-bit cases (sharp, ring128, family3, annulus128) need --mem 24g.
+uv run --locked python experiments/hv-junction/predict.py $W/annulus-cases.json record \
+    results/hv-junction/annulus.json
+uv run --locked python experiments/hv-junction/batch.py $W/annulus $W/annulus-cases.json \
+    --jobs 36 --dedupe
+uv run --locked python experiments/hv-junction/record.py $W/annulus $W/annulus-cases.json \
+    results/hv-junction/annulus.json --allow-missing
 
 # family: the key structures under the lighter and heavier substrate and a higher oxide charge
 uv run --locked python experiments/hv-junction/predict.py $W/family-cases.json family
@@ -83,7 +89,7 @@ uv run --locked python experiments/hv-junction/batch.py $W/p5 $W/p5-cases.json -
 uv run --locked python experiments/hv-junction/record.py $W/p5 $W/p5-cases.json \
     results/hv-junction/p5.json --allow-missing
 
-# checks: precision, bias step and mesh (eight cases), then the three 1D diodes
+# checks: precision, bias step and mesh (15 cases), then the three 1D diodes
 uv run --locked python experiments/hv-junction/checks.py cases $W/checks-cases.json
 uv run --locked python experiments/hv-junction/batch.py $W/checks $W/checks-cases.json --jobs 8
 uv run --locked python experiments/hv-junction/record.py $W/checks $W/checks-cases.json \
@@ -128,14 +134,25 @@ case only when the record's `params_sha256` of that case is the hash of the para
 result, prints as a dash. So a record made before a change of the structures or the process
 never prints a superseded number, and the dashes show what a `rest` round has to cover.
 
-The order of the prediction records is `main`, `rest`, `rest2`, `rest3`, `mem`, `gaps`, `sharp`, `rest5`, `ring128` (six multi-ring cases in 128-bit), `big`, `bigx`, `big2` and `swap` (the structures the half-slot die adds), `family`, `family3` (the family's sharp corners in 128-bit): a
+The order of the prediction records is `main`, `rest`, `rest2`, `rest3`, `mem`, `gaps`, `sharp`, `rest5`, `ring128` (six multi-ring cases in 128-bit), `big`, `bigx`, `big2` and `swap` (the structures the half-slot die adds), `family`, `family3` (the family's sharp corners in 128-bit), `annulus` and `annulus128` (every corner section and every deep N-well): a
 case takes the row of the last of them that holds it. A further round needs its name added
 to `PREDICTION_RECORDS` in
 [`src/gf180tcad/hvjunction_figures.py`](../../src/gf180tcad/hvjunction_figures.py) and in
 [`tests/test_hv_junction.py`](../../tests/test_hv_junction.py). The records `p5`, `p5b`, `p5c`, `p5d` and `p5e` are their own
 set, read in that order. Their cases carry the names of ordinary cases with other parameters, so they are never merged
 with the others and have their own table. `charon-firstpass.json` holds six sections of the
-first doping family, against the `main.json` of commit 1b6e59f.
+first doping family, against the `main.json` of commit 1b6e59f; that commit's checkout makes
+its cases.
+
+A record also keeps the rows that a later change of the parameters superseded. `predict.py` at
+the record's commits gives their parameters. The corner rows of every record before `annulus`
+are superseded: they were solved with DEVSIM's own cylindrical node volumes, which are too large
+near the axis ([`structure.py`](structure.py), `annular_volumes`). Equal sections differed by up
+to 1.2 V among them.
+
+With `--dedupe`, `batch.py` runs cases with equal parameters once and copies the result; each
+copy's `pins.json` in the work directory names the case that ran. A record does not repeat
+that name.
 
 ## Check a rerun against the records
 
@@ -154,7 +171,7 @@ It prints one line per case and exits 0 when every breakdown voltage agrees with
 the records with its present parameters. A line reads:
 
 ```text
-ok       NT20c|BD|corner (rest3): rerun 62.1643 V, record 62.1643 V, difference +0.0000 V; bias points equal
+ok       NW0|BD|edge (big): rerun RERUN V, record RERUN V, difference +0.0000 V; bias points equal
 ok       DT20b|BL|edge (main): rerun 32.3078 V, record 32.3539 V, difference -0.0461 V; bias points differ
 ```
 
@@ -166,7 +183,7 @@ directory is compared without a rerun, and one made with other parameters is ref
 A case of a record made with the present sweep code reproduces exactly, with equal bias
 points. The record `main` was run with an earlier voltage ramp. Its cases visit other bias
 points, and the breakdown voltage, interpolated between them, differs by up to 0.07 V in the
-nine cases tried. The sandbox test of [`tests/test_hv_junction.py`](../../tests/test_hv_junction.py)
+straight edges tried. The sandbox test of [`tests/test_hv_junction.py`](../../tests/test_hv_junction.py)
 (`pytest -m sandbox`) reruns one case to 1e-6 V. The same file's other tests check that every
 number and table of the docs page is the records' own.
 

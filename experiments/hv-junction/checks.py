@@ -17,10 +17,11 @@
   abut-f0.05          the N-well with the generated P-well abutting (cases.calib3)
   abut-f0.03          the same on the mesh of the abutting prediction cases
   abut-f0.02          the same on a finer mesh
-  deep-f0.1, -f0.03, -f0.02     the deep N-well DT20 under BL, straight edge, on three
-                      meshes; 0.03 is predict.py's
-  layer-f0.1, -f0.05  the N-well NT20 under BD, straight edge, on two meshes; 0.1 is
+  deep-f0.1           the deep N-well DT20 under BL, straight edge, on the 0.1 um mesh
+  deep-j0.02, -j0.01  the same with that spacing at its junction, 3.36 um down; 0.02 is
                       predict.py's
+  layer-f0.1          the N-well NT20 under BD, straight edge, on predict.py's mesh
+  layer-j0.02         the same with that spacing at its junction, 2.35 um down
   corner-f0.1, -f0.05 the N-well NT20 under BL, corner section, on two meshes; 0.1 is
                       predict.py's
 
@@ -61,13 +62,14 @@ ABUT_MESH = {
     "abut-f0.02": {"fine": 0.02, "surf": 0.02, "coarse": 0.5},
 }
 # Sections of predict.py on further meshes: name, case, spacings.
+_M = {"fine": 0.1, "surf": 0.04, "coarse": 0.6}
 SECTION_MESH = {
-    "deep-f0.1": ("DT20|BL|edge", {"fine": 0.1, "surf": 0.04, "coarse": 0.6}),
-    "deep-f0.03": ("DT20|BL|edge", {"fine": 0.03, "surf": 0.02, "coarse": 0.6}),
-    "deep-f0.02": ("DT20|BL|edge", {"fine": 0.02, "surf": 0.01, "coarse": 0.6}),
-    "layer-f0.1": ("NT20|BD|edge", {"fine": 0.1, "surf": 0.04, "coarse": 0.6}),
-    "layer-f0.05": ("NT20|BD|edge", {"fine": 0.05, "surf": 0.02, "coarse": 0.3}),
-    "corner-f0.1": ("NT20|BL|corner", {"fine": 0.1, "surf": 0.04, "coarse": 0.6}),
+    "deep-f0.1": ("DT20|BL|edge", _M),
+    "deep-j0.02": ("DT20|BL|edge", {**_M, "junction": [3.36, 0.02]}),
+    "deep-j0.01": ("DT20|BL|edge", {**_M, "junction": [3.36, 0.01]}),
+    "layer-f0.1": ("NT20|BD|edge", _M),
+    "layer-j0.02": ("NT20|BD|edge", {**_M, "junction": [2.35, 0.02]}),
+    "corner-f0.1": ("NT20|BL|corner", _M),
     "corner-f0.05": ("NT20|BL|corner", {"fine": 0.05, "surf": 0.02, "coarse": 0.3}),
 }
 DIODES = ("1e+15", "1e+16", "1e+17")

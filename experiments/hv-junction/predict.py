@@ -12,7 +12,8 @@ tied to the well.
 SET "main" is every structure under the main assumptions. SET "family" is a few key
 structures under the lighter and heavier substrate and a higher oxide charge. SET "rest
 RECORD.json ..." is every case of "main" and "family" that the records named do not hold with its
-present parameters. SET "p5" is each ring-sense structure with its first ring held at 0 V.
+present parameters. SET "record RECORD.json" is the cases that record holds with their present
+parameters, to run them again. SET "p5" is each ring-sense structure with its first ring held at 0 V.
 """
 
 from __future__ import annotations
@@ -54,6 +55,8 @@ KEY = ["NT20", "NC0", "NA0p6", "NAM1_6", "NW3", "NR3_2", "NM1_6", "NP2", "DT20",
 # A drawn sharp corner is simulated as a round one of this radius: about the lateral spread
 # of the well's deep part plus the corner rounding of the mask.
 MIN_CORNER = 1.0
+# Depth of the deep N-well's junction with the deep P layer and the mesh spacing there (um).
+DNW_JUNCTION = [3.36, 0.02]
 # Multi-ring sections whose sweep stops short of breakdown in double precision (one could
 # not leave 0 V): they are solved in 128-bit floats, like the sharp corners.
 EXTENDED_CASES = frozenset({
@@ -113,15 +116,17 @@ def cases(names, processes):
                         and not a_like
                         and proc["pwell"] != "everywhere"
                     ) or s["term"] <= 2.0
-                    # a deep N-well breaks down at its plane junction with the deep P layer,
-                    # 3.4 um down, whose field the 0.1 um mesh does not resolve: checks.py's
-                    # deep cases
-                    near = near or s["kind"] == "dnw"
                     p["mesh"] = (
                         {"fine": 0.03, "surf": 0.02, "coarse": 0.6}
                         if a_like or near
                         else {"fine": 0.1, "surf": 0.04, "coarse": 0.6}
                     )
+                    if s["kind"] == "dnw":
+                        # a deep N-well breaks down at its plane junction with the deep P
+                        # layer, whose field the 0.1 um mesh does not resolve (checks.py's
+                        # deep cases: 32.3 V against 31.6 V)
+                        p["mesh"] = {"fine": 0.1, "surf": 0.04, "coarse": 0.6,
+                                     "junction": DNW_JUNCTION}  # fmt: skip
                     if tag == "@gw":  # the gate pad connected to the well pad
                         for pl in p["plates"]:
                             pl["tie"] = "well"
@@ -160,6 +165,14 @@ def rest_cases(have):
             if n not in have or have[n]["params_sha256"] != digest(p)}  # fmt: skip
 
 
+def record_cases(rows, p5=False):
+    """Set "record": the cases of a record's rows ({case: row}) whose parameters are the present
+    ones; p5 for a record of the set "p5"."""
+    now = p5_cases() if p5 else {**main_cases(), **family_cases()}
+    return {n: now[n] for n, row in rows.items()
+            if n in now and row["params_sha256"] == digest(now[n])}  # fmt: skip
+
+
 def p5_cases():
     """Set "p5": ring 1 of each ring-sense structure held at 0 V. The current into the well
     is then the punch-through current that procedure P5 of the test method measures."""
@@ -182,6 +195,9 @@ if __name__ == "__main__":
         for path in sys.argv[3:]:
             have.update(json.loads(pathlib.Path(path).read_text())["cases"])
         got = rest_cases(have)
+    elif which == "record":
+        rows = json.loads(pathlib.Path(sys.argv[3]).read_text())["cases"]
+        got = record_cases(rows, pathlib.Path(sys.argv[3]).name.startswith("p5"))
     elif which == "p5":
         got = p5_cases()
     else:

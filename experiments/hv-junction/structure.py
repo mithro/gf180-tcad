@@ -25,7 +25,8 @@ Parameter dictionary (all lengths in um, dopings in cm^-3):
   qf                    fixed oxide charge, cm^-2
   cyl                   true for cylindrical coordinates about x = 0 (a round corner of
                         radius equal to the well edge position)
-  mesh                  {fine, surf, coarse} spacings
+  mesh                  {fine, surf, coarse} spacings, and optionally junction: [depth,
+                        spacing] of the plane junction under the well
 """
 
 from __future__ import annotations
@@ -75,6 +76,11 @@ def _lines(p):
     ys = {0.0: surf, p["depth"]: coarse, -p["ox_top"]: coarse}
     deep = max(w["rp"] + 3 * w["sy"] for w in p["wells"] if w["peak"] < 1e19)
     ys[min(deep, p["depth"] / 2)] = max(fine, 2 * surf)
+    if "junction" in m:
+        depth, spacing = m["junction"]
+        # it replaces the line at the foot of the well, which would lie too near it
+        ys.pop(min(deep, p["depth"] / 2))
+        ys[depth] = spacing
     if p.get("sti_depth", 0) > 0:
         ys[p["sti_depth"]] = surf
     for pl in p.get("plates", []):
