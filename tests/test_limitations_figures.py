@@ -700,7 +700,9 @@ def check_memory_trim(fig):
 def test_memory_trim_record_holds_the_rerun():
     """The record is the uninterrupted rerun of the committed calibrated nfet L = 2 um cell: as
     many points as the committed cell's curve, no restart, the committed cell's mesh, and the
-    capacitances within the solver's relative tolerance (issue #233)."""
+    capacitances within the solver's relative tolerance (issue #233), re-derived from the job's
+    committed curve. The difference is above zero: the committed cell was resumed, and a resumed
+    sweep is not byte-identical to an uninterrupted one."""
     from gf180tcad.tcad import moscap1d
 
     rec = _json("memory-trim", "nfet_05v0-w10p0_l2p00.json")
@@ -712,6 +714,13 @@ def test_memory_trim_record_holds_the_rerun():
     assert rec["resumed"] == {"qs": 0}
     assert rec["mesh_sha256"] == meta["mesh_sha256"] and rec["node_count"] == meta["node_count"]
     assert 0 < rec["largest_relative_difference"] < moscap1d.REL_TOL
+    a, _ = io.read_csv(cell / "cv.csv")
+    b, _ = io.read_csv(REPO_ROOT / "results" / "memory-trim" / "nfet_05v0-w10p0_l2p00.cv.csv")
+    assert list(a["vg"]) == list(b["vg"])
+    worst = max(abs(x - y) / max(abs(x), abs(y))
+                for k in ("c_per_area", "cgg_per_um", "cgg_total")
+                for x, y in zip(a[k], b[k], strict=True) if x != y)  # fmt: skip
+    assert worst == rec["largest_relative_difference"]
     assert max(p["rss_mib"] for p in rec["points"]) < rec["limit_mib"]
 
 

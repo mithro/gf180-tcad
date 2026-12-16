@@ -384,7 +384,7 @@ per point on average. Its capacitances differ from the committed cell's by at mo
 ```{figure} /_generated/limitations/memory-trim-light.svg
 :name: fig-moscap2d-memory-trim
 :figclass: only-light
-:alt: Line chart of memory in GiB against the QS bias point. The resident memory after the trim runs flat at about two GiB from the first point to the last. The memory freed by the trim runs between one and four GiB. A dashed line marks the container limit at sixteen GiB, far above both.
+:alt: Line chart of memory in GiB against the QS bias point. The resident memory after the trim runs flat at about 2.3 GiB from the first point to the last. The memory freed by the trim runs between one and four GiB. A dashed line marks the container limit at sixteen GiB, far above both.
 
 The trimmed rerun of the calibrated nfet L = 2 µm cell: the resident memory after each QS
 point's heap trim, and what the trim freed, against the point. The dashed line is the 16 GiB
@@ -393,7 +393,7 @@ container limit.
 
 ```{figure} /_generated/limitations/memory-trim-dark.svg
 :figclass: only-dark
-:alt: Line chart of memory in GiB against the QS bias point. The resident memory after the trim runs flat at about two GiB from the first point to the last. The memory freed by the trim runs between one and four GiB. A dashed line marks the container limit at sixteen GiB, far above both.
+:alt: Line chart of memory in GiB against the QS bias point. The resident memory after the trim runs flat at about 2.3 GiB from the first point to the last. The memory freed by the trim runs between one and four GiB. A dashed line marks the container limit at sixteen GiB, far above both.
 
 The trimmed rerun of the calibrated nfet L = 2 µm cell: the resident memory after each QS
 point's heap trim, and what the trim freed, against the point. The dashed line is the 16 GiB
