@@ -362,15 +362,43 @@ bound, as a {term}`strict expected failure` at both lengths on the sensitivity a
   after points 44, 108 and 171, the pfet after 63, 120 and 189. Each restart followed a kill at
   the 16 GiB cap.
 - **The per-point memory growth is freed heap that the allocator kept.** Without a trim, the
-  L = 2 µm sweeps' memory grows with every point. With the trim after each point, a rerun of the
-  calibrated nfet L = 2 µm cell stayed flat, with no restart
-  ([issue #233](https://github.com/mithro/gf180-tcad/issues/233)). It matches the committed
-  curve within the solver's relative tolerance.
+  L = 2 µm sweeps' memory grows with every point. A rerun of the calibrated nfet L = 2 µm cell
+  trims after each point. It stayed flat, with no restart, as
+  {numref}`fig-moscap2d-memory-trim` shows
+  ([issue #233](https://github.com/mithro/gf180-tcad/issues/233)).
 - **A 2D sweep restarts itself before the memory limit.** After every saved point the job
   trims the heap and logs its memory ({py:mod}`gf180tcad.tcad.jobmem`). Past
   {py:data}`~gf180tcad.tcad.jobmem.BUDGET_FRACTION` (75 %) of the limit, after
   growth of {py:data}`~gf180tcad.tcad.jobmem.GROWTH_FRACTION` (20 %) of the limit, it restarts in a fresh
   process. That process resumes at the next point; `resumed` counts each restart.
+
+The trimmed rerun ran all {{ lim_trim_points }} points of the calibrated nfet L = 2 µm cell in one
+process, with {{ lim_trim_restarts }} restarts. After each point's trim the resident memory was
+{{ lim_trim_rss_min }} to {{ lim_trim_rss_max }} MiB, and the trim freed {{ lim_trim_freed_mean }} MiB
+per point on average. Its capacitances differ from the committed cell's by at most
+{{ lim_trim_diff }}, relative, below the solver's relative tolerance
+({py:data}`~gf180tcad.tcad.moscap1d.REL_TOL`). The record is
+{repo}`results/memory-trim/nfet_05v0-w10p0_l2p00.json`, written by
+{repo}`experiments/memory-trim/record.py`.
+
+```{figure} /_generated/limitations/memory-trim-light.svg
+:name: fig-moscap2d-memory-trim
+:figclass: only-light
+:alt: Line chart of memory in GiB against the QS bias point. The resident memory after the trim runs flat at about 2.3 GiB from the first point to the last. The memory freed by the trim runs between one and four GiB. A dashed line marks the container limit at sixteen GiB, far above both.
+
+The trimmed rerun of the calibrated nfet L = 2 µm cell: the resident memory after each QS
+point's heap trim, and what the trim freed, against the point. The dashed line is the 16 GiB
+container limit.
+```
+
+```{figure} /_generated/limitations/memory-trim-dark.svg
+:figclass: only-dark
+:alt: Line chart of memory in GiB against the QS bias point. The resident memory after the trim runs flat at about 2.3 GiB from the first point to the last. The memory freed by the trim runs between one and four GiB. A dashed line marks the container limit at sixteen GiB, far above both.
+
+The trimmed rerun of the calibrated nfet L = 2 µm cell: the resident memory after each QS
+point's heap trim, and what the trim freed, against the point. The dashed line is the 16 GiB
+container limit.
+```
 
 The start L = 2 µm cells have {{ lim_cell_nfet_start_w10p0_l2p00_nodes }} nodes (nfet) and
 {{ lim_cell_pfet_start_w10p0_l2p00_nodes }} (pfet). The calibrated ones have

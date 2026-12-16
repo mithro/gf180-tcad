@@ -45,6 +45,8 @@ from gf180tcad.tcad import analytic, meshconv, moscap1d, moscap2d, process, stac
 from gf180tcad.tcad.mesh import MeshSpec
 
 STYLE = {
+    # The memory figure plots MiB readings in GiB.
+    "mib_per_gib": 1024,
     # Two rows of panels: a taller figure at the explainer figures' width.
     "tall_in": (6.4, 7.2),
     "marker_pt": 9.0,
@@ -733,6 +735,71 @@ def roundoff_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
         ax.grid(True)
         fig.legend(loc="outside lower center", ncols=1, frameon=False)
         return fig
+
+
+# --- the 2D memory with the heap trim -------------------------------------------------------------
+
+# The cell of the trimmed rerun (issue #233): the calibrated nfet L = 2 um cell, whose untrimmed
+# sweeps were killed at the memory limit.
+MEMORY_TRIM_DEVICE, MEMORY_TRIM_GID = "nfet_05v0", "w10p0_l2p00"
+
+
+def memory_trim_root(roots: Roots = DEFAULT_ROOTS) -> Path:
+    """The trimmed-rerun records of ``roots``: ``memory-trim`` beside its SPICE tree, so the
+    committed ``results/memory-trim`` for the committed trees."""
+    return Path(roots.spice).parent / "memory-trim"
+
+
+def memory_trim(roots: Roots = DEFAULT_ROOTS) -> dict:
+    """The record of the trimmed rerun of ``MEMORY_TRIM_DEVICE`` ``MEMORY_TRIM_GID``
+    (experiments/memory-trim/record.py): per QS point the resident memory and what the heap
+    trim freed (MiB), the memory limit, the job's restarts (``resumed``) and the largest relative
+    difference of its capacitances from the committed cell's."""
+    name = f"{MEMORY_TRIM_DEVICE}-{MEMORY_TRIM_GID}.json"
+    return json.loads((memory_trim_root(roots) / name).read_text("utf-8"))
+
+
+def memory_trim_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
+    """The resident memory after each QS point's heap trim, and what the trim freed, against
+    the point, with the container's memory limit: the memory stays flat far below the limit."""
+    pal = ef.PALETTES[palette]
+    lw = ef.STYLE["line_width"]
+    rec = memory_trim(roots)
+    gib = STYLE["mib_per_gib"]
+    x = [p["point"] for p in rec["points"]]
+    with matplotlib.rc_context(ef.palette_rc(palette)):
+        fig = _figure(ef.STYLE["size_in"])
+        ax = fig.subplots()
+        ax.plot(x, [p["rss_mib"] / gib for p in rec["points"]], color=pal["highlight"], lw=lw,
+                label="resident memory after the trim", gid="rss")  # fmt: skip
+        ax.plot(x, [p["trim_freed_mib"] / gib for p in rec["points"]], color=pal["muted"], lw=lw,
+                label="freed by the trim", gid="trim freed")  # fmt: skip
+        ax.axhline(rec["limit_mib"] / gib, color=pal["text"], lw=ef.STYLE["edge_width"], ls="--",
+                   label="container memory limit", gid="limit")  # fmt: skip
+        ax.set_xlabel("QS bias point")
+        ax.set_ylabel("memory (GiB)")
+        ax.set_ylim(bottom=0)
+        ax.grid(True)
+        fig.legend(loc="outside lower center", ncols=1, frameon=False)
+        return fig
+
+
+def _memory_trim_substitutions(roots: Roots) -> dict[str, str]:
+    """The trimmed rerun's numbers (:func:`memory_trim`): ``lim_trim_points``, the resident
+    memory's least and greatest (``lim_trim_rss_min``, ``lim_trim_rss_max``, MiB), the mean freed
+    per point (``lim_trim_freed_mean``, MiB), the restarts (``lim_trim_restarts``) and the largest
+    relative difference from the committed cell (``lim_trim_diff``)."""
+    rec = memory_trim(roots)
+    rss = [p["rss_mib"] for p in rec["points"]]
+    freed = [p["trim_freed_mib"] for p in rec["points"]]
+    return {
+        "lim_trim_points": f"{len(rec['points'])}",
+        "lim_trim_rss_min": f"{min(rss)}",
+        "lim_trim_rss_max": f"{max(rss)}",
+        "lim_trim_freed_mean": f"{round(sum(freed) / len(freed))}",
+        "lim_trim_restarts": f"{sum(rec['resumed'].values())}",
+        "lim_trim_diff": _sci(rec["largest_relative_difference"]),
+    }
 
 
 # --- the source/drain peak ------------------------------------------------------------------------
@@ -1798,6 +1865,7 @@ def substitutions(roots: Roots = DEFAULT_ROOTS) -> dict[str, str]:
         **_abrupt_substitutions(roots),
         **_meshconv_fitted_substitutions(roots),
         **_cell_substitutions(roots),
+        **_memory_trim_substitutions(roots),
         **_two_d_validation_substitutions(roots),
         **_edge_split_substitutions(roots),
     }
@@ -2959,6 +3027,7 @@ FIGURES: dict[str, Callable[[str, Roots], bytes]] = {
     "twod-validation": _svg_of(two_d_validation_figure),
     "twod-metrics": _svg_of(two_d_metrics_figure),
     "roundoff": _svg_of(roundoff_figure),
+    "memory-trim": _svg_of(memory_trim_figure),
     "sd-profile": _svg_of(sd_profile_figure),
     "mesh-grading": _svg_of(mesh_grading_figure),
     "meshconv-1d": _svg_of(meshconv_1d_figure),

@@ -25,7 +25,7 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Rectangle
 from test_explained import numeric_literals
 
-from gf180tcad import io
+from gf180tcad import io, manifest
 from gf180tcad import limitations_figures as lf
 from gf180tcad.calibrate.cv import No2DResult
 from gf180tcad.devices import DEVICES, geometry_id
@@ -47,6 +47,7 @@ FIGURES = [
     "twod-validation",
     "twod-metrics",
     "roundoff",
+    "memory-trim",
     "sd-profile",
     "mesh-grading",
     "meshconv-1d",
@@ -681,6 +682,51 @@ def check_roundoff(fig):
     d.done()
 
 
+def check_memory_trim(fig):
+    """The trimmed rerun's record (issue #233): the resident memory and the trim-freed memory at
+    each QS point, in GiB, and the container limit."""
+    d = Drawn(fig)
+    (ax,) = fig.axes
+    rec = _json("memory-trim", "nfet_05v0-w10p0_l2p00.json")
+    gib = lf.STYLE["mib_per_gib"]
+    x = [p["point"] for p in rec["points"]]
+    assert x == list(range(1, len(x) + 1))
+    d.line("rss", x, [p["rss_mib"] / gib for p in rec["points"]], ax)
+    d.line("trim freed", x, [p["trim_freed_mib"] / gib for p in rec["points"]], ax)
+    d.hline("limit", rec["limit_mib"] / gib, ax)
+    d.done()
+
+
+def test_memory_trim_record_holds_the_rerun():
+    """The record is the uninterrupted rerun of the committed calibrated nfet L = 2 um cell: as
+    many points as the committed cell's curve, no restart, the committed cell's mesh, and the
+    capacitances within the solver's relative tolerance (issue #233), re-derived from the job's
+    committed curve. The difference is above zero: the committed cell was resumed, and a resumed
+    sweep is not byte-identical to an uninterrupted one."""
+    from gf180tcad.tcad import moscap1d
+
+    rec = _json("memory-trim", "nfet_05v0-w10p0_l2p00.json")
+    cell = REPO_ROOT / "results" / "tcad" / "moscap2d" / "nfet_05v0" / "calibrated" / "w10p0_l2p00"
+    meta = json.loads((cell / "cv.meta.json").read_text("utf-8"))
+    rows = [ln for ln in (cell / "cv.csv").read_text("utf-8").splitlines()
+            if ln and not ln.startswith("#")][1:]  # fmt: skip
+    assert len(rec["points"]) == len(rows)
+    assert rec["resumed"] == {"qs": 0}
+    assert rec["mesh_sha256"] == meta["mesh_sha256"] and rec["node_count"] == meta["node_count"]
+    assert 0 < rec["largest_relative_difference"] < moscap1d.REL_TOL
+    a, _ = io.read_csv(cell / "cv.csv")
+    b, _ = io.read_csv(REPO_ROOT / "results" / "memory-trim" / "nfet_05v0-w10p0_l2p00.cv.csv")
+    assert list(a["vg"]) == list(b["vg"])
+    worst = max(abs(x - y) / max(abs(x), abs(y))
+                for k in ("c_per_area", "cgg_per_um", "cgg_total")
+                for x, y in zip(a[k], b[k], strict=True) if x != y)  # fmt: skip
+    assert worst == rec["largest_relative_difference"]
+    results = REPO_ROOT / "results"
+    assert manifest.verify_files(results / "memory-trim", results / "MANIFEST.sha256",
+                                 "memory-trim/") == []  # fmt: skip
+    assert max(p["rss_mib"] for p in rec["points"]) < rec["limit_mib"]
+
+
 def check_sd_profile(fig):
     d = Drawn(fig)
     top, bottom = fig.axes
@@ -1206,6 +1252,7 @@ CHECKS = {
     "twod-validation": (lf.two_d_validation_figure, check_two_d_validation),
     "twod-metrics": (lf.two_d_metrics_figure, check_two_d_metrics),
     "roundoff": (lf.roundoff_figure, check_roundoff),
+    "memory-trim": (lf.memory_trim_figure, check_memory_trim),
     "sd-profile": (lf.sd_profile_figure, check_sd_profile),
     "mesh-grading": (lf.mesh_grading_figure, check_mesh_grading),
     "meshconv-1d": (lf.meshconv_1d_figure, check_meshconv_1d),
