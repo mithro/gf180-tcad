@@ -57,29 +57,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
   # The tests that build the docs (tests/test_docgen.py, tests/test_doc_links.py) took 54 % of
-  # the suite's time (issue #267), so they run here, in parallel with lint-test, on the same setup.
+  # the suite's time (issue #267), so they run here, in parallel with lint-test.
+  # tests/test_workflows.py checks that lint-test ignores exactly the files this job runs.
   docs-tests:
     name: docs-tests
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      # The submodule is checked out: tests/test_doc_links.py checks the third_party/gplugins
+      # links. These tests need no history, locale or GitHub token.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: true
-          fetch-depth: 0
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
         with:
           version: "0.13.1"
       - run: uv sync --locked --group docs
-      - name: Generate de_DE.UTF-8 locale (so locale-dependent tests run, not skip)
-        run: |
-          sudo locale-gen de_DE.UTF-8
-          locale -a
       - run: >-
           uv run pytest -m "not sandbox" -rs -v --durations=30
           tests/test_docgen.py tests/test_doc_links.py
-        env:
-          GH_TOKEN: ${{ github.token }}
 
   docs:
     name: docs
