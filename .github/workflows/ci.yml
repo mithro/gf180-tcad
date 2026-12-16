@@ -57,9 +57,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
   # The tests that build the docs (tests/test_docgen.py, tests/test_doc_links.py) took 54 % of
-  # the suite's time (issue #267), so they run here, one job per file, in parallel with lint-test
-  # and with each other. tests/test_workflows.py checks that lint-test ignores exactly the files
-  # of this matrix.
+  # the suite's time (issue #267), so they run here, in parallel with lint-test and with each
+  # other: the two slowest docgen tests (383 s and 230 s on run 49885181815) one job each, the
+  # rest of tests/test_docgen.py, and tests/test_doc_links.py. tests/test_workflows.py collects
+  # each entry and lint-test's selection and checks they are the whole suite, once each.
   docs-tests:
     name: docs-tests (${{ matrix.tests }})
     runs-on: ubuntu-latest
@@ -67,7 +68,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tests: [tests/test_docgen.py, tests/test_doc_links.py]
+        tests:
+          - tests/test_docgen.py::test_concurrent_docs_generation_does_not_race
+          - tests/test_docgen.py::test_moscap_pages_deterministic
+          - tests/test_docgen.py --deselect tests/test_docgen.py::test_concurrent_docs_generation_does_not_race --deselect tests/test_docgen.py::test_moscap_pages_deterministic
+          - tests/test_doc_links.py
     steps:
       # The submodule is checked out: tests/test_doc_links.py checks the third_party/gplugins
       # links. These tests need no history, locale or GitHub token.
