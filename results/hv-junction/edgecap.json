@@ -15,7 +15,7 @@
  "model_corner": 0.1,
  "pins": {
   "edgecap.py": "ea64eeaa3bff3a10b4a887e42df569f683c3f63af7eebf4cdf412ccdc8722548",
-  "hvsite.py": "54a99cd2323e9f6d5e73522a086941e8ec5209fa36e4655f6b776db4ada587bd"
+  "hvsite.py": "07b9411391eb317adda4f1d034be7205e510342a17dc946eaf79d55ce1a9d34c"
  },
  "edge_um": 8.0,
  "bias_v": [
