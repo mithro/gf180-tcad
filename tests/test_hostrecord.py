@@ -141,6 +141,23 @@ def test_no_tcad_quick_record_when_the_tree_differs(tmp_path, change):
         )  # fmt: skip
 
 
+def test_committed_tcad_quick_record_is_current():
+    """The committed TCAD record names a CPU, the current subset file, and the manifest entries
+    of its jobs as they are now: a restamp or a regenerated job shows it as stale until it is
+    written again with a new rerun."""
+    from gf180tcad import manifest
+
+    rec = json.loads(hostrecord.TCAD_QUICK_RECORD.read_text("utf-8"))
+    subset = ROOT / hostrecord.TCAD_SUBSET
+    jobs = manifest.load_subset(subset, kind="tcad")
+    assert rec["cpu_model"] and rec["result"].startswith("byte-identical")
+    assert rec["subset_sha256"] == hashlib.sha256(subset.read_bytes()).hexdigest()
+    assert rec["jobs"] == list(jobs)
+    digest = hostrecord.subset_manifest_digest(ROOT / "results" / "MANIFEST.sha256", jobs)
+    assert rec["manifest_subset"] == digest
+    assert rec["files_compared"] == digest["files"]
+
+
 def test_tcad_quick_needs_no_jobs_and_spice_does(tmp_path):
     with pytest.raises(SystemExit):
         hostrecord.main(["--kind", "spice", "--scratch", str(tmp_path / "x")])

@@ -91,6 +91,17 @@ def record(tree: Path, *, against: Path, start: str, end: str, jobs: int, cpuinf
     }
 
 
+def subset_manifest_digest(against: Path, jobs: tuple[str, ...]) -> dict:
+    """The manifest entries of the TCAD subset ``jobs``: every ``tcad/<job>/`` file and each
+    tree's ``provenance.json``, counted and hashed (sha256 of the sorted ``<sha256>  <path>``
+    lines). A restamp or a regenerated job changes it, so a stale record shows."""
+    trees = {f"tcad/{t}/provenance.json" for t in manifest.tcad_trees(jobs)}
+    want = manifest._load(against)
+    keys = sorted(k for k in want if k in trees or any(k.startswith(f"tcad/{j}/") for j in jobs))
+    text = "".join(f"{want[k]}  {k}\n" for k in keys)
+    return {"files": len(keys), "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest()}
+
+
 def tcad_quick_record(tree: Path, *, against: Path, subset: Path, start: str, end: str,
                       cpuinfo: str, commit: str) -> dict:  # fmt: skip
     """The host record of a rerun of the TCAD ``subset`` into ``tree``: as :func:`record`, the
@@ -114,6 +125,7 @@ def tcad_quick_record(tree: Path, *, against: Path, subset: Path, start: str, en
         "jobs": list(jobs),
         "files_compared": len(manifest._scan(tree, against)),
         "result": "byte-identical to results/MANIFEST.sha256 (tcad/, the subset's jobs)",
+        "manifest_subset": subset_manifest_digest(against, jobs),
         "commit": commit,
     }
 
