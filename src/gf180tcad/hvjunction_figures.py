@@ -643,6 +643,35 @@ def integral_figure(palette: str, root: Path = ROOT):
     return fig
 
 
+def charon_figure(palette: str, root: Path = ROOT):
+    """Charon's well current against the reverse bias for the sections of the record ``charon``,
+    with DEVSIM's breakdown voltage of each as a vertical line."""
+    pal = ef.PALETTES[palette]
+    got = records(root).get("charon", {}).get("cases", {})
+    fig = _figure(STYLE["size_in"])
+    ax = fig.subplots()
+    for case, colour, marker in zip(
+        CHARON_CASES["charon"], ("hole", "electron"), "os", strict=True
+    ):
+        row = got.get(case)
+        if row is None:
+            continue
+        label = " | ".join(case.split("|")[:2])
+        ax.plot(row["v"], row["i_min"], color=pal[colour], marker=marker,
+                ms=STYLE["marker_pt"] - 3, lw=STYLE["line_width"],
+                label=f"{label}: Charon current", gid=case)  # fmt: skip
+        ax.axvline(row["devsim_bv_v"], color=pal[colour], ls="--", lw=1,
+                   label=f"{label}: DEVSIM breakdown", gid=f"{case} devsim")  # fmt: skip
+    ax.set_yscale("log")
+    ax.set_xlabel("reverse bias of the well (V)")
+    ax.set_ylabel("current (A/cm of edge)")
+    ax.grid(True)
+    if ax.get_legend_handles_labels()[0]:
+        fig.legend(loc="outside lower center", ncols=2, frameon=False,
+                   fontsize=STYLE["legend_pt"])  # fmt: skip
+    return fig
+
+
 def _series(ax, pal, got, points, process, shape, colour, marker, label):
     """One line of breakdown voltage against a drawn dimension: ``points`` is [(x, row)]."""
     xs = [x for x, _ in points]
@@ -825,6 +854,7 @@ FIGURES: dict[str, Callable[[str, Path], bytes]] = {
     "plates": _svg_of(plate_figure),
     "rings": _svg_of(ring_figure),
     "corners": _svg_of(corner_figure),
+    "charon": _svg_of(charon_figure),
 }
 
 
