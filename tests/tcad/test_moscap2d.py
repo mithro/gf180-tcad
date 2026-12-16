@@ -537,8 +537,11 @@ def test_split_and_resumed_jobs_are_byte_identical(tmp_path):
         for a, b in zip(res[k], cols[k], strict=True):
             assert math.isclose(a, b, rel_tol=1e-12), (k, a, b)
     meta = {s: json.loads((out / s / moscap2d.META_JSON).read_bytes()) for s in ("both", "resumed")}
-    assert {k: v for k, v in meta["resumed"].items() if k != "sweep"} == {
-        k: v for k, v in meta["both"].items() if k != "sweep"
+    # each sweep of the cut-off job was resumed once; the meta's "resumed" counts that
+    assert meta["resumed"]["resumed"] == {"qs": 1, "ac": 1}
+    assert meta["both"]["resumed"] == {"qs": 0, "ac": 0}
+    assert {k: v for k, v in meta["resumed"].items() if k not in ("sweep", "resumed")} == {
+        k: v for k, v in meta["both"].items() if k not in ("sweep", "resumed")
     }
     for s in ("both", "resumed"):  # the same round-off points (their diagnostics may move)
         meta[s] = [(r["index"], r["vg"]) for r in meta[s]["sweep"]["qs_roundoff_accepted"]]
