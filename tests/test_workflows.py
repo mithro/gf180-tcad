@@ -187,7 +187,7 @@ def _matrix_tests() -> list[str]:
         if not ln.startswith("        "):
             break
         block.append(ln)
-    keys = [ln.strip() for ln in block if re.match(r"^        [\w-]+:", ln)]
+    keys = [ln.strip() for ln in block if re.match(r"""^        ["']?[\w-]+["']?:""", ln)]
     assert keys == ["tests:"], f"docs-tests matrix keys other than tests: {keys}"
     i = body.index("        tests:")
     out = []
@@ -216,6 +216,12 @@ def test_docs_tests_and_lint_test_run_the_whole_suite_once():
     options, and lint-test leaves out exactly the files the entries name."""
     lint = _pytest_args("lint-test")
     docs = _pytest_args("docs-tests")
+    jobs = _jobs(_lines("ci.yml"))
+    for job in ("lint-test", "docs-tests"):  # nothing outside the run line narrows the run
+        body = jobs[job]
+        assert not [ln for ln in body if "PYTEST_ADDOPTS" in ln], job
+        assert not [ln for ln in body if re.match(r"^\s+(- )?if:", ln)], job
+        assert not [ln for ln in body if "continue-on-error" in ln], job
     assert docs[-3:] == ["${{", "matrix.tests", "}}"], docs
     for words in (lint, docs):
         i = words.index("-m")
