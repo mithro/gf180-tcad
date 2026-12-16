@@ -162,8 +162,9 @@ The repository installs no git hooks, so a commit or a push runs no checks. The 
 (ruff check, ruff format --check) from the [Makefile](Makefile), then every test except the two
 that build the docs.
 
-The two `docs-tests` checks run those two, one file each, in parallel:
-[`tests/test_docgen.py`](tests/test_docgen.py) and [`tests/test_doc_links.py`](tests/test_doc_links.py).
+Those two are [`tests/test_docgen.py`](tests/test_docgen.py) and
+[`tests/test_doc_links.py`](tests/test_doc_links.py). Four `docs-tests` checks run them in
+parallel: the two slowest docgen tests one job each, the rest of that file, and the links file.
 The check named docs builds the docs. The commands above run the same lint and all the tests by hand.
 
 CI cancels the run of a superseded commit when a newer one is pushed to the same pull request.
