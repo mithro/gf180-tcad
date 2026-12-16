@@ -159,8 +159,12 @@ uv run pytest -m "not sandbox"
 
 The repository installs no git hooks, so a commit or a push runs no checks. The checks run in
 [CI](.github/workflows/ci.yml) on every pull request. Its `lint-test` check runs `make lint`
-(ruff check, ruff format --check) from the [Makefile](Makefile), then the tests. Its docs check
-builds the docs. The commands above run the same lint and tests by hand.
+(ruff check, ruff format --check) from the [Makefile](Makefile), then every test except the two
+that build the docs.
+
+The `docs-tests` check runs those two in parallel:
+[`tests/test_docgen.py`](tests/test_docgen.py) and [`tests/test_doc_links.py`](tests/test_doc_links.py).
+The check named docs builds the docs. The commands above run the same lint and all the tests by hand.
 
 CI cancels the run of a superseded commit when a newer one is pushed to the same pull request.
 Runs on `main` are never cancelled.

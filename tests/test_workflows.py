@@ -161,6 +161,33 @@ def test_crosscheck_tcad_job():
     } <= paths  # fmt: skip
 
 
+def _pytest_args(job: str) -> list[str]:
+    """The words of ``job``'s ``uv run pytest`` command in ci.yml, a folded ``>-`` block."""
+    body = _jobs(_lines("ci.yml"))[job]
+    i = next(n for n, ln in enumerate(body) if ln.strip() == "- run: >-")
+    words = []
+    for ln in body[i + 1 :]:
+        if not ln.startswith("          "):
+            break
+        words += ln.split()
+    assert words[:3] == ["uv", "run", "pytest"], (job, words)
+    return words
+
+
+def test_docs_tests_runs_exactly_the_files_lint_test_ignores():
+    """CI splits the non-sandbox suite over lint-test and docs-tests (issue #267): the files
+    lint-test leaves out with --ignore are the files docs-tests runs, so no test is dropped."""
+    lint = _pytest_args("lint-test")
+    docs = _pytest_args("docs-tests")
+    ignored = {w.removeprefix("--ignore=") for w in lint if w.startswith("--ignore=")}
+    files = {w for w in docs if w.startswith("tests/")}
+    assert ignored and ignored == files
+    assert all((ROOT / f).is_file() for f in files)
+    for words in (lint, docs):
+        i = words.index("-m")
+        assert words[i + 1 : i + 3] == ['"not', 'sandbox"'], words
+
+
 def test_lint_test_lints_with_make_lint():
     """CI lints with the same `make lint` that a contributor runs by hand."""
     body = _jobs(_lines("ci.yml"))["lint-test"]
