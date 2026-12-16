@@ -341,7 +341,7 @@ bound, as a {term}`strict expected failure` at both lengths on the sensitivity a
 
 (moscap2d-l2)=
 
-## The L = 2 µm cells: QS only, resumed, with a memory growth that is not fixed
+## The L = 2 µm cells: QS only, resumed, and their memory growth
 
 - **QS only.** The L = 2 µm cells have no AC result. Their {repo}`folders <results/tcad/moscap2d/nfet_05v0/start/w10p0_l2p00>` hold no {repo}`cgx.csv <results/tcad/moscap2d/nfet_05v0/start/w10p0_l0p60/cgx.csv>` like Lmin's. Their AC
   sweep needs the {term}`drift-diffusion` small-signal solve, and that fails in {{ DEVSIM }}'s direct
@@ -353,8 +353,9 @@ bound, as a {term}`strict expected failure` at both lengths on the sensitivity a
   cap. The service manager restarts a sweep after it is killed, and each restart resumes from the
   last saved point ({py:func}`~gf180tcad.tcad.moscap2d.resume_count`). The job files record
   4 restarts for each device in `resumed`. The nfet restarts after points 57, 97, 136 and 173,
-  the pfet after points 34, 73, 113 and 162. The hand-off between points is the saved state, so a resumed sweep agrees
-  with an uninterrupted one within 1e-12 (the solver tolerance) but is not byte-identical to it.
+  the pfet after points 34, 73, 113 and 162. The hand-off between points is the saved state. A resumed sweep agrees
+  with an uninterrupted one within the solver's relative tolerance
+  ({py:data}`~gf180tcad.tcad.moscap1d.REL_TOL`) but is not byte-identical to it.
   The restart counts in these job files were written after the runs, from the progress logs.
 - **The calibrated L = 2 µm cells are resumed too.** Each job file's `resumed` is one less than its
   attempts in {numref}`tab-moscap2d-cell-times`. Their progress logs show the nfet restarting
@@ -364,7 +365,7 @@ bound, as a {term}`strict expected failure` at both lengths on the sensitivity a
   L = 2 µm sweeps' memory grows with every point. With the trim after each point, a rerun of the
   calibrated nfet L = 2 µm cell stayed flat, with no restart
   ([issue #233](https://github.com/mithro/gf180-tcad/issues/233)). It matches the committed
-  curve within the resume difference of [issue #234](https://github.com/mithro/gf180-tcad/issues/234).
+  curve within the solver's relative tolerance.
 - **A 2D sweep restarts itself before the memory limit.** After every saved point the job
   trims the heap and logs its memory ({py:mod}`gf180tcad.tcad.jobmem`). Past
   {py:data}`~gf180tcad.tcad.jobmem.BUDGET_FRACTION` (75 %) of the limit, after

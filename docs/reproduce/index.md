@@ -109,9 +109,10 @@ same `--resume` directory under `~/.cache/gf180-tcad/reproduce-scratch` (`TCAD_S
 cut-off job resumes when the target runs again. The directory is outside the checkout because the
 {term}`sandbox` refuses a read-write workdir inside the repository.
 
-In `tcad-calibrated`, the nfet L = 2 µm cell runs the same two steps. Its {term}`QS <C–V>` step outgrows the
-16 GiB cap before the {term}`sweep` ends ([issue #78](https://github.com/mithro/gf180-tcad/issues/78)).
-Rerun that `--method qs` line alone, on the same `--resume`, until it exits 0.
+In `tcad-calibrated`, the nfet L = 2 µm cell runs the same two steps. Its {term}`QS <C–V>` step trims the heap
+after each point and restarts itself before the 16 GiB cap
+([issue #233](https://github.com/mithro/gf180-tcad/issues/233)). If it is cut off anyway, rerun that
+`--method qs` line alone, on the same `--resume`, until it exits 0.
 Then run its `--method combine-qs` line.
 
 It exits non-zero if any job fails or if any file differs from, is missing from, or is not
