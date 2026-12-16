@@ -145,7 +145,8 @@ half alone.
 
 A regenerated {repo}`results` tree that differs from the manifest also fails
 {test}`tests/test_manifest.py::test_committed_results_match_the_manifest` in the test suite.
-Restore the committed files with `git checkout results/`, or keep an intended change as below.
+Restore the committed files with `git checkout results/`, and remove added ones with
+`git clean -fd results/`. Or keep an intended change as below.
 
 (reproduce-quick)=
 
@@ -158,8 +159,9 @@ compares them byte for byte with the manifest. A TCAD subset `all` covers the `m
 `identical: 5 files of 2 jobs in tmp/reproduce-quick match results/MANIFEST.sha256 under tcad/`.
 
 The pull-request checks run
-{test}`tests/test_manifest.py::test_committed_results_match_the_manifest`, which fails on any
-committed result that is changed, missing from the manifest or not listed in it. After an
+{test}`tests/test_manifest.py::test_committed_results_match_the_manifest`. It fails when a file
+under {repo}`results` differs from its manifest entry, a listed file is absent, or a file is not
+listed. After an
 intended change to the results, regenerate them and rewrite the manifest with:
 
 ```sh
