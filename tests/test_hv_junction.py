@@ -220,7 +220,8 @@ def test_charon_deck_refuses_what_it_cannot_describe():
 @pytest.mark.parametrize(("n", "lo", "hi"), [(1e15, 250, 380), (1e16, 45, 75), (1e17, 9, 16)])
 def test_abrupt_junction_breakdown_matches_textbook(n, lo, hi):
     """Sze and Ng, 3rd ed., ch. 2: BV = 60 V x (N / 1e16 cm^-3)^-0.75 for a one-sided abrupt
-    silicon junction; the van Overstraeten coefficients lie within 25 % of it."""
+    silicon junction. The van Overstraeten coefficients give 21 % less at 1e15 cm^-3, 6 % less at
+    1e16 and 47 % more at 1e17."""
     assert lo < _abrupt_bv(n) < hi
 
 

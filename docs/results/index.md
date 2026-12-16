@@ -44,7 +44,7 @@ each other.
 ```{admonition} The simulated results
 :class: warning
 The generated pages below are the {term}`SPICE reference <SPICE reference results>` that {term}`TCAD` is
-compared against. The TCAD results are {term}`MOS capacitors <MOSCAP>` of both devices. They
+compared against. The TCAD results among them are {term}`MOS capacitors <MOSCAP>` of both devices. They
 are run at the start values (`--params start`, the uncalibrated parameters) and at the
 calibrated values (`--params calibrated`). The 1D results were made on the
 {term}`dev-HEAD TCAD image` ({repo}`docker/TCAD_DEV_IMAGE`,

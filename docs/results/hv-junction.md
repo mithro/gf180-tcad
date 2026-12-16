@@ -390,8 +390,8 @@ with the corner of NT20. All have 64-bit floats and 3 V steps.
 | NT20 corner, BL | 0.05 | none | {{ hvj_chk_corner_f0_05 }} |
 ~~~
 
-The prediction cases use three meshes. An N-well with a heavy P region within 1.5 µm of its
-edge has 0.03 µm at the drawn edges. Every other case has 0.1 µm there. A deep N-well breaks
+The prediction cases use three meshes. The finest has 0.03 µm at the
+drawn edges. It is for an N-well with a P-well within 1.5 µm or a tap within 2 µm. Every other case has 0.1 µm there. A deep N-well breaks
 down at the plane junction under it, so its mesh also has 0.02 µm at that depth.
 
 A case whose generated
@@ -400,7 +400,8 @@ P-well abuts the N-well takes 1.5 V steps, and every other case 3 V steps.
 Each of these meshes gives a higher voltage than the next finer one. The difference is
 {{ hvj_mesh_abut_pct }} % at the abutting junction and {{ hvj_mesh_deep_pct }} % for the deep
 N-well. It is {{ hvj_mesh_layer_pct }} % for NT20 under BD and {{ hvj_mesh_corner_pct }} % for
-the corner of NT20. No value here is corrected for it.
+the corner of NT20. No value here is corrected for it. The corners of 1 µm and 2 µm radius have
+no such check, and their difference may be larger.
 
 The records hold one section on one mesh with both steps. NT20 under AL and NW0 under BL are
 the same abutting junction. It breaks down at {{ hvj_NT20_AL_edge }} V with 1.5 V steps and at
@@ -421,11 +422,11 @@ solved. The sweep ends at 60 V for a case whose generated P-well abuts the N-wel
 otherwise.
 Each value comes from a curve like those of {numref}`fig-hvj-integral`.
 
-The main set has {{ hvj_n_cases }} cases with {{ hvj_n_distinct }} different sections. Two cases
-with the same section are one simulation, so a copy's equal value is no second check.
+The main set has {{ hvj_n_cases }} cases with {{ hvj_n_distinct }} different sections. Cases with
+the same section repeat one simulation, so a copy's equal value is no second check.
 
-No record holds {{ hvj_n_absent }} of them with the
-present parameters; they print a dash. In {{ hvj_n_open }} more the solve stopped converging
+No record holds {{ hvj_n_absent }} of them: their
+solve fails when the oxide charge of BLq is switched on. No table prints those. In {{ hvj_n_open }} more the solve stopped converging
 before the integral reached 1; they print `> V`.
 
 A sharp corner, one with a radius of 2 µm or less, is solved in 128-bit floats
@@ -664,7 +665,7 @@ count and against the gap of a single ring in {numref}`fig-hvj-rings-graph`.
 A ring-sense structure (NR1S, NR4S) brings its first ring out to a pad. NR1S names the gap of
 its one ring. With that ring held at 0 V the well-to-ring gap alone carries the bias.
 
-That gap conducts before it breaks down. The depleted silicon between the two N regions lets
+A narrow gap conducts before it breaks down. The depleted silicon between the two N regions lets
 electrons pass once the bias has lowered its potential barrier ({term}`punch-through`). The
 bias at which the well current reaches 0.1 nA per µm of edge is in {numref}`tab-hvj-p5i`. It is
 the voltage that a grounded ring holds.
@@ -935,15 +936,18 @@ trend.
 
 ## Limits
 
-- **2D sections.** Each value is one radial section, with a corner as a cylinder about one
-  axis ({numref}`fig-hvj-corners`). A cut corner's 135° vertices are in no section, so its
-  value is an upper bound. A square corner is a 1 µm cylinder, narrower than its
-  {term}`depletion` region. Its value is a lower bound where the well edge breaks down first.
-  Where a corner's value lies above its straight edge's, the straight edge limits the structure.
+A corner is simulated as a cylinder about one axis ({numref}`fig-hvj-corners`). A cut corner's
+135° vertices are in no section, so its value is an upper bound. A square corner is a 1 µm
+cylinder, narrower than its {term}`depletion` region. Its value is a lower bound where the well
+edge breaks down first. Where a corner's value lies above its straight edge's, the straight
+edge limits the structure.
+
+- **2D sections.** Each value is one radial section, a straight edge or a corner cylinder. No
+  section holds both.
 - **The criterion.** The integral reaching 1 marks the onset of avalanche on DEVSIM's
   potential. The solve carries no avalanche current, so it gives no current-voltage curve
-  beyond that bias ({numref}`fig-hvj-integral`). A well beside a grounded ring conducts below it
-  by punch-through ({numref}`tab-hvj-p5i`).
+  beyond that bias ({numref}`fig-hvj-integral`). A well close to a grounded ring conducts below
+  it by punch-through ({numref}`tab-hvj-p5i`).
 - **The absolute level.** The family's abutting junction lies {{ hvj_abut_pct }} % above the
   published typical value ({numref}`tab-hvj-anchors`). No correction is applied to any value.
 - **The doping.** The wells are a family set against published values, not measured profiles.

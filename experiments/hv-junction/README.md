@@ -184,7 +184,7 @@ directory is compared without a rerun, and one made with other parameters is ref
 
 A case of a record made with the present sweep code reproduces exactly, with equal bias
 points. The record `main` was run with an earlier voltage ramp. Its cases visit other bias
-points, and the breakdown voltage, interpolated between them, differs by up to 0.07 V in the
+points, and the breakdown voltage, interpolated between them, differs by up to 0.09 V in the
 straight edges tried. The sandbox test of [`tests/test_hv_junction.py`](../../tests/test_hv_junction.py)
 (`pytest -m sandbox`) reruns one case to 1e-6 V. The same file's other tests check that every
 number and table of the docs page is the records' own.

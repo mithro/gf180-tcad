@@ -11,7 +11,7 @@ as batch.py runs it, and compared with its row in the last prediction record tha
 
 - the breakdown voltage, within --tol (default 0.1 V). A rerun on the record's own sweep code
   gives the recorded value exactly. The record main was run with an earlier voltage ramp, so
-  its cases visit other bias points and differ by up to 0.07 V in the straight edges tried,
+  its cases visit other bias points and differ by up to 0.09 V in the straight edges tried,
   the error of interpolating between them;
 - the bias points and the node count, which are equal when the sweep code is the code the
   record's run used.
