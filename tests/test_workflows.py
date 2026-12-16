@@ -181,17 +181,23 @@ def _collected(args: list[str]) -> list[str]:
     return [ln for ln in res.stdout.splitlines() if "::" in ln and not ln.startswith(" ")]
 
 
-# What the two test jobs and their pytest steps may hold: anything else (needs, defaults, env,
-# if, continue-on-error, working-directory, shell) could narrow or skip the run unseen.
 # What the two test jobs and their steps may hold. A key outside these could narrow or skip the
 # run unseen (needs, defaults, env on the job or the pytest step, if, continue-on-error,
 # working-directory, shell). Widen them only for a key that cannot change which tests run.
+# A job env stays out (#272): it reaches the pytest step, and the suite reads more than the
+# pytest variables. CI='' makes tests/optional.py and tests/test_io.py skip what they fail on
+# CI, and PYTHONOPTIMIZE drops asserts outside test modules.
 _TEST_JOB_KEYS = {"name", "runs-on", "timeout-minutes", "permissions", "strategy", "steps"}
 _STEP_KEYS = {"name", "id", "uses", "with", "run", "timeout-minutes"}
 _PYTEST_STEP_ENV = {"lint-test": {"GH_TOKEN"}, "docs-tests": set()}
 _STRATEGY_KEYS = {"fail-fast", "max-parallel", "matrix"}
-# A test file or node id: no shell character can follow it into the step's script.
-_NODE = re.compile(r"^tests/[\w/.-]+\.py(::[\w\[\].-]+)*$")
+# A test file or node id: no shell character can follow it into the step's script. A
+# parametrize id in [...] may hold / . , + = @ % : ~ - as well; an id with a space or a
+# shell-active character cannot be named and is moved with its whole test function (#272).
+# [...] is also a bash glob of one character, so a word expands only if the checkout holds a
+# file named <file>.py::<func> plus one character; none of the added characters adds another
+# kind of expansion, and a word starts with tests/, so ~ never expands (review of #275).
+_NODE = re.compile(r"^tests/[\w/.-]+\.py(::[\w.-]+(\[[\w/.,+=@%:~-]*\])?)*$")
 _WIDEN = "widen the allowlist in tests/test_workflows.py only for a key that cannot drop tests"
 
 
@@ -223,13 +229,16 @@ def test_docs_tests_and_lint_test_run_the_whole_suite_once():
     that exists.
 
     Out of reach of this check: what ``make lint`` runs, a conftest.py that reads the CI
-    environment, and a deliberately disguised reference to GITHUB_ENV."""
+    environment, the code of any action a step ``uses``, and a deliberately disguised reference
+    to GITHUB_ENV."""
     text = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
     for word in ("PYTEST_ADDOPTS", "PYTEST_PLUGINS", "GITHUB_ENV"):
         assert word not in text, word
     ci = _ci()
     assert not {"defaults", "env"} & ci.keys(), list(ci)
     jobs = ci["jobs"]
+    # Any run line that mentions pytest counts, even an echo: a stricter match would miss a
+    # pytest invoked another way (python -m pytest, a script), which would run tests twice (#272).
     runs_pytest = {
         name: [st for st in job.get("steps", []) if "pytest" in str(st.get("run", ""))]
         for name, job in jobs.items()
