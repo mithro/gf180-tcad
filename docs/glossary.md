@@ -468,7 +468,9 @@ OOM
 
 manifest
   {repo}`results/MANIFEST.sha256`: the sha256 of every result file. `make reproduce` verifies
-  the results against it. See {ref}`one-command`.
+  the regenerated results against it, and
+  {test}`tests/test_manifest.py::test_committed_results_match_the_manifest` checks the
+  committed ones on every pull request. See {ref}`one-command`.
 
 manifest digest
   The digest of the image {term}`manifest`
