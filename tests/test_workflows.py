@@ -6,6 +6,8 @@ build-push job only, below the workflow-level ``contents: read``.
 """
 
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -174,18 +176,68 @@ def _pytest_args(job: str) -> list[str]:
     return words
 
 
-def test_docs_tests_runs_exactly_the_files_lint_test_ignores():
-    """CI splits the non-sandbox suite over lint-test and docs-tests (issue #267): the files
-    lint-test leaves out with --ignore are the files docs-tests runs, so no test is dropped."""
+def _matrix_tests() -> list[str]:
+    """The ``tests:`` entries of the docs-tests matrix in ci.yml, a block sequence of strings.
+    The matrix has no ``include`` or ``exclude``, which would add or drop a job unseen."""
+    body = _jobs(_lines("ci.yml"))["docs-tests"]
+    assert not [ln for ln in body if ln.strip().startswith(("include:", "exclude:"))]
+    i = body.index("      matrix:")
+    block = []
+    for ln in body[i + 1 :]:
+        if not ln.startswith("        "):
+            break
+        block.append(ln)
+    keys = [ln.strip() for ln in block if re.match(r"""^        ["']?[\w-]+["']?:""", ln)]
+    assert keys == ["tests:"], f"docs-tests matrix keys other than tests: {keys}"
+    i = body.index("        tests:")
+    out = []
+    for ln in body[i + 1 :]:
+        if not ln.startswith("          - "):
+            break
+        out.append(ln.removeprefix("          - "))
+    assert out, body
+    return out
+
+
+def _collected(args: list[str]) -> list[str]:
+    """The node ids ``pytest -m "not sandbox"`` collects for ``args``."""
+    res = subprocess.run(
+        [sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider",
+         "-m", "not sandbox", *args],
+        cwd=ROOT, capture_output=True, text=True, check=True,
+    )  # fmt: skip
+    return [ln for ln in res.stdout.splitlines() if "::" in ln and not ln.startswith(" ")]
+
+
+def test_docs_tests_and_lint_test_run_the_whole_suite_once():
+    """CI splits the non-sandbox suite over lint-test and the docs-tests matrix (issue #267).
+    Collected as each job runs it, the selections are the whole suite, each test once: no
+    test is dropped and none runs twice. Each docs-tests job runs its entry after the same
+    options, and lint-test leaves out exactly the files the entries name."""
     lint = _pytest_args("lint-test")
     docs = _pytest_args("docs-tests")
-    ignored = {w.removeprefix("--ignore=") for w in lint if w.startswith("--ignore=")}
-    files = {w for w in docs if w.startswith("tests/")}
-    assert ignored and ignored == files
-    assert all((ROOT / f).is_file() for f in files)
+    jobs = _jobs(_lines("ci.yml"))
+    for job in ("lint-test", "docs-tests"):  # nothing outside the run line narrows the run
+        body = jobs[job]
+        assert not [ln for ln in body if "PYTEST_ADDOPTS" in ln], job
+        assert not [ln for ln in body if re.match(r"^\s+(- )?if:", ln)], job
+        assert not [ln for ln in body if "continue-on-error" in ln], job
+    assert docs[-3:] == ["${{", "matrix.tests", "}}"], docs
     for words in (lint, docs):
         i = words.index("-m")
         assert words[i + 1 : i + 3] == ['"not', 'sandbox"'], words
+    opts = ["uv", "run", "pytest", "-m", '"not', 'sandbox"', "-rs", "-v", "--durations=30"]
+    assert lint == [*opts, *[w for w in lint if w.startswith("--ignore=")]], lint
+    assert docs[:-3] == ["uv", "run", "pytest", "-m", '"not', 'sandbox"', "-rs", "-v",
+                         "--durations=30"], docs  # fmt: skip
+    entries = _matrix_tests()
+    ignored = [w for w in lint if w.startswith("--ignore=")]
+    files = {w.split("::")[0] for e in entries for w in e.split() if w.startswith("tests/")}
+    assert {w.removeprefix("--ignore=") for w in ignored} == files
+    parts = [_collected(ignored)] + [_collected(e.split()) for e in entries]
+    together = [n for p in parts for n in p]
+    assert len(together) == len(set(together)), "a test runs in two jobs"
+    assert sorted(together) == sorted(_collected([])), "the jobs do not cover the suite"
 
 
 def test_lint_test_lints_with_make_lint():
