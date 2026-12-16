@@ -548,7 +548,8 @@ def test_split_and_resumed_jobs_are_byte_identical(tmp_path):
     assert {k: v for k, v in meta["resumed"].items() if k not in ("sweep", "resumed")} == {
         k: v for k, v in meta["both"].items() if k not in ("sweep", "resumed")
     }
-    # the solver settings are the same; only the round-off acceptances may differ (#234)
+    # the sweep settings and fallback points are the same; only the round-off acceptances may
+    # differ (#234). The fallback points, like them, are per-run data: equal on this case.
     settings = {s: {k: v for k, v in meta[s]["sweep"].items() if k != "qs_roundoff_accepted"}
                 for s in ("both", "resumed")}  # fmt: skip
     assert settings["resumed"] == settings["both"]

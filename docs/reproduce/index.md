@@ -1241,7 +1241,7 @@ No data changed. The evidence ran at commit `6ec178d`:
 
 **The resume bound in the 2D C-V docstring ([issue #234](https://github.com/mithro/gf180-tcad/issues/234)).**
 The docstring of {py:func}`gf180tcad.tcad.moscap2d.simulate` said a resumed QS sweep agrees
-with an uninterrupted one within round-off. It states the solver's relative tolerance instead
+with an uninterrupted one within round-off. It states the solver's relative {term}`tolerance` instead
 ({py:data}`~gf180tcad.tcad.moscap1d.REL_TOL`), as #234 measured. The change is to text only,
 but every writer imports the module, so every writer's hash moved.
 
