@@ -1187,7 +1187,8 @@ No data changed. The evidence ran at commit `e80e1d5`:
 - The cell-mesh record was rewritten by {repo}`tools/gmsh-cell-mesh` (`record`). Only the hashes of the
   modules its probe loads changed; the mesh comparison is the same.
 - That subset has no 2D sweep, so no rerun covered the heap trim, which runs only after each
-  point of a 2D sweep. `malloc_trim` hands free heap pages back to the system and computes nothing.
+  point of a 2D sweep. `malloc_trim` "attempts to release free memory from the heap"
+  ([malloc_trim(3)](https://man7.org/linux/man-pages/man3/malloc_trim.3.html)): memory no object in use holds.
 - The other folders were not rerun. A restart resumes from the saved points, as the committed
   L = 2 µm cells were resumed after each kill at the memory cap. How far a resumed point can
   differ from an uninterrupted sweep is issue #234.
