@@ -61,9 +61,12 @@ is a commit on the fork's `main`.
 make reproduce
 ```
 
-This target of the {repo}`Makefile` regenerates every committed result in place, in dependency
-order ({numref}`fig-reproduce-targets`), and then runs `python -m gf180tcad.manifest verify results/` ({py:mod}`gf180tcad.manifest`).
-Each step is a target of its own, which can also be run alone:
+This target of the {repo}`Makefile` regenerates the {term}`SPICE` reference and the gate results in
+place, in dependency order ({numref}`fig-reproduce-targets`), and then runs `python -m gf180tcad.manifest verify results/` ({py:mod}`gf180tcad.manifest`).
+Each step is a target of its own, which can also be run alone.
+
+The records of the {doc}`junction study </results/hv-junction>` are rebuilt by the commands of
+{repo}`experiments/hv-junction/README.md`, not by this target.
 
 ```{figure} /_generated/reproduce/reproduce-targets-light.svg
 :name: fig-reproduce-targets

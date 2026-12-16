@@ -13,8 +13,9 @@ dataset ({doc}`/_generated/results/index`). The SPICE reference rebuilds byte fo
 computer ({ref}`cross-host-determinism`). Work on {term}`Phase 2` (the {{ gplugins }} {{ DEVSIM }}
 plugin fix and the {term}`MOS capacitor <MOSCAP>`) is in progress.
 
-The committed {term}`TCAD` results are MOS capacitors only, for {term}`nfet_05v0` and
-{term}`pfet_05v0`. There is no MOSFET TCAD result. {numref}`fig-status-cv` draws both
+The committed {term}`TCAD` results are MOS capacitors, for {term}`nfet_05v0` and
+{term}`pfet_05v0`, and the {term}`breakdown voltages <breakdown voltage>` of well junctions
+({ref}`status-hv-junction`). There is no MOSFET TCAD result. {numref}`fig-status-cv` draws both
 devices at the minimum gate length.
 
 ```{figure} /_generated/explained/cv-overview-light.svg
@@ -61,6 +62,7 @@ page that explains it. The generated pages of every result are {doc}`/_generated
 | Validation at the {term}`held-out geometries <held-out geometry>` | {repo}`results/tcad/validation` | {ref}`cv-agreement-validation` |
 | The 1D fit at the four other SPICE {term}`corners <corner>` | {repo}`results/tcad/corners` | {doc}`corners` |
 | The poly length bias of the 2D cells, fitted to the SPICE edge capacitance | {repo}`results/tcad/edgefit` | {ref}`moscap2d-edge` |
+| Breakdown voltages of well edges | {repo}`results/hv-junction` | {doc}`/results/hv-junction` |
 ~~~
 
 ## The verdicts
@@ -102,3 +104,12 @@ C–V matches DEVSIM's within {{ lim_charon_nfet_devsim }} (nfet) and
 {{ lim_charon_pfet_devsim }} (pfet) ({doc}`charon`). No Charon {term}`job` of the
 results trees has run. No measured silicon data exists ({doc}`silicon-validation`). Planned work, each item
 with its issue, is on the {doc}`/roadmap`.
+
+(status-hv-junction)=
+
+## The high-voltage junction study
+
+The {term}`breakdown voltages <breakdown voltage>` of well edges with edge terminations are predicted in
+{doc}`/results/hv-junction`, from the records of {repo}`results/hv-junction`. They are 2D
+predictions under an assumed doping family, with no silicon data
+({ref}`limits <hvj-limits>`, {numref}`Figure %s of High-voltage junction terminations <fig-hvj-section>`).

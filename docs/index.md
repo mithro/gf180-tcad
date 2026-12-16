@@ -83,8 +83,10 @@ under an open licence, and every input is pinned to an exact version.
 
 - **The reference is complete.** The SPICE curves are committed and rebuild byte for byte on a
   second computer.
-- **The TCAD covers the gate only.** It simulates how much charge the gate holds as its voltage
-  changes, the {term}`C–V` curve. It has no result for the transistor's current.
+- **The TCAD covers the gate and the well junctions.** For the gate it simulates how much charge
+  the gate holds as its voltage changes, the {term}`C–V` curve.
+  It has no result for the transistor's current. A separate
+  {doc}`junction study <results/hv-junction>` predicts the voltage at which a well's edge breaks down.
 - **In 1D the nfet matches and the pfet only in part.** The nfet agrees at every size. The
   pfet disagrees at two of its three fitted sizes ({numref}`fig-index-cv`) and is Same
   process or Agree at the rest.
@@ -93,7 +95,7 @@ under an open licence, and every input is pinned to an exact version.
   and {{ lim_v2d_count_disagree }} Disagree. Each Disagree is on the {term}`depletion` crossing.
 - **{{ Charon }} agrees with {{ DEVSIM }} in 1D.** In experiments the C differs by at most
   {{ lim_charon_nfet_devsim }} (nfet) and {{ lim_charon_pfet_devsim }} (pfet). Every committed
-  TCAD result is DEVSIM's ({doc}`limitations/charon`).
+  gate result is DEVSIM's ({doc}`limitations/charon`).
 - **No chip has been measured.** No silicon data exists to check either model against.
 
 {doc}`limitations/status` lists every committed result, its folder and its verdict.
