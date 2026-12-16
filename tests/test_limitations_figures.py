@@ -25,7 +25,7 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Rectangle
 from test_explained import numeric_literals
 
-from gf180tcad import io
+from gf180tcad import io, manifest
 from gf180tcad import limitations_figures as lf
 from gf180tcad.calibrate.cv import No2DResult
 from gf180tcad.devices import DEVICES, geometry_id
@@ -721,6 +721,9 @@ def test_memory_trim_record_holds_the_rerun():
                 for k in ("c_per_area", "cgg_per_um", "cgg_total")
                 for x, y in zip(a[k], b[k], strict=True) if x != y)  # fmt: skip
     assert worst == rec["largest_relative_difference"]
+    results = REPO_ROOT / "results"
+    assert manifest.verify_files(results / "memory-trim", results / "MANIFEST.sha256",
+                                 "memory-trim/") == []  # fmt: skip
     assert max(p["rss_mib"] for p in rec["points"]) < rec["limit_mib"]
 
 

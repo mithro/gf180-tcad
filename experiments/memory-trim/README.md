@@ -34,6 +34,9 @@ uv run --locked python experiments/memory-trim/record.py ~/.cache/gf180-tcad/mem
 make manifest
 ```
 
+Take the readings before `combine-qs`: that step removes the scratch directory, progress log
+included. The committed record ran at the commit it names.
+
 ## Check
 
 - [`record.py`](record.py) prints `wrote results/memory-trim/nfet_05v0-w10p0_l2p00.json: 201 points`,

@@ -7,8 +7,8 @@ POINTS is a text file with one line per QS point, ``<point> <rss MiB> <trim free
 from the job's ``memory after point`` progress lines (:func:`gf180tcad.tcad.jobmem.after_point`).
 JOB is the job directory that ``--method combine-qs`` wrote. COMMIT is the commit the job ran
 at. Beside OUT.json it copies the job's cv.csv as OUT.cv.csv, so the difference can be
-checked from the repository. The record holds the points, the job's node count and mesh sha256, the memory limit, and
-the largest relative difference of the job's capacitances from the committed cell's
+checked from the repository. The record holds the points, the job's node count and mesh
+sha256, the memory limit, and the largest relative difference of the job's capacitances from the committed cell's
 (``results/tcad/moscap2d/<device>/<params>/<geometry>/cv.csv``), which the job reran.
 """
 
