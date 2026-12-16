@@ -1,5 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-# High-voltage junctions: breakdown voltage of well edges with edge terminations
+# High-voltage junctions: breakdown of well edges
+
+<!-- figure-ok: the results page draws the simulated section, this file lists scripts -->
 
 This directory predicts the reverse breakdown voltage of gf180mcu well-to-substrate junction
 edges. The structures are those of a test die of the
@@ -39,11 +41,13 @@ the page's numbers are in
 
 ## Rebuild a record
 
+<!-- figure-ok: this section lists the commands that write the records -->
+
 The work directory must be outside the repository, because the sandbox refuses the repository.
-`batch.py` refuses a checkout with uncommitted changes under this directory,
-[`docker/`](../../docker) or [`tools/`](../../tools). A case whose `result.json` exists is
-skipped, so a cut-off batch resumes. Progress is in `<workdir>/batch.log`, one line per finished
-case with an ETA; each case's log is `<workdir>/<case>/run.log`.
+[`batch.py`](batch.py) refuses a checkout with uncommitted changes under this directory,
+[`docker/`](../../docker) or [`tools/`](../../tools). A case that has its result file is skipped,
+so a cut-off batch resumes. The batch writes a log in the work directory, with one line per
+finished case and an ETA. Each case has its own log in its own folder.
 
 ```sh
 W=~/.cache/gf180-tcad/hv-junction
@@ -125,38 +129,49 @@ uv run --locked --group docs sphinx-build -W -b html docs docs/_build
 
 The first command rewrites the result tables of the docs page: one row per structure of
 [`structures.json`](structures.json), one column per process. It changes the page only when
-the structures or the processes changed. Every number of the page and every figure is read
-from the records at docs build time, so nothing is typed by hand from a record. The tests pick
-up each record that exists.
+the structures or the processes changed. The numbers of the page and its figures are read from
+the records at docs build time. Nothing is typed by hand from a record. The tests pick up each
+record that exists.
 
-A record is the record of what ran at its commit. The page, the figures and the tests read a
-case only when the record's `params_sha256` of that case is the hash of the parameters
-[`predict.py`](predict.py) gives now. A case run with other parameters, and a case with no
-result, prints as a dash. So a record made before a change of the structures or the process
-never prints a superseded number, and the dashes show what a `rest` round has to cover.
+A record is the record of what ran at its commit. Each row holds the hash of its parameters.
+The page, the figures and the tests read a row only when that hash is the one
+[`predict.py`](predict.py) gives now. A case without such a row prints as a dash. So a change of
+the structures or the process never leaves a superseded number on the page. The dashes show
+what a `rest` round has to cover.
 
-The order of the prediction records is `main`, `rest`, `rest2`, `rest3`, `mem`, `gaps`, `sharp`, `rest5`, `ring128` (six multi-ring cases in 128-bit), `big`, `bigx`, `big2` and `swap` (the structures the half-slot die adds), `family`, `family3` (the family's sharp corners in 128-bit), `annulus` and `annulus128` (every corner section and every deep N-well): a
-case takes the row of the last of them that holds it. A further round needs its name added
-to `PREDICTION_RECORDS` in
+A case takes the row of the last prediction record that holds it. The records, in that order:
+
+1. `main`, `rest`, `rest2`, `rest3`, `mem`, `gaps`, `sharp` and `rest5`;
+2. `ring128` (multi-ring cases in 128-bit floats);
+3. `big`, `bigx`, `big2` and `swap` (the structures the half-slot die adds);
+4. `family` and `family3` (the family's sharp corners in 128-bit floats);
+5. `annulus` and `annulus128` (every corner section and every deep N-well).
+
+A further record needs its name added to `PREDICTION_RECORDS` in
 [`src/gf180tcad/hvjunction_figures.py`](../../src/gf180tcad/hvjunction_figures.py) and in
-[`tests/test_hv_junction.py`](../../tests/test_hv_junction.py). The records `p5`, `p5b`, `p5c`, `p5d` and `p5e` are their own
-set, read in that order. Their cases carry the names of ordinary cases with other parameters, so they are never merged
-with the others and have their own table. `charon-firstpass.json` holds six sections of the
-first doping family, against the `main.json` of commit 1b6e59f; that commit's checkout makes
-its cases.
+[`tests/test_hv_junction.py`](../../tests/test_hv_junction.py).
 
-A record also keeps the rows that a later change of the parameters superseded. `predict.py` at
-the record's commits gives their parameters. The corner rows and the deep N-well rows of
-every record before `annulus` are superseded. The deep N-wells had a mesh too coarse for their
-junction. The corners were solved with DEVSIM's own cylindrical node volumes, which are too large
-near the axis ([`structure.py`](structure.py), `annular_volumes`). Equal sections differed by up
-to 1.2 V among them.
+The records `p5`, `p5b`, `p5c`, `p5d` and `p5e` are their own set, read in that order. Their cases
+carry the names of ordinary cases with other parameters. They are never merged with the others
+and have their own tables. The first Charon record,
+[`charon-firstpass.json`](../../results/hv-junction/charon-firstpass.json), holds six sections of
+the first doping family. It compares them with the main record of commit 1b6e59f, whose checkout
+makes its cases.
 
-With `--dedupe`, `batch.py` runs cases with equal parameters once and copies the result; each
-copy's `pins.json` in the work directory names the case that ran. A record does not repeat
-that name.
+A record also keeps the rows that a later change of the parameters superseded. The script
+[`predict.py`](predict.py) at the record's commits gives their parameters. The corner rows and
+the deep N-well rows of every record before `annulus` are superseded. The deep N-wells had a
+mesh too coarse for their junction. The corners were solved with DEVSIM's own cylindrical node
+volumes, which are too large near the axis ([`structure.py`](structure.py), `annular_volumes`).
+Equal sections differed by up to 1.2 V among them.
+
+With `--dedupe`, [`batch.py`](batch.py) runs cases with equal parameters once and copies the
+result. The pins of each copy in the work directory name the case that ran. A record does not
+repeat that name.
 
 ## Check a rerun against the records
+
+<!-- figure-ok: this section describes a command and its printed output -->
 
 [`verify.py`](verify.py) reruns recorded cases in the sandbox and compares each with its row in
 the last prediction record that holds it:
@@ -168,9 +183,9 @@ uv run --locked python experiments/hv-junction/verify.py $W/verify 'NT20|BL|edge
 uv run --locked python experiments/hv-junction/verify.py $W/verify --sample 8 --seed 1
 ```
 
-It prints one line per case and exits 0 when every breakdown voltage agrees within `--tol`
-(0.1 V unless given), 1 when one differs or a rerun fails, and 2 when a named case is not in
-the records with its present parameters. A line reads:
+It prints one line per case. The exit status is 0 when every breakdown voltage agrees within
+`--tol` (0.1 V unless given). It is 1 when one differs or a rerun fails. It is 2 when a named
+case is not in the records with its present parameters. The output reads:
 
 ```text
 ok       DT20|BL|edge (annulus): rerun 31.6060 V, record 31.6060 V, difference +0.0000 V; bias points equal
@@ -191,46 +206,51 @@ number and table of the docs page is the records' own.
 
 ## Run times
 
+<!-- figure-ok: this section lists how long the batches took -->
+
 The times are those of the first `main` batch (478 cases at commit 48c2657, a coarser mesh for
 the abutting junctions than now). On this project's host (88 logical CPUs, 40 jobs at once) it
 took 10.9 hours. A case took 8.2 minutes at the median (493 s), and nine in ten took under
 22 minutes. The shortest took 2 minutes. The slow cases are the floating rings in bare
-substrate (P-well assumption B): the eight slowest took 4.3 to 9.5 hours each (NR3W3, NR3M1,
-NR4S, NR5_1p4 and NR5_2). The rerun case of the sandbox test, NW0 under B at the straight
-edge, took 5 minutes.
+substrate (P-well assumption B). The eight slowest took 4.3 to 9.5 hours each: cases of NR3W3,
+NR3M1, NR4S, NR5_1p4 and NR5_2.
 
 Of the check cases, the 0.1 µm bare edge took 9 minutes and the 0.05 µm one 30 minutes in the
 development runs. A 0.025 µm mesh took 2.2 hours and is not among the check cases.
 
 ## What is pinned
 
-Each run's `pins.json` holds the commit, whether the checkout had uncommitted changes, the
-image by digest ([`docker/TCAD_DEV_IMAGE`](../../docker/TCAD_DEV_IMAGE), and
-[`docker/CHARON_IMAGE`](../../docker/CHARON_IMAGE) for a Charon run) and the sha256 of every
-tracked file of this directory.
+<!-- figure-ok: this section lists the files and hashes a record holds -->
 
-A record of [`record.py`](record.py) holds the image and the sha256 of the five modules a
-sweep imports ([`dd.py`](dd.py), [`fieldline.py`](fieldline.py), [`ionize.py`](ionize.py),
-[`structure.py`](structure.py), [`sweep.py`](sweep.py)), which every run must share. It also
-lists every commit its runs were made at, so a batch restarted after an unrelated commit is
-accepted. It refuses runs from a checkout with uncommitted changes. It holds the sha256 of
-each case's parameters. A Charon record adds the Charon image, each case's commit and Charon
-module hashes, and the commit, path and sha256 of the DEVSIM record it compares with. The
+Each run writes its pins beside its result. They hold the commit and whether the checkout had
+uncommitted changes. They hold the image by digest
+([`docker/TCAD_DEV_IMAGE`](../../docker/TCAD_DEV_IMAGE), or
+[`docker/CHARON_IMAGE`](../../docker/CHARON_IMAGE) for a Charon run). They also hold the sha256
+of every tracked file of this directory.
+
+A record of [`record.py`](record.py) holds the image and the sha256 of the five modules that
+every run must share ([`dd.py`](dd.py), [`fieldline.py`](fieldline.py), [`ionize.py`](ionize.py),
+[`structure.py`](structure.py), [`sweep.py`](sweep.py)). It also lists every commit its runs
+were made at, so a batch restarted after an unrelated commit is accepted. It refuses runs from a checkout with uncommitted changes. It holds the sha256 of
+each case's parameters.
+
+A Charon record adds the Charon image, and each case's commit and Charon module hashes. It
+names the DEVSIM record it compares with by commit, path and sha256. The
 diode record of [`checks.py`](checks.py) holds one run's full pins.
 
-The tests check a record's pins against the files at each of its commits, so those commits
-must stay ancestors of the branch: never rebase a branch that holds a record.
+The tests check a record's pins against the files at each of its commits. Those commits must
+stay ancestors of the branch, so never rebase a branch that holds a record.
 
 Not pinned:
 
 - the evampire commit that [`structures.json`](structures.json) was exported from; the file
   itself is hashed;
-- the case file given to `batch.py`; a record holds each case's parameter hash, and the tests
-  rebuild the case sets from `predict.py` and `checks.py`;
+- the case file given to [`batch.py`](batch.py); a record holds each case's parameter hash, and
+  the tests rebuild the case sets from [`predict.py`](predict.py) and [`checks.py`](checks.py);
 - the host and its CPU;
-- a commit made while a batch runs. `batch.py` takes the pins when it starts and writes a
-  warning line to `batch.log` if the checkout differs when it ends.
+- a commit made while a batch runs. [`batch.py`](batch.py) takes the pins when it starts and
+  writes a warning line to its log if the checkout differs when it ends.
 
-The development runs made before `run.py` wrote pins (the first bare edges, the calibration
+The development runs made before [`run.py`](run.py) wrote pins (the first bare edges, the calibration
 sets of [`cases.py`](cases.py), the first Charon runs) are in no record. The check cases
 replace them.

@@ -68,6 +68,8 @@ P5_PROCESSES = ("AL", "BL", "BD")
 
 
 def structures():
+    """The structures to simulate. Left out are the open pads and the large capacitance wells
+    (half width 40 um and more: CVD, CVN, CVNA and CVNV with their copies)."""
     data = json.loads((HERE / "structures.json").read_text())
     return {k: v for k, v in data.items() if v["kind"] != "open" and v["half"] < 40}
 

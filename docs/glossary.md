@@ -398,8 +398,9 @@ Rsd
   2175 Ω·µm. See {ref}`mismatch-taxonomy`.
 
 BVDSS
-  Drain-source {term}`breakdown voltage`. The {term}`PDK` publishes it, but breakdown is not simulated, so it is
-  not compared. See {ref}`pdk-definition-notes`.
+  Drain-source {term}`breakdown voltage`. The {term}`PDK` publishes it. A transistor's
+  breakdown is not simulated, so it is not compared; that of well junctions is, in
+  {doc}`results/hv-junction`. See {ref}`pdk-definition-notes`.
 
 σ_mismatch
 A_Vt

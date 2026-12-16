@@ -49,7 +49,7 @@ The script {repo}`experiments/hv-junction/hvsite.py` turns a drawn structure int
 The layer heights are those of the {term}`PDK`'s interconnect specification. The trench oxide is
 0.32 µm thick and the dielectric under Metal1 is 0.86 µm thick
 ([dielectric table](https://gf180mcu-pdk.readthedocs.io/en/latest/analog/layout/inter_specs/inter_specs_2_2.html)).
-Poly2 is 0.2 µm thick and each metal 0.55 µm
+The poly is 0.2 µm thick (the row POLY1) and each metal 0.55 µm
 ([conductor table](https://gf180mcu-pdk.readthedocs.io/en/latest/analog/layout/inter_specs/inter_specs_2_1.html)).
 A Poly2 plate is meshed 10 nm above the trench oxide, so that the dielectric region surrounds
 it.
@@ -188,15 +188,15 @@ process assumption and its shape. The dashed line at 1 defines the breakdown vol
 
 ### Doping family
 
-The PDK publishes no well doping profile. The wells of {numref}`fig-hvj-section` are
-therefore one member of a family of profiles, `DEFAULT_PROCESS` of
+The wells of {numref}`fig-hvj-section` are one member of a family of profiles that this study
+assumes, `DEFAULT_PROCESS` of
 {repo}`experiments/hv-junction/hvsite.py`. The N-well and the P-well are each a shallow heavy
 implant and a deeper light one. The substrate is uniform at 3.56e15 cm⁻³.
 
 The deep N-well is one implant that peaks 2.55 µm below the surface. Under it lies a P layer
 that peaks 4.36 µm down, the deep P layer. The deep N-well's published capacitance and
-breakdown voltage need such a layer. The public data do not say whether it lies only under a
-deep N-well or under the whole wafer, so both are simulated ({ref}`hvj-assumptions`).
+breakdown voltage need such a layer. Its extent is an assumption: it lies only under a deep
+N-well, or under the whole wafer. Both are simulated ({ref}`hvj-assumptions`).
 
 The family is set against the published values of {numref}`tab-hvj-anchors`. The sheet
 resistance and the capacitances are computed from the profiles by
@@ -238,13 +238,15 @@ a junction potential of {{ hvj_plane_nwd }} V, in the depletion approximation. W
 layer it reaches {{ hvj_plane_nw }} V. The deep N-well's plane junction breaks down at
 {{ hvj_plane_dnw }} V.
 
-The ceiling moves with the depth of the layer, which no public value fixes. A layer 1 µm or
+The ceiling moves with the depth of the layer, which the family assumes. A layer 1 µm or
 0.25 µm shallower gives {{ hvj_plane_nwd_m100 }} V or {{ hvj_plane_nwd_m025 }} V. A layer
 0.25 µm or 1 µm deeper gives {{ hvj_plane_nwd_p025 }} V or {{ hvj_plane_nwd_p100 }} V.
 
 The published N-well breakdown voltage is 14 V typical and 10 V minimum
 ([electrical specification 5.5](https://gf180mcu-pdk.readthedocs.io/en/latest/analog/spice/elec_specs/elec_specs_5_5.html)).
-The family's abutting junction lies {{ hvj_abut_pct }} % above the typical value.
+The family's abutting junction lies {{ hvj_abut_pct }} % above the typical value. Its P-well
+implants are assumed values, not fitted to a published P-well diode
+([issue #255](https://github.com/mithro/gf180-tcad/issues/255)).
 
 ### Perimeter capacitance
 
@@ -300,10 +302,10 @@ and the well edge.
 
 ### P-well, deep P layer and oxide charge
 
-The foundry generates the P-well (LVPWELL) from the drawn layers
-([design manual 4.4](https://gf180mcu-pdk.readthedocs.io/en/latest/physical_verification/design_manual/drm_04_4.html)).
-The generation rule is unpublished, so each structure is simulated under several assumptions
-about the {term}`generated P-well`. {numref}`fig-hvj-section` is drawn under assumption AL.
+The foundry generates the P-well: "LVPWELL is generated layer in this process"
+([design manual 4.4, note](https://gf180mcu-pdk.readthedocs.io/en/latest/physical_verification/design_manual/drm_04_4.html)).
+Where it generates one beside a lone N-well is an assumption here, so each structure is
+simulated under several assumptions about the {term}`generated P-well`. {numref}`fig-hvj-section` is drawn under assumption AL.
 A process name joins one letter group for the P-well with one for the deep P layer:
 
 - **A.** A P-well lies wherever no N-well, deep N-well or {term}`NAT` layer is. It abuts an
@@ -423,7 +425,8 @@ solved. The sweep ends at 60 V for a case whose generated P-well abuts the N-wel
 otherwise.
 Each value comes from a curve like those of {numref}`fig-hvj-integral`.
 
-The main set has {{ hvj_n_cases }} cases with {{ hvj_n_distinct }} different sections. Cases with
+The capacitance wells CVD, CVN, CVNA and CVNV and the open pads are not simulated. The main
+set has {{ hvj_n_cases }} cases with {{ hvj_n_distinct }} different sections. Cases with
 the same section repeat one simulation, so a copy's equal value is no second check.
 
 No record holds {{ hvj_n_absent }} of them, and no
@@ -431,7 +434,8 @@ table prints those. Three straight edges fail when the oxide charge of BLq is sw
 run of the fourth, the corner of NR5_1p4 under BLq, was stopped by hand before breakdown.
 
 In {{ hvj_n_open }} more the solve stopped converging
-before the integral reached 1; they print `> V`.
+before the integral reached 1; they print `> V`. These cases are tracked in
+[issue #256](https://github.com/mithro/gf180-tcad/issues/256).
 
 A sharp corner, one with a radius of 2 µm or less, is solved in 128-bit floats
 ({repo}`experiments/hv-junction/predict.py`). The corner of NC0 breaks down at
@@ -826,7 +830,7 @@ draw a NAT layer that overlaps the deep N-well edge by 1 µm. The values are in
 Some structures are rerun under the family members of {ref}`hvj-assumptions`. The substrate
 dopings are in {numref}`tab-hvj-family-l` and {numref}`tab-hvj-family-d`. The oxide charge and
 the generated P-well are in {numref}`tab-hvj-family-other`. All hold the straight edge. The
-spread along a row is the range that the unpublished doping leaves open, on the section of
+spread along a row is the range over the dopings assumed, on the section of
 {numref}`fig-hvj-section`.
 
 ~~~{table} Breakdown voltage (V) under the substrate dopings, deep P layer under deep N-well only.
@@ -902,8 +906,26 @@ integral may reach 1 above it ({repo}`experiments/hv-junction/charon_run.py`).
 
 Charon's control-volume scheme takes the hole coefficient's low-field values at every field
 ({repo}`experiments/hv-junction/charon_deck.py`). The electron coefficient is that of
-{math:numref}`eq-hvj-alpha`. Each case's DEVSIM curve is of the kind in
-{numref}`fig-hvj-integral`.
+{math:numref}`eq-hvj-alpha`. The current of two cases is in {numref}`fig-hvj-charon-current`.
+
+```{figure} /_generated/hv-junction/charon-light.svg
+:figclass: only-light
+:name: fig-hvj-charon-current
+:alt: Two curves of current on a logarithmic axis against reverse bias. Each is nearly flat and turns steeply upwards beside a dashed vertical line.
+
+{{ Charon }}'s current against the reverse bias of the well for the two sections of
+{numref}`tab-hvj-charon`. The dashed lines are DEVSIM's breakdown voltages of the same
+sections.
+```
+
+```{figure} /_generated/hv-junction/charon-dark.svg
+:figclass: only-dark
+:alt: Two curves of current on a logarithmic axis against reverse bias. Each is nearly flat and turns steeply upwards beside a dashed vertical line.
+
+{{ Charon }}'s current against the reverse bias of the well for the two sections of
+{numref}`tab-hvj-charon`. The dashed lines are DEVSIM's breakdown voltages of the same
+sections.
+```
 
 The six cases of {numref}`tab-hvj-charon-first` were run on an earlier member of the doping
 family, under its process names A and B. They compare the two simulators on one section each.
@@ -960,11 +982,16 @@ edge limits the structure.
 - **The floating rings.** A field line ends where the field falls under 2e3 V/cm, inside each
   ring. The integral is therefore taken gap by gap, and multiplication in one gap is not
   carried into the next ({numref}`fig-hvj-rings-graph`).
-- **The second simulator.** {{ Charon }} takes DEVSIM's nodes, doping and ionisation
-  coefficients. It checks the solve and the breakdown criterion, not the physical model
+- **The second simulator.** {{ Charon }} takes DEVSIM's nodes, doping and electron
+  ionisation coefficient. It checks the solve and the breakdown criterion, not the physical model
   ({ref}`hvj-charon`).
 - **No silicon data.** No measurement of these structures exists
   ({doc}`/limitations/silicon-validation`).
+
+The top row of silicon under the trench oxide gets no field in the integral
+([issue #254](https://github.com/mithro/gf180-tcad/issues/254)). Of 19 cases tried with a
+field there, three dropped under BL. NGP4@g0 dropped 3.9 %, NT1 2.8 % and NGM1@g0 1.1 %.
+Plates tied to the well, single rings, NW1p5 and NT20 did not move.
 
 (hvj-records)=
 

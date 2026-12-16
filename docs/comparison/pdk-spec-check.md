@@ -38,8 +38,9 @@ for both devices.
   Same definition.
 - **Ioff.** |Vds| = 5.5 V at 25 C on the page; ours is Id/W at Vgs = 0, Vds = 5.5 V, 25 C. Same
   definition.
-- **{term}`BVDSS`** (n: min 8.5, typ 11; p: typ -10.5, max -8.5 V) is published. But breakdown is not
-  simulated, so it is not compared.
+- **{term}`BVDSS`** (n: min 8.5, typ 11; p: typ -10.5, max -8.5 V) is published. A
+  transistor's breakdown is not simulated, so it is not compared. See
+  {doc}`/results/hv-junction` for the other breakdown study.
 
 (pdk-tt-against-spec)=
 
