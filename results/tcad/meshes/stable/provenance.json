@@ -10,7 +10,7 @@
     }
   },
   "generator": "gf180tcad.meshcut.__main__",
-  "generator_sha256": "7acd88287831c802d73c34c2668426a2c4a5812fe86540da0aa3a375982a0f20",
+  "generator_sha256": "d0db525a87abcd3f98de146b9803481f58454f3dcc7b540fe1861c0e96534822",
   "gplugins_commit": "0715c81c4439533512621a97358d9d779411ebf6",
   "images": {
     "meshes": {
