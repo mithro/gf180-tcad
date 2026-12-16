@@ -16,6 +16,8 @@ from gf180tcad.tcad import jobmem, moscap2d
 from gf180tcad.tcad.mesh import MeshSpec
 
 GIB = 1 << 30
+# The real readers, kept before the readings fixture patches them.
+_REAL_RSS, _REAL_LIMIT = jobmem.rss_bytes, jobmem.limit_bytes
 
 
 def test_rss_bytes(tmp_path):
@@ -191,3 +193,20 @@ def test_restart_argv_hook(restart, monkeypatch):
         cli.run_job_2d("nfet_05v0", "start", "w10p0_l0p60", out, method="qs")
     ((path, argv, _),) = calls
     assert (path, argv) == ("/bin/driver", ["/bin/driver", "qs", str(out)])
+
+
+def test_after_point_survives_an_unreadable_reading(readings, monkeypatch, tmp_path):
+    """A status file with no VmRSS line, or a cgroup file that is not a number, is logged as
+    unavailable and the sweep goes on: no restart, no error (review of #235)."""
+    status = tmp_path / "status"
+    status.write_text("Name:\tpython\n", encoding="utf-8")
+    monkeypatch.setattr(jobmem, "rss_bytes", lambda: _REAL_RSS(status))
+    lines = []
+    jobmem.after_point(0, last=False, log=lines.append)
+    bad = tmp_path / "memory.max"
+    bad.write_text("garbage\n", encoding="utf-8")
+    monkeypatch.setattr(jobmem, "rss_bytes", lambda: 4 * GIB)
+    monkeypatch.setattr(jobmem, "limit_bytes", lambda: _REAL_LIMIT((bad,)))
+    jobmem.after_point(1, last=False, log=lines.append)
+    want = "rss unavailable, trim unavailable, no limit"
+    assert lines == [f"memory after point 1: {want}", f"memory after point 2: {want}"]

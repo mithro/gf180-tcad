@@ -20,8 +20,8 @@ The point is saved before the check, so a restart repeats no work but the mesh a
 The growth condition keeps a job whose memory is high from the start (a large mesh) from
 restarting after every point: a restart only helps where the memory grew.
 
-The readings are Linux ones (``/proc/self/status``, the cgroup files). Where they are missing,
-:func:`after_point` logs that and never raises.
+The readings are Linux ones (``/proc/self/status``, the cgroup files). Where they are missing
+or unreadable, :func:`after_point` logs that and never raises.
 """
 
 from __future__ import annotations
@@ -134,8 +134,11 @@ def after_point(index: int, last: bool, log=None) -> None:
     """Trim the heap, log the memory after point ``index`` and raise :class:`BudgetReached`
     when :func:`over_budget` (never after the ``last`` point, nor without a reading)."""
     global _first_rss
-    freed = trim()
-    rss, limit = rss_bytes(), limit_bytes()
+    try:
+        freed = trim()
+        rss, limit = rss_bytes(), limit_bytes()
+    except ValueError:  # an unreadable file counts as a missing reading: no restart, no error
+        freed, rss, limit = None, None, None
     if rss is not None and _first_rss is None:
         _first_rss = rss
     if log is not None:
