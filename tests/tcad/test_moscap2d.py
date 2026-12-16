@@ -557,7 +557,9 @@ def test_sweep_restarts_at_the_memory_budget(tmp_path):
 
     tests/tcad/moscap2d_split_driver.py ``both-restart`` runs the production ``--method both``
     job with the budget at 0 (:data:`gf180tcad.tcad.jobmem.BUDGET_FRACTION`), so each sweep
-    execs a fresh process after every point but its last. The job finishes; every restart is a
+    execs a fresh process after every point but its last. That process is the production
+    command, ``python -m gf180tcad.tcad moscap-job`` (issue #251); tests/tcad/restart_site
+    sets the small case up again in it. The job finishes; every restart is a
     resume in ``resumes.jsonl`` and the meta's ``resumed``; the mesh is byte-identical to the
     uninterrupted job's; QS and AC agree with it within the solver's relative tolerance
     (:data:`gf180tcad.tcad.moscap1d.REL_TOL`; a resumed QS point moves above round-off, #234).
