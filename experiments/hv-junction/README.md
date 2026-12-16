@@ -171,8 +171,8 @@ It prints one line per case and exits 0 when every breakdown voltage agrees with
 the records with its present parameters. A line reads:
 
 ```text
-ok       NW0|BD|edge (big): rerun RERUN V, record RERUN V, difference +0.0000 V; bias points equal
-ok       DT20b|BL|edge (main): rerun 32.3078 V, record 32.3539 V, difference -0.0461 V; bias points differ
+ok       DT20|BL|edge (annulus): rerun 31.6060 V, record 31.6060 V, difference +0.0000 V; bias points equal
+ok       NT20|AL|edge (main): rerun 17.7446 V, record 17.7428 V, difference +0.0018 V; bias points differ
 ```
 
 The tolerance was set after a first pass at 0.05 V, in which one case of `main` was 0.067 V
