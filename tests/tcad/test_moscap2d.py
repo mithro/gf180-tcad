@@ -500,7 +500,9 @@ def test_split_and_resumed_jobs_are_byte_identical(tmp_path):
     (:data:`gf180tcad.tcad.moscap1d.REL_TOL`), the bound the limitations page states. DEVSIM
     keeps solver state across solves that a hand-off of the node values does not carry, so a
     resumed QS point can move by up to that tolerance: 3.6e-11 was measured on a sweep resumed
-    after every point, and the round-off acceptances can differ between the two runs (#234).
+    after every point, and the round-off acceptances can differ between the two runs (#234);
+    on this case 4.35e-13 was measured, with the same acceptances. The other sweep settings of
+    the meta are equal.
     The per-point QS sweep equals one sweep_cv call within 1e-12 (2e-13 measured), and the AC
     (each point's circuit unknowns start afresh) within the solver tolerance
     (tests/tcad/moscap2d_split_driver.py, a coarse Lmin cell).
@@ -546,6 +548,10 @@ def test_split_and_resumed_jobs_are_byte_identical(tmp_path):
     assert {k: v for k, v in meta["resumed"].items() if k not in ("sweep", "resumed")} == {
         k: v for k, v in meta["both"].items() if k not in ("sweep", "resumed")
     }
+    # the solver settings are the same; only the round-off acceptances may differ (#234)
+    settings = {s: {k: v for k, v in meta[s]["sweep"].items() if k != "qs_roundoff_accepted"}
+                for s in ("both", "resumed")}  # fmt: skip
+    assert settings["resumed"] == settings["both"]
     gx, _ = io.read_csv(out / "both" / moscap2d.CGX_CSV)
     mono = json.loads((out / "mono" / "mono.json").read_bytes())
     for a, b in zip(cols["cgg_per_um"], mono["qs"]["cgg"], strict=True):
