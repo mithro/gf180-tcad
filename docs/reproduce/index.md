@@ -1169,26 +1169,28 @@ The folders were not regenerated: {repo}`tools/restamp-tcad-provenance` set each
 
 | results folder | writer | before | after |
 |---|---|---|---|
-| {repo}`results/tcad/moscap1d` | {py:mod}`gf180tcad.tcad.__main__` | `055faaf25cee53deac4ebb40c1ed78d25c249e0a64c0d2a8f08b1bd6597394c9` | `519b6a843f1ad07a73885251679e370402add7cb43ca2be093e4972fd33f10f0` |
-| {repo}`results/tcad/moscap2d` | {py:mod}`gf180tcad.tcad.__main__` | `055faaf25cee53deac4ebb40c1ed78d25c249e0a64c0d2a8f08b1bd6597394c9` | `519b6a843f1ad07a73885251679e370402add7cb43ca2be093e4972fd33f10f0` |
-| {repo}`results/tcad/meshconv` | {py:mod}`gf180tcad.tcad.__main__` | `055faaf25cee53deac4ebb40c1ed78d25c249e0a64c0d2a8f08b1bd6597394c9` | `519b6a843f1ad07a73885251679e370402add7cb43ca2be093e4972fd33f10f0` |
-| {repo}`results/tcad/calibration` | {py:mod}`gf180tcad.calibrate.__main__` | `21770cd5fbc277e212064a4236cecf78f942361002691c746b6cae26076be19a` | `bf4bae2b368b71280c3a5c16066b6e8222adc42aa75272f145fb4cd59981682d` |
-| {repo}`results/tcad/validation` | {py:mod}`gf180tcad.calibrate.__main__` | `21770cd5fbc277e212064a4236cecf78f942361002691c746b6cae26076be19a` | `bf4bae2b368b71280c3a5c16066b6e8222adc42aa75272f145fb4cd59981682d` |
-| {repo}`results/tcad/corners` | {py:mod}`gf180tcad.calibrate.corners` | `40d410358de4522b86685f14005f84096bf4f3a641879002604b7cd36c7ee6b9` | `d2026ea7bb3d46fa36281ebb44211484b5deea87e747f541fae5416e211151f4` |
-| {repo}`results/tcad/edgefit` | {py:mod}`gf180tcad.calibrate.edge` | `8d4eb24ef0f20721bf4fff7a34d735ad7904e8b2a99b7621c2a97dba43e0a4ca` | `da584d932ffcdf36c4e8304120059602488bff2827f0d122e28e8455e90b89d4` |
-| {repo}`results/tcad/meshes/stable` | {py:mod}`gf180tcad.meshcut.__main__` | `e36dfbd2fe7fe3af622f8b7de8ca14d4da733553029ff0b10c9eab57ec0bf33a` | `0c8300ad2e72c44d4e669e3c936ad2dec9e056b85aecffd4c9082fd7f97f1edc` |
+| {repo}`results/tcad/moscap1d` | {py:mod}`gf180tcad.tcad.__main__` | `055faaf25cee53deac4ebb40c1ed78d25c249e0a64c0d2a8f08b1bd6597394c9` | `8526f923a9b02d30160c30f017ea22576c70e8b589829bf0ee839f0ba0bfc284` |
+| {repo}`results/tcad/moscap2d` | {py:mod}`gf180tcad.tcad.__main__` | `055faaf25cee53deac4ebb40c1ed78d25c249e0a64c0d2a8f08b1bd6597394c9` | `8526f923a9b02d30160c30f017ea22576c70e8b589829bf0ee839f0ba0bfc284` |
+| {repo}`results/tcad/meshconv` | {py:mod}`gf180tcad.tcad.__main__` | `055faaf25cee53deac4ebb40c1ed78d25c249e0a64c0d2a8f08b1bd6597394c9` | `8526f923a9b02d30160c30f017ea22576c70e8b589829bf0ee839f0ba0bfc284` |
+| {repo}`results/tcad/calibration` | {py:mod}`gf180tcad.calibrate.__main__` | `21770cd5fbc277e212064a4236cecf78f942361002691c746b6cae26076be19a` | `c6e319ebf7f56b6d64a1df8a550319eee1e56339f8f5f4688a8803fab5e1f275` |
+| {repo}`results/tcad/validation` | {py:mod}`gf180tcad.calibrate.__main__` | `21770cd5fbc277e212064a4236cecf78f942361002691c746b6cae26076be19a` | `c6e319ebf7f56b6d64a1df8a550319eee1e56339f8f5f4688a8803fab5e1f275` |
+| {repo}`results/tcad/corners` | {py:mod}`gf180tcad.calibrate.corners` | `40d410358de4522b86685f14005f84096bf4f3a641879002604b7cd36c7ee6b9` | `f336f869575951203d6e73f9a854335804be346af6b51bbf4f57a36be8afbdd5` |
+| {repo}`results/tcad/edgefit` | {py:mod}`gf180tcad.calibrate.edge` | `8d4eb24ef0f20721bf4fff7a34d735ad7904e8b2a99b7621c2a97dba43e0a4ca` | `e953c884898f93004e8257a717d967c00fc7860b1becd1e81e837d3291000989` |
+| {repo}`results/tcad/meshes/stable` | {py:mod}`gf180tcad.meshcut.__main__` | `e36dfbd2fe7fe3af622f8b7de8ca14d4da733553029ff0b10c9eab57ec0bf33a` | `7acd88287831c802d73c34c2668426a2c4a5812fe86540da0aa3a375982a0f20` |
 ~~~
 
-No data changed. The evidence ran at commit `93d0532`:
+No data changed. The evidence ran at commit `e80e1d5`:
 
 - The jobs of the `crosscheck-tcad` subset were rerun on the project's host by `make reproduce-quick`.
   Their 26 files are byte-identical to the committed ones, including
   {repo}`results/tcad/moscap1d/provenance.json` and {repo}`results/tcad/meshes/stable/provenance.json`.
 - The cell-mesh record was rewritten by {repo}`tools/gmsh-cell-mesh` (`record`). Only the hashes of the
   modules its probe loads changed; the mesh comparison is the same.
-- The other folders were not rerun. The heap trim changes no number. A restart resumes from the
-  saved points, as the committed L = 2 µm cells were resumed after each kill at the memory cap.
-  How far a resumed point can differ from an uninterrupted sweep is issue #234.
+- That subset has no 2D sweep, so no rerun covered the heap trim, which runs only after each
+  point of a 2D sweep. `malloc_trim` hands free heap pages back to the system and computes nothing.
+- The other folders were not rerun. A restart resumes from the saved points, as the committed
+  L = 2 µm cells were resumed after each kill at the memory cap. How far a resumed point can
+  differ from an uninterrupted sweep is issue #234.
 
 (cross-host-determinism)=
 

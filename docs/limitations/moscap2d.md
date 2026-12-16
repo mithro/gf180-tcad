@@ -370,7 +370,7 @@ bound, as a {term}`strict expected failure` at both lengths on the sensitivity a
 - **A 2D sweep restarts itself before the memory limit.** After every saved point the job
   trims the heap and logs its memory ({py:mod}`gf180tcad.tcad.jobmem`). Past
   {py:data}`~gf180tcad.tcad.jobmem.BUDGET_FRACTION` (75 %) of the limit, after
-  {py:data}`~gf180tcad.tcad.jobmem.GROWTH_FRACTION` (20 %) growth, it restarts in a fresh
+  growth of {py:data}`~gf180tcad.tcad.jobmem.GROWTH_FRACTION` (20 %) of the limit, it restarts in a fresh
   process. That process resumes at the next point; `resumed` counts each restart.
 
 The start L = 2 µm cells have {{ lim_cell_nfet_start_w10p0_l2p00_nodes }} nodes (nfet) and
