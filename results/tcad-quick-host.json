@@ -1,6 +1,6 @@
 {
-  "start_utc": "2026-12-16T22:59:53Z",
-  "end_utc": "2026-12-16T23:05:30Z",
+  "start_utc": "2026-12-16T23:06:09Z",
+  "end_utc": "2026-12-16T23:11:45Z",
   "cpu_model": "AMD EPYC 7571",
   "logical_cpus": 8,
   "subset": "tests/crosscheck_tcad_subset.txt",
@@ -13,5 +13,9 @@
   ],
   "files_compared": 26,
   "result": "byte-identical to results/MANIFEST.sha256 (tcad/, the subset's jobs)",
-  "commit": "d8d4d3668346ccfa1a959060c87739a362d8ed6f"
+  "manifest_subset": {
+    "files": 26,
+    "sha256": "a9294124b7f674530deb73bee1798451b58ceec06da03b677a33042781a0b8e1"
+  },
+  "commit": "1df7bc0037d10e6997e7824f4cc9189b898e4112"
 }
