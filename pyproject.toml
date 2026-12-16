@@ -21,6 +21,7 @@ Documentation = "https://gf180-tcad.readthedocs.io/"
 [dependency-groups]
 dev = [
     "pytest",
+    "pyyaml>=6.0.3",
     "ruff",
     "scipy>=1.18.1",
 ]
