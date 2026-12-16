@@ -22,11 +22,11 @@ jobs:
   lint-test:
     name: lint-test
     runs-on: ubuntu-latest
-    # The whole suite took 17 to 30 minutes on 2026-12-16 (runs 49807394719, 49850512772); run
-    # 49821450469 on main was cancelled at a 30-minute limit. The docs-build tests now run in
-    # docs-tests beside this job (issue #267); 60 leaves room for runner variation until both
-    # jobs' times are measured, and --durations below names the slowest tests.
-    timeout-minutes: 60
+    # With the docs-build tests in docs-tests (issue #267), this job took 6.2 to 12.2 minutes
+    # (median 8.4) over 13 CI runs on 2026-12-16 (UTC). 25 is twice the longest: it stops a hung
+    # job or one slowed more than that. Run times vary about twofold between runners, so a
+    # limit cannot also catch the suite doubling. --durations below names the slowest tests.
+    timeout-minutes: 25
     steps:
       # The submodule (third_party/gplugins) is checked out: tests/tcad/test_tcad_provenance.py
       # hashes its gplugins/devsim files and reads its commit for the TCAD provenance.json.
@@ -64,7 +64,9 @@ jobs:
   docs-tests:
     name: docs-tests (${{ matrix.tests }})
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # The four jobs took at most 11.4 minutes over 9 CI runs on 2026-12-16 (UTC, issue #267);
+    # 25 is over twice that, a limit for a hung or much slowed job, as lint-test's.
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:

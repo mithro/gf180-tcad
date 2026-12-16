@@ -270,6 +270,16 @@ def test_docs_tests_and_lint_test_run_the_whole_suite_once():
     assert sorted(together) == sorted(full), "the jobs do not cover the suite"
 
 
+def test_test_jobs_time_out_at_25_minutes():
+    """lint-test and docs-tests stop at 25 minutes, twice their longest measured runs (issue
+    #267), so the limit does not drift back to the 60 it was while the suite was split."""
+    jobs = _ci()["jobs"]
+    assert {n: jobs[n]["timeout-minutes"] for n in ("lint-test", "docs-tests")} == {
+        "lint-test": 25,
+        "docs-tests": 25,
+    }
+
+
 def test_lint_test_lints_with_make_lint():
     """CI lints with the same `make lint` that a contributor runs by hand."""
     body = _jobs(_lines("ci.yml"))["lint-test"]
