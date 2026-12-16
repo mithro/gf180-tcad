@@ -171,14 +171,6 @@ def _ci() -> dict:
     return yaml.safe_load((WORKFLOWS / "ci.yml").read_text(encoding="utf-8"))
 
 
-def _pytest_run(job: dict) -> list[str]:
-    """The words of ``job``'s one ``uv run pytest`` step."""
-    (run,) = [
-        st["run"] for st in job["steps"] if str(st.get("run", "")).startswith("uv run pytest")
-    ]
-    return shlex.split(run)
-
-
 def _collected(args: list[str]) -> list[str]:
     """The node ids ``pytest -m "not sandbox"`` collects for ``args``."""
     res = subprocess.run(
@@ -189,35 +181,64 @@ def _collected(args: list[str]) -> list[str]:
     return [ln for ln in res.stdout.splitlines() if "::" in ln and not ln.startswith(" ")]
 
 
+# What the two test jobs and their pytest steps may hold: anything else (needs, defaults, env,
+# if, continue-on-error, working-directory, shell) could narrow or skip the run unseen.
+_TEST_JOB_KEYS = {"name", "runs-on", "timeout-minutes", "strategy", "steps"}
+_STEP_KEYS = {"name", "uses", "with", "run"}
+_PYTEST_STEP_ENV = {"lint-test": {"GH_TOKEN"}, "docs-tests": set()}
+
+
 def test_docs_tests_and_lint_test_run_the_whole_suite_once():
     """CI splits the non-sandbox suite over lint-test and the docs-tests matrix (issue #267).
     Collected as each job runs it, the selections are the whole suite, each test once: no
     test is dropped and none runs twice. ci.yml is read with a YAML parser (issue #270), so no
-    spelling of a key hides a condition, a filter or a matrix dimension: neither job nor any of
-    its steps has ``if`` or ``continue-on-error``, no ``env`` at any level sets
-    ``PYTEST_ADDOPTS``, the matrix has the one key ``tests``, and each pytest command is the
-    expected options followed by its selection."""
+    spelling of a key hides anything, and the jobs are held to an allowlist: only the keys of
+    :data:`_TEST_JOB_KEYS`, steps of :data:`_STEP_KEYS` (the pytest step may add ``env`` with
+    GH_TOKEN only), no workflow ``defaults`` or ``env``, no PYTEST_ADDOPTS, PYTEST_PLUGINS or
+    GITHUB_ENV anywhere in the file, exactly one pytest step in each of the two jobs and none
+    elsewhere, the matrix key ``tests`` alone, and its entries test paths and ``--deselect``s."""
+    text = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+    for word in ("PYTEST_ADDOPTS", "PYTEST_PLUGINS", "GITHUB_ENV"):
+        assert word not in text, word
     ci = _ci()
-    assert "PYTEST_ADDOPTS" not in (ci.get("env") or {})
+    assert not {"defaults", "env"} & ci.keys(), list(ci)
     jobs = ci["jobs"]
+    runs_pytest = {
+        name: [st for st in job.get("steps", []) if "pytest" in str(st.get("run", ""))]
+        for name, job in jobs.items()
+    }
+    assert {n: len(v) for n, v in runs_pytest.items() if v} == {"lint-test": 1, "docs-tests": 1}
     for name in ("lint-test", "docs-tests"):
         job = jobs[name]
-        assert not {"if", "continue-on-error"} & job.keys(), name
-        assert "PYTEST_ADDOPTS" not in (job.get("env") or {}), name
+        assert job.keys() <= _TEST_JOB_KEYS, (name, sorted(job.keys() - _TEST_JOB_KEYS))
         for st in job["steps"]:
-            assert not {"if", "continue-on-error"} & st.keys(), (name, st)
-            assert "PYTEST_ADDOPTS" not in (st.get("env") or {}), (name, st)
+            extra = st.keys() - _STEP_KEYS
+            if st in runs_pytest[name]:
+                assert extra <= {"env"}, (name, sorted(extra))
+                assert set(st.get("env") or {}) == _PYTEST_STEP_ENV[name], (name, st)
+            else:
+                assert not extra, (name, sorted(extra))
+    assert "strategy" not in jobs["lint-test"]
     opts = ["uv", "run", "pytest", "-m", "not sandbox", "-rs", "-v", "--durations=30"]
-    lint = _pytest_run(jobs["lint-test"])
+    lint = shlex.split(runs_pytest["lint-test"][0]["run"])
     ignored = lint[len(opts) :]
     assert lint[: len(opts)] == opts and ignored, lint
-    assert all(w.startswith("--ignore=") for w in ignored), lint
+    assert all(w.startswith("--ignore=tests/") for w in ignored), lint
     docs_job = jobs["docs-tests"]
-    assert _pytest_run(docs_job) == [*opts, "${{", "matrix.tests", "}}"]
+    assert shlex.split(runs_pytest["docs-tests"][0]["run"]) == [*opts, "${{", "matrix.tests", "}}"]
+    assert docs_job["strategy"].keys() <= {"fail-fast", "matrix"}, docs_job["strategy"]
     matrix = docs_job["strategy"]["matrix"]
     assert list(matrix) == ["tests"], f"docs-tests matrix keys other than tests: {list(matrix)}"
     entries = matrix["tests"]
     assert entries and all(isinstance(e, str) for e in entries), entries
+    for e in entries:  # test paths and --deselect <node id> only: no option that runs nothing
+        words = e.split()
+        for i, w in enumerate(words):
+            assert (
+                w.startswith("tests/")
+                and (i == 0 or words[i - 1] == "--deselect")
+                or (w == "--deselect" and i + 1 < len(words))
+            ), e
     files = {w.split("::")[0] for e in entries for w in e.split() if w.startswith("tests/")}
     assert {w.removeprefix("--ignore=") for w in ignored} == files
     parts = [_collected(ignored)] + [_collected(e.split()) for e in entries]
