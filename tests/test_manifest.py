@@ -7,6 +7,7 @@ import sys
 import pytest
 
 from gf180tcad import manifest
+from gf180tcad.sandbox import REPO_ROOT as REPO
 
 
 def _tree(root):
@@ -149,3 +150,11 @@ def test_root_may_itself_be_under_a_dot_directory(tmp_path):
     m = tmp_path / "M.sha256"
     manifest.update(root, m)
     assert manifest.verify(root, m) == []
+
+
+def test_committed_results_match_the_manifest():
+    """Every committed file under results/ has the sha256 that results/MANIFEST.sha256 gives it,
+    and the manifest lists every file and no other (issue #262). A committed result edited by
+    hand, or regenerated without ``make manifest``, fails here."""
+    results = REPO / "results"
+    assert manifest.verify(results, results / "MANIFEST.sha256") == []

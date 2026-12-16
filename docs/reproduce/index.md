@@ -143,6 +143,11 @@ committed 2D results ([issue #35](https://github.com/mithro/gf180-tcad/issues/35
 `make spice-reference` followed by `python -m gf180tcad.manifest verify results/` checks the SPICE
 half alone.
 
+A regenerated {repo}`results` tree that differs from the manifest also fails
+{test}`tests/test_manifest.py::test_committed_results_match_the_manifest` in the test suite.
+Restore the committed files with `git checkout results/`, and remove added ones with
+`git clean -fd results/`. Or keep an intended change as below.
+
 (reproduce-quick)=
 
 **`make reproduce-quick`** runs only the cross-checked TCAD subset,
@@ -153,8 +158,11 @@ into `tmp/reproduce-quick` (`QUICK_OUT=`; a path under {repo}`results`, or insid
 compares them byte for byte with the manifest. A TCAD subset `all` covers the `moscap1d` and `moscap2d` results folders only; a reduced mesh artefact job is listed on its own line. On 2026-10-26 it printed
 `identical: 5 files of 2 jobs in tmp/reproduce-quick match results/MANIFEST.sha256 under tcad/`.
 
-After an intended change to the results, regenerate them and rewrite the
-manifest with:
+The pull-request checks run
+{test}`tests/test_manifest.py::test_committed_results_match_the_manifest`. It fails when a file
+under {repo}`results` differs from its manifest entry, a listed file is absent, or a file is not
+listed. After an
+intended change to the results, regenerate them and rewrite the manifest with:
 
 ```sh
 make manifest
