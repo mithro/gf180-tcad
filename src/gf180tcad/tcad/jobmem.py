@@ -118,7 +118,8 @@ def trim() -> int | None:
     if fn is None or before is None:
         return None
     fn(0)
-    return max(before - rss_bytes(), 0)
+    after = rss_bytes()
+    return None if after is None else max(before - after, 0)
 
 
 def over_budget(rss: int, first_rss: int, limit: int | None) -> bool:
@@ -131,10 +132,11 @@ def over_budget(rss: int, first_rss: int, limit: int | None) -> bool:
 
 
 def _read(reading):
-    """``(value, False)`` from ``reading()``, or ``(None, True)`` where its file is unreadable."""
+    """``(value, False)`` from ``reading()``, or ``(None, True)`` where its file cannot be read
+    or parsed (an ``OSError`` such as a permission error, or a ``ValueError``)."""
     try:
         return reading(), False
-    except ValueError:
+    except (OSError, ValueError):
         return None, True
 
 
