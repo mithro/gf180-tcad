@@ -11,28 +11,26 @@ the 2D job of the nfet Lmin cell (with S/D) on a small case: the start values, a
   (:data:`gf180tcad.tcad.moscap2d.AFTER_POINT`), as a cut-off job would be;
 - ``both-restart``, ``qs-restart``, ``ac-restart``: that method with the memory budget at 0
   (:data:`gf180tcad.tcad.jobmem.BUDGET_FRACTION`, :data:`~gf180tcad.tcad.jobmem.GROWTH_FRACTION`),
-  so each sweep restarts in a fresh process after every point but its last; the restart runs
-  this driver's ``qs-restart`` / ``ac-restart`` (:data:`gf180tcad.tcad.__main__.RESTART_ARGV`),
-  which sets the small case up again;
+  so each sweep restarts in a fresh process after every point but its last. The restart is the
+  production one, ``python -m gf180tcad.tcad moscap-job`` (issue #251):
+  ``restart_site/sitecustomize.py``, put first on ``PYTHONPATH``, sets the small case up again
+  in that process (:mod:`moscap2d_small_case`);
 - ``mono``: the QS and AC sweeps in one ``sweep_cv`` call each (no per-point state), written to
   ``mono.json`` for the comparison with the per-point sweeps.
 """
 
 import json
+import os
 import sys
 from pathlib import Path
 
+import moscap2d_small_case as small
+from moscap2d_small_case import DEVICE, GID, SPEC, VG
+
 from gf180tcad.tcad import __main__ as cli
-from gf180tcad.tcad import jobmem, meshconv, moscap2d, process
+from gf180tcad.tcad import moscap2d, process
 
-DEVICE, GID = "nfet_05v0", "w10p0_l0p60"
-SPEC = meshconv.START[2].scaled(2.0, refine_grading=True)
-VG = (-5.0, -2.5, 0.0, 2.5, 5.0)
-
-meshconv.selected_spec = lambda device, dim: SPEC
-cli.meshconv.selected_spec = meshconv.selected_spec
-cli.job_vg = lambda proc: VG
-moscap2d.AC_STRIDE = 2
+small.apply()
 
 
 class Interrupt(RuntimeError):
@@ -43,8 +41,11 @@ def main(step: str, sub: str) -> None:
     out = Path("/work/out") / sub
     out.mkdir(parents=True, exist_ok=True)
     if step.endswith("-restart"):
-        jobmem.BUDGET_FRACTION = jobmem.GROWTH_FRACTION = 0.0
-        cli.RESTART_ARGV = lambda argv, m: [sys.executable, __file__, f"{m}-restart", sub]
+        small.apply(budget_zero=True)
+        here = Path(__file__).resolve().parent
+        path = [str(here / "restart_site"), str(here), os.environ.get("PYTHONPATH", "")]
+        os.environ["PYTHONPATH"] = os.pathsep.join(p for p in path if p)
+        os.environ[small.ENV] = "budget0"  # the restarted moscap-job sets the case up again
         cli.run_job_2d(DEVICE, "start", GID, out, method=step.split("-")[0])
         return
     if step.endswith("-interrupt"):
