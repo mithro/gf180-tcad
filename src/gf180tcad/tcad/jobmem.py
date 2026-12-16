@@ -130,21 +130,37 @@ def over_budget(rss: int, first_rss: int, limit: int | None) -> bool:
     return rss > BUDGET_FRACTION * limit and rss - first_rss >= GROWTH_FRACTION * limit
 
 
+def _read(reading):
+    """``(value, False)`` from ``reading()``, or ``(None, True)`` where its file is unreadable."""
+    try:
+        return reading(), False
+    except ValueError:
+        return None, True
+
+
+def _shown(value, unreadable: bool, missing: str, present: str, name: str) -> str:
+    """The log words of one reading: ``present``, ``missing`` (None) or ``<name> unreadable``."""
+    if unreadable:
+        return f"{name} unreadable"
+    return missing if value is None else present
+
+
 def after_point(index: int, last: bool, log=None) -> None:
     """Trim the heap, log the memory after point ``index`` and raise :class:`BudgetReached`
     when :func:`over_budget` (never after the ``last`` point, nor without a reading)."""
     global _first_rss
-    try:
-        freed = trim()
-        rss, limit = rss_bytes(), limit_bytes()
-    except ValueError:  # an unreadable file counts as a missing reading: no restart, no error
-        freed, rss, limit = None, None, None
+    # Each reading on its own: an unreadable file loses only its own reading (issue #252), and
+    # counts as a missing one: no restart, no error.
+    freed, bad_trim = _read(trim)
+    rss, bad_rss = _read(rss_bytes)
+    limit, bad_limit = _read(limit_bytes)
     if rss is not None and _first_rss is None:
         _first_rss = rss
     if log is not None:
-        mem = "rss unavailable" if rss is None else f"rss {rss // _MIB} MiB"
-        trimmed = "trim unavailable" if freed is None else f"trim freed {freed // _MIB} MiB"
-        cap = "no limit" if limit is None else f"limit {limit // _MIB} MiB"
+        mem = _shown(rss, bad_rss, "rss unavailable", f"rss {(rss or 0) // _MIB} MiB", "rss")
+        trimmed = _shown(freed, bad_trim, "trim unavailable",
+                         f"trim freed {(freed or 0) // _MIB} MiB", "trim")  # fmt: skip
+        cap = _shown(limit, bad_limit, "no limit", f"limit {(limit or 0) // _MIB} MiB", "limit")
         log(f"memory after point {index + 1}: {mem}, {trimmed}, {cap}")
     if not last and rss is not None and over_budget(rss, _first_rss, limit):
         raise BudgetReached(index, rss, limit)

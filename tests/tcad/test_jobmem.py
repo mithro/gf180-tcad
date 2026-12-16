@@ -197,7 +197,8 @@ def test_restart_argv_hook(restart, monkeypatch):
 
 def test_after_point_survives_an_unreadable_reading(readings, monkeypatch, tmp_path):
     """A status file with no VmRSS line, or a cgroup file that is not a number, is logged as
-    unavailable and the sweep goes on: no restart, no error (review of #235)."""
+    unreadable and the sweep goes on: no restart, no error (review of #235). Each reading is
+    read on its own, so the good ones are still logged (issue #252)."""
     status = tmp_path / "status"
     status.write_text("Name:\tpython\n", encoding="utf-8")
     monkeypatch.setattr(jobmem, "rss_bytes", lambda: _REAL_RSS(status))
@@ -208,5 +209,7 @@ def test_after_point_survives_an_unreadable_reading(readings, monkeypatch, tmp_p
     monkeypatch.setattr(jobmem, "rss_bytes", lambda: 4 * GIB)
     monkeypatch.setattr(jobmem, "limit_bytes", lambda: _REAL_LIMIT((bad,)))
     jobmem.after_point(1, last=False, log=lines.append)
-    want = "rss unavailable, trim unavailable, no limit"
-    assert lines == [f"memory after point 1: {want}", f"memory after point 2: {want}"]
+    assert lines == [
+        "memory after point 1: rss unreadable, trim freed 3 MiB, limit 16384 MiB",
+        "memory after point 2: rss 4096 MiB, trim freed 3 MiB, limit unreadable",
+    ]
