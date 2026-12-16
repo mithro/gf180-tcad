@@ -11,7 +11,7 @@ and the write-up, with the figure of the record, is the L = 2 µm section of
 
 | File | What it is |
 |---|---|
-| [`record.py`](record.py) | Writes the record from the per-point readings and the job directory. |
+| [`record.py`](record.py) | Writes the record from the per-point readings and the job directory, and copies the job's curve beside it. |
 
 ## Rebuild the record
 
@@ -34,5 +34,11 @@ uv run --locked python experiments/memory-trim/record.py ~/.cache/gf180-tcad/mem
 make manifest
 ```
 
-Take the readings before `combine-qs`: that step removes the scratch directory, progress log
-included. The committed record ran at the commit it names.
+## Check
+
+- [`record.py`](record.py) prints `wrote results/memory-trim/nfet_05v0-w10p0_l2p00.json: 201 points`,
+  one per QS point. Beside the record it writes the job's C-V data as
+  [`nfet_05v0-w10p0_l2p00.cv.csv`](../../results/memory-trim/nfet_05v0-w10p0_l2p00.cv.csv).
+- The readings file holds one `<point> <rss MiB> <freed MiB>` line per point. A point the job
+  logged as `rss unavailable` or `trim unavailable` stops [`record.py`](record.py) with that
+  line's number: that run has no reading to record.

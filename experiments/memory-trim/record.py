@@ -6,12 +6,14 @@
 POINTS is a text file with one line per QS point, ``<point> <rss MiB> <trim freed MiB>``, taken
 from the job's ``memory after point`` progress lines (:func:`gf180tcad.tcad.jobmem.after_point`).
 JOB is the job directory that ``--method combine-qs`` wrote. COMMIT is the commit the job ran
-at. The record holds the points, the job's node count and mesh sha256, the memory limit, and
+at. Beside OUT.json it copies the job's cv.csv as OUT.cv.csv, so the difference can be
+checked from the repository. The record holds the points, the job's node count and mesh sha256, the memory limit, and
 the largest relative difference of the job's capacitances from the committed cell's
 (``results/tcad/moscap2d/<device>/<params>/<geometry>/cv.csv``), which the job reran.
 """
 
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -31,8 +33,11 @@ CAPACITANCES = ("c_per_area", "cgg_per_um", "cgg_total")
 def points(path: Path) -> list[dict]:
     """The per-point readings of ``path``, checked to be points 1, 2, … in order."""
     rows = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        point, rss, freed = (int(x) for x in line.split())
+    for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        try:
+            point, rss, freed = (int(x) for x in line.split())
+        except ValueError:
+            raise ValueError(f"{path}:{n}: not '<point> <rss MiB> <freed MiB>': {line!r}") from None
         rows.append({"point": point, "rss_mib": rss, "trim_freed_mib": freed})
     if [r["point"] for r in rows] != list(range(1, len(rows) + 1)):
         raise ValueError(f"{path}: the points are not 1 to {len(rows)} in order")
@@ -78,4 +83,5 @@ if __name__ == "__main__":
     repo = Path(__file__).resolve().parents[2]
     rec = record(Path(src), Path(job), commit, repo)
     Path(out).write_text(json.dumps(rec, indent=1) + "\n", encoding="utf-8")
+    shutil.copyfile(Path(job) / moscap2d.CV_CSV, Path(out).with_suffix(".cv.csv"))
     print(f"wrote {out}: {len(rec['points'])} points")
