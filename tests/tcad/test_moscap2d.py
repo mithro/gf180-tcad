@@ -537,8 +537,11 @@ def test_split_and_resumed_jobs_are_byte_identical(tmp_path):
         for a, b in zip(res[k], cols[k], strict=True):
             assert math.isclose(a, b, rel_tol=1e-12), (k, a, b)
     meta = {s: json.loads((out / s / moscap2d.META_JSON).read_bytes()) for s in ("both", "resumed")}
-    assert {k: v for k, v in meta["resumed"].items() if k != "sweep"} == {
-        k: v for k, v in meta["both"].items() if k != "sweep"
+    # each sweep of the cut-off job was resumed once; the meta's "resumed" counts that
+    assert meta["resumed"]["resumed"] == {"qs": 1, "ac": 1}
+    assert meta["both"]["resumed"] == {"qs": 0, "ac": 0}
+    assert {k: v for k, v in meta["resumed"].items() if k not in ("sweep", "resumed")} == {
+        k: v for k, v in meta["both"].items() if k not in ("sweep", "resumed")
     }
     for s in ("both", "resumed"):  # the same round-off points (their diagnostics may move)
         meta[s] = [(r["index"], r["vg"]) for r in meta[s]["sweep"]["qs_roundoff_accepted"]]
@@ -557,7 +560,9 @@ def test_sweep_restarts_at_the_memory_budget(tmp_path):
 
     tests/tcad/moscap2d_split_driver.py ``both-restart`` runs the production ``--method both``
     job with the budget at 0 (:data:`gf180tcad.tcad.jobmem.BUDGET_FRACTION`), so each sweep
-    execs a fresh process after every point but its last. The job finishes; every restart is a
+    execs a fresh process after every point but its last. That process is the production
+    command, ``python -m gf180tcad.tcad moscap-job`` (issue #251); tests/tcad/restart_site
+    sets the small case up again in it. The job finishes; every restart is a
     resume in ``resumes.jsonl`` and the meta's ``resumed``; the mesh is byte-identical to the
     uninterrupted job's; QS and AC agree with it within the solver's relative tolerance
     (:data:`gf180tcad.tcad.moscap1d.REL_TOL`; a resumed QS point moves above round-off, #234).
