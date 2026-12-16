@@ -1,0 +1,38 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+# The 2D memory with the heap trim
+
+This directory records the rerun that settled
+[issue #233](https://github.com/mithro/gf180-tcad/issues/233). It reran the calibrated nfet
+L = 2 µm cell with the heap trimmed after every point
+([`src/gf180tcad/tcad/jobmem.py`](../../src/gf180tcad/tcad/jobmem.py)). Its record is
+[`results/memory-trim/nfet_05v0-w10p0_l2p00.json`](../../results/memory-trim/nfet_05v0-w10p0_l2p00.json),
+and the write-up, with the figure of the record, is the L = 2 µm section of
+[`docs/limitations/moscap2d.md`](../../docs/limitations/moscap2d.md).
+
+| File | What it is |
+|---|---|
+| [`record.py`](record.py) | Writes the record from the per-point readings and the job directory. |
+
+## Rebuild the record
+
+Run the cell's two steps, as `make tcad-calibrated` does, with scratch directories outside the
+repository. Run one 16 GiB job and nothing else beside it.
+
+```sh
+uv run --locked python -m gf180tcad.tcad moscap --device nfet_05v0 --dim 2 --params calibrated \
+    --geometry w10p0_l2p00 --method qs --resume ~/.cache/gf180-tcad/memory-trim/scratch \
+    --out ~/.cache/gf180-tcad/memory-trim/out
+grep "memory after point" ~/.cache/gf180-tcad/memory-trim/scratch/progress_qs.log \
+    | sed -E 's/.*point ([0-9]+): rss ([0-9]+) MiB, trim freed ([0-9]+) MiB.*/\1 \2 \3/' \
+    > ~/.cache/gf180-tcad/memory-trim/points.txt
+uv run --locked python -m gf180tcad.tcad moscap --device nfet_05v0 --dim 2 --params calibrated \
+    --geometry w10p0_l2p00 --method combine-qs --resume ~/.cache/gf180-tcad/memory-trim/scratch \
+    --out ~/.cache/gf180-tcad/memory-trim/out
+uv run --locked python experiments/memory-trim/record.py ~/.cache/gf180-tcad/memory-trim/points.txt \
+    ~/.cache/gf180-tcad/memory-trim/out/nfet_05v0/calibrated/w10p0_l2p00 "$(git rev-parse HEAD)" \
+    results/memory-trim/nfet_05v0-w10p0_l2p00.json
+make manifest
+```
+
+Take the readings before `combine-qs`: that step removes the scratch directory, progress log
+included. The committed record ran at the commit it names.
