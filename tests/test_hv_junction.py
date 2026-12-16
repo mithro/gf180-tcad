@@ -4,9 +4,8 @@ modules, what each committed record pins, the record writers' refusals, and the 
 figures of docs/results/hv-junction.md against the records.
 
 A record under results/hv-junction/ is tested when it is committed. A prediction case takes the
-row of the last of main, rest, rest2, rest3, mem and family that holds it, and only a row that
-was run with the parameters predict.py gives now. The p5 record is its own set: its cases carry
-the names of ordinary cases and are never merged with them."""
+row of the last record of PREDICTION_RECORDS that holds it, and only a row that was run with the
+parameters predict.py gives now. The p5 records are their own set: their cases carry the names of ordinary cases and are never merged with them."""
 
 import hashlib
 import json
@@ -58,13 +57,14 @@ SWEEP_RECORDS = (
     "swap",
     "family",
     "family3",
+    "annulus",
+    "annulus128",
     "p5",
     "p5b",
     "p5c",
     "p5d",
     "p5e",
     "checks",
-    "radius",
 )
 # The prediction records, in the order a later one replaces the cases of an earlier one.
 PREDICTION_RECORDS = (
@@ -83,13 +83,14 @@ PREDICTION_RECORDS = (
     "swap",
     "family",
     "family3",
+    "annulus",
+    "annulus128",
 )
 CHARON_RECORDS = ("charon-firstpass", "charon")
 ALL_RECORDS = (*SWEEP_RECORDS, "diodes", "capacitance", "edgecap", *CHARON_RECORDS)
 # The case the sandbox test reruns and its tolerance in volts. It is a case of the record
-# rest3, whose runs used the sweep code as it is now (later commits only reformatted it);
-# main.json's runs used an earlier ramp, which solves other bias points.
-RERUN_RECORD = "rest3"
+# annulus, whose runs used the sweep code as it is now.
+RERUN_RECORD = "annulus"
 RERUN_CASE, RERUN_TOL_V = "NT20c|BD|corner", 1e-6
 
 
@@ -143,10 +144,77 @@ def _abrupt_bv(n: float) -> float:
 
 
 def test_electron_and_hole_integrals_agree_on_the_side_of_one():
-    """I_n = 1 and I_p = 1 are the same condition: away from 1 both lie on the same side."""
-    s = np.linspace(0, 2e-4, 2000)
-    i_n, i_p = ionize.ionisation_integrals(s, 3.5e5 * s / s[-1])
-    assert (i_n - 1) * (i_p - 1) > 0
+    """I_n = 1 and I_p = 1 are the same condition: the triangular fields of an abrupt junction
+    reach both at one voltage."""
+    n, volts, ints = 1e16, np.linspace(50.0, 62.0, 25), []
+    for v in volts:
+        w = np.sqrt(2 * EPS * v / (Q * n))
+        s = np.linspace(0.0, w, 4000)
+        ints.append(ionize.ionisation_integrals(s, Q * n * s / EPS))
+    by_n, by_p = (ionize.breakdown_voltage(volts, [i[k] for i in ints]) for k in (0, 1))
+    assert by_n == pytest.approx(by_p, abs=0.02) and 55 < by_n < 57
+
+
+def test_a_line_on_the_symmetry_plane_stays_on_it():
+    """E_x is zero on the first column, so a line seeded there runs the whole depletion region
+    also where the neighbouring column's potential differs."""
+    xs, ys = np.linspace(0, 4e-4, 9), np.linspace(0, 4e-4, 401)
+    psi = 50.0 * (1 - ys / ys[-1]) ** 2 * (1 + 0.02 * (xs[:, None] / xs[-1]))
+    ex, ey = fieldline.field(xs, ys, psi)
+    assert not ex[0].any() and ex[1].any()
+    ((s, _),) = fieldline.trace(xs, ys, ex, ey, np.array([[0.0, 1e-4]]), 1e-6)
+    assert s[-1] > 3.8e-4
+
+
+def test_annular_volumes_are_the_exact_volumes_of_revolution():
+    """On a graded tensor grid of cells of two triangles, with either diagonal, each node owns
+    the annulus between the middles of its cells, and the nodes together the whole cylinder."""
+    xs, ys = np.array([0.0, 0.6, 1.1, 1.4, 1.5]), np.array([0.0, 0.2, 0.5, 1.5])
+    n = len(ys)
+    tri = []
+    for i in range(len(xs) - 1):
+        for j in range(n - 1):
+            a, b, c, d = i * n + j, (i + 1) * n + j, i * n + j + 1, (i + 1) * n + j + 1
+            tri += [(a, b, c), (b, d, c)] if (i + j) % 2 else [(a, b, d), (a, d, c)]
+    got = structure_module().annular_volumes(np.repeat(xs, n), np.tile(ys, len(xs)), tri)
+    rx = np.concatenate([[0.0], (xs[1:] + xs[:-1]) / 2, xs[-1:]])
+    ry = np.concatenate([[0.0], (ys[1:] + ys[:-1]) / 2, ys[-1:]])
+    want = np.pi * np.diff(rx**2)[:, None] * np.diff(ry)[None, :]
+    assert got == pytest.approx(want.ravel(), rel=1e-12)
+    assert got.sum() == pytest.approx(np.pi * 1.5**2 * 1.5, rel=1e-12)
+
+
+def structure_module():
+    """structure.py without DEVSIM, which only the sandbox image has: the test calls no
+    simulator function of it."""
+    import types
+
+    had = {n: sys.modules.get(n) for n in ("devsim", "dd")}
+    sys.modules.update({"devsim": types.ModuleType("devsim"), "dd": types.ModuleType("dd")})
+    try:
+        import structure
+    finally:
+        for n, m in had.items():
+            if m is None:
+                del sys.modules[n]
+            else:
+                sys.modules[n] = m
+    return structure
+
+
+def test_corner_sections_name_their_node_volumes():
+    """Every corner section carries the key that tells it from the rows run with DEVSIM's own
+    cylindrical volumes, and no straight edge does."""
+    for case, p in _current_cases().items():
+        assert p.get("node_volume") == ("annulus" if p["cyl"] else None), case
+
+
+def test_charon_deck_refuses_what_it_cannot_describe():
+    p = _main_cases()["NT20|BL|edge"]
+    charon_deck.describe_params(p, [("si", "Si"), ("ox", "Oxide")])
+    for key, value in (("cyl", True), ("qf", 1e11), ("gate_v", 5.0)):
+        with pytest.raises(ValueError, match=key):
+            charon_deck.describe_params({**p, key: value}, [("si", "Si"), ("ox", "Oxide")])
 
 
 @pytest.mark.parametrize(("n", "lo", "hi"), [(1e15, 250, 380), (1e16, 45, 75), (1e17, 9, 16)])
@@ -464,6 +532,19 @@ def test_p5_is_its_own_set(hf):
     for case in p5:
         assert subs[hf.p5_key(case)] == _text(want.get(case)), case
         assert hf.p5_key(case) != hf.key(case)
+        row = want.get(case)
+        if row is None:
+            assert subs[hf.p5_key(case, "p5i")] == "\u2014"
+            continue
+        amps = np.abs(row["i_well"])
+        low = [v for v, i in zip(row["v"], amps, strict=True) if i >= hf.CONDUCTION_A_CM]
+        end = row["reached_v"] if row["bv_v"] is None else row["bv_v"]
+        shown = subs[hf.p5_key(case, "p5i")]
+        if not low or low[0] > end:
+            assert shown == f"> {end:.1f}", case
+        else:  # between the last bias below the current and the first above it
+            last = max(v for v in row["v"] if v < low[0])
+            assert last - 0.05 <= float(shown) <= low[0] + 0.05, case
 
 
 def test_copies_have_the_section_of_the_original():
@@ -608,7 +689,7 @@ def test_charon_record_writes_and_refuses(tmp_path):
 
 def test_check_cases_and_the_diode_record(tmp_path):
     got = checks.check_cases()
-    assert sorted(got) == sorted([*checks.BARE, *checks.ABUT_MESH])
+    assert sorted(got) == sorted([*checks.BARE, *checks.ABUT_MESH, *checks.SECTION_MESH])
     one, two = got["bare-f0.1-x128-v2"], got["bare-f0.1-f64-v2"]
     assert {k for k in one if one[k] != two[k]} == {"extended"}
     assert got["abut-f0.03"]["mesh"]["fine"] == _main_cases()["NT20|AL|edge"]["mesh"]["fine"]
@@ -660,22 +741,16 @@ def test_page_numbers_are_the_records(hf):
     assert subs["hvj_n_cases"] == str(len(main))
     assert subs["hvj_n_absent"] == str(len(main) - len(have))
     assert subs["hvj_n_open"] == str(sum(rows[c]["bv_v"] is None for c in have))
-    # the sharp corner: its 128-bit row breaks down, and the superseded 64-bit row of main.json
-    # extrapolates to within 2 V of it
-    sharp = _main_cases()[hf.OPEN_CORNER]
-    assert sharp["extended"] is True and sharp["cyl"] and predict.MIN_CORNER < 2.0
-    assert _main_cases()["NT20|BD|corner"]["extended"] is False
-    old = _load("main")["cases"].get(hf.OPEN_CORNER)
-    if old is not None and old["bv_v"] is None:
-        slope = (old["i_n"][-1] - old["i_n"][-2]) / (old["v"][-1] - old["v"][-2])
-        line = old["v"][-1] + (1 - old["i_n"][-1]) / slope
-        assert subs["hvj_open_corner_v"] == f"{old['v'][-1]:.1f}"
-        assert subs["hvj_open_corner_i"] == f"{old['i_n'][-1]:.3f}"
-        assert subs["hvj_open_corner_extrapolated"] == f"{line:.0f}"
-        new = rows.get(hf.OPEN_CORNER)
-        if new is not None and new["bv_v"] is not None:
-            assert old["params_sha256"] != new["params_sha256"]
-            assert abs(line - new["bv_v"]) < 2.0
+    if "checks" in _present():
+        bv = {c: r["bv_v"] for c, r in _load("checks")["cases"].items()}
+        for kind, (used, finer) in hf.MESH_PAIRS.items():
+            over = 100 * (bv[used] / bv[finer] - 1)
+            assert subs[f"hvj_mesh_{kind}_pct"] == f"{over:.1f}" and 0 < over < 1.5, kind
+    assert subs["hvj_n_distinct"] == str(len({_sha(p) for p in main.values()}))
+    # every sharp corner is solved in 128-bit floats
+    for case, p in main.items():
+        radius = p["wells"][0]["x1"]
+        assert p["extended"] is (p["cyl"] and radius <= 2.0) or case in predict.EXTENDED_CASES
 
 
 def test_page_tables_are_the_generated_rows(hf, tmp_path):
@@ -781,7 +856,7 @@ def test_missing_records_give_dashes(hf, tmp_path):
     subs = hf.substitutions(tmp_path)
     assert subs["hvj_NT20_BL_edge"] == subs["hvj_abut_pct"] == hf.MISSING
     assert subs["hvj_n_absent"] == subs["hvj_n_cases"] and subs["hvj_n_open"] == "0"
-    assert subs["hvj_p5_NR1S2_BL_edge"] == subs["hvj_open_corner_v"] == hf.MISSING
+    assert subs["hvj_p5_NR1S2_BL_edge"] == subs["hvj_p5i_NR1S2_BL_edge"] == hf.MISSING
     assert subs["hvj_diode_1e17_analytic"] != hf.MISSING
     for palette in ("light", "dark"):
         for draw in hf.FIGURES.values():
@@ -802,6 +877,13 @@ def test_figure_points_are_the_structures(hf):
     st = predict.STRUCTS
     for pts in hf.pwell_points().values():
         assert all(st[n]["pwell_gap"] == x for x, n in pts)
+    graphs = [*hf.pwell_points().values(), *hf.plate_points().values(),
+              *hf.ring_points().values(), *hf.corner_points().values()]  # fmt: skip
+    for pts in graphs:  # one structure per drawn dimension: no copy, no other corner
+        assert pts and len({x for x, _ in pts}) == len(pts), pts
+    for pts in [*hf.plate_points().values(), *hf.ring_points().values()]:
+        assert all(st[n]["corner"] == 8.0 and st[n]["nat_gap"] is None for _, n in pts), pts
+    assert [n for _, n in hf.plate_points()["m1"]][-1] == "NM1_15"
     for layer, pts in hf.plate_points().items():
         assert all(st[n]["plates"] == {layer: x} for x, n in pts[1:]) and pts[0] == (0.0, "NT20")
     rings = hf.ring_points()

@@ -58,6 +58,10 @@ A corner of the well is simulated as the same section in cylindrical coordinates
 the centre of the corner, and the well edge lies at the corner radius. A drawn radius under
 1 µm is simulated at 1 µm.
 
+The volume of each node of a corner section is the exact annulus around the axis
+({repo}`experiments/hv-junction/structure.py`). {{ DEVSIM }}'s own cylindrical volume is 5/3 of
+it on the axis, which gave a plane junction too high a field there.
+
 Every well, ring and tap is a sum of implanted boxes. A box is a peak density times a depth
 profile and a lateral profile, {math:numref}`eq-hvj-implant`:
 
@@ -255,43 +259,42 @@ $$ (eq-hvj-perimeter)
 
 where
 
-- $C_p$ is the perimeter capacitance, in fF/µm of edge;
-- $C_s$ is the capacitance of the whole section, in fF/µm of edge;
+- $C_p$ is the perimeter capacitance per length of edge, in fF/µm;
+- $C_s$ is the capacitance of the whole section per length of edge, in fF/µm;
 - $C_a$ is the area capacitance of the column at the symmetry plane, in fF/µm²;
-- $x_e$ is the distance of the drawn well edge from the symmetry plane, 8 µm.
+- $x_e$ is the distance of the drawn well edge from the symmetry plane (8 µm), in µm.
 
 No current flows in reverse bias, so the solve is Poisson's equation
-{math:numref}`eq-hvj-poisson` with the electrons at the well's potential and the holes at the
-substrate's. The capacitance is the change of the electron charge with the bias. The values
+{math:numref}`eq-hvj-poisson` alone. The electrons are at the well's potential and the holes at
+the substrate's. The capacitance is the change of the electron charge with the bias. The values
 are in {numref}`tab-hvj-edgecap`, under the process assumptions of {ref}`hvj-assumptions`.
 
 ~~~{table} Perimeter capacitance (fF/µm) of the well edges: the diode model and the family.
 :name: tab-hvj-edgecap
 
-| Well | Bias (V) | Model | A | A against model (%) | B | B against model (%) |
-|---|---|---|---|---|---|---|
-| N-well | 0 | {{ hvj_ec_nw_model_0 }} | {{ hvj_ec_nw_AL_0 }} | {{ hvj_ec_nw_AL_pct_0 }} | {{ hvj_ec_nw_BL_0 }} | {{ hvj_ec_nw_BL_pct_0 }} |
-| N-well | 1 | {{ hvj_ec_nw_model_1 }} | {{ hvj_ec_nw_AL_1 }} | {{ hvj_ec_nw_AL_pct_1 }} | {{ hvj_ec_nw_BL_1 }} | {{ hvj_ec_nw_BL_pct_1 }} |
-| N-well | 3 | {{ hvj_ec_nw_model_3 }} | {{ hvj_ec_nw_AL_3 }} | {{ hvj_ec_nw_AL_pct_3 }} | {{ hvj_ec_nw_BL_3 }} | {{ hvj_ec_nw_BL_pct_3 }} |
-| Deep N-well | 0 | {{ hvj_ec_dnw_model_0 }} | {{ hvj_ec_dnw_AL_0 }} | {{ hvj_ec_dnw_AL_pct_0 }} | {{ hvj_ec_dnw_BL_0 }} | {{ hvj_ec_dnw_BL_pct_0 }} |
-| Deep N-well | 1 | {{ hvj_ec_dnw_model_1 }} | {{ hvj_ec_dnw_AL_1 }} | {{ hvj_ec_dnw_AL_pct_1 }} | {{ hvj_ec_dnw_BL_1 }} | {{ hvj_ec_dnw_BL_pct_1 }} |
-| Deep N-well | 3 | {{ hvj_ec_dnw_model_3 }} | {{ hvj_ec_dnw_AL_3 }} | {{ hvj_ec_dnw_AL_pct_3 }} | {{ hvj_ec_dnw_BL_3 }} | {{ hvj_ec_dnw_BL_pct_3 }} |
+| Well | Bias (V) | Model | A | B |
+|---|---|---|---|---|
+| N-well | 0 | {{ hvj_ec_nw_model_0 }} | {{ hvj_ec_nw_AL_0 }} | {{ hvj_ec_nw_BL_0 }} |
+| N-well | 1 | {{ hvj_ec_nw_model_1 }} | {{ hvj_ec_nw_AL_1 }} | {{ hvj_ec_nw_BL_1 }} |
+| N-well | 3 | {{ hvj_ec_nw_model_3 }} | {{ hvj_ec_nw_AL_3 }} | {{ hvj_ec_nw_BL_3 }} |
+| Deep N-well | 0 | {{ hvj_ec_dnw_model_0 }} | {{ hvj_ec_dnw_AL_0 }} | {{ hvj_ec_dnw_BL_0 }} |
+| Deep N-well | 1 | {{ hvj_ec_dnw_model_1 }} | {{ hvj_ec_dnw_AL_1 }} | {{ hvj_ec_dnw_BL_1 }} |
+| Deep N-well | 3 | {{ hvj_ec_dnw_model_3 }} | {{ hvj_ec_dnw_AL_3 }} | {{ hvj_ec_dnw_BL_3 }} |
 ~~~
 
 The model's values are `cjsw`, `mjsw` and `php` of `diode_nw2ps_06v0`, and `cjp`, `mjsw` and
 `php` of `diode_dw2ps`. Its slow and fast corners scale the capacitance by 10 % each way.
 
-At 0 V the N-well with a generated P-well beside it (A) meets the model, and the N-well in
-bare substrate (B) has about 0.6 of it. Within this model A is therefore the better-supported
-assumption for an N-well with nothing else drawn beside it. Under both assumptions the
-family's capacitance falls faster with the bias than the model's.
+At 0 V the N-well with a P-well beside it (A) differs from the model by
+{{ hvj_ec_nw_AL_pct_0 }} %. The N-well in bare substrate (B) differs by
+{{ hvj_ec_nw_BL_pct_0 }} %, outside the model's corners. Within this model A is therefore the
+better-supported assumption for an N-well with nothing else drawn beside it. At 3 V the
+difference under A is {{ hvj_ec_nw_AL_pct_3 }} %: the family's capacitance falls faster with the
+bias than the model's.
 
-The deep N-well's value is the same under A and B, because its P-well stays 1.5 µm away. It
-includes the P silicon above the deep N-well between the contact ring and the well edge. The
-layout of the foundry's perimeter diode is unpublished, so that part may differ.
-
-The model is the foundry's fit. The PDK publishes no measured capacitance of these diodes: the
-reference curves of its model tests are the model's own output.
+The deep N-well's values under A and B differ by less than 1 % up to 3 V, because its P-well
+stays 1.5 µm away. They include the P silicon above the deep N-well between the contact ring
+and the well edge.
 
 (hvj-assumptions)=
 
@@ -331,6 +334,7 @@ An abrupt N⁺/P diode has a known answer. In the depletion approximation its fi
 triangle, the shape that the curves of {numref}`fig-hvj-integral` integrate over. The
 integral {math:numref}`eq-hvj-integral` over that triangle reaches 1 at one junction potential.
 The applied bias is that potential less the {term}`built-in potential`.
+
 {repo}`experiments/hv-junction/diode1d.py` solves the same diode in {{ DEVSIM }}. The two are
 compared in {numref}`tab-hvj-diodes`.
 
@@ -369,9 +373,34 @@ are the section of {numref}`fig-hvj-section` without ring or plate. Their values
 | abutting | 0.02 | 64-bit | 1 | {{ hvj_chk_abut_f0_02 }} |
 ~~~
 
-The prediction cases use two meshes. A case with a heavy P region within 1.5 µm of the well
-edge has 0.03 µm at the drawn edges. Every other case has 0.1 µm. A case whose generated
+The sections with a mesh line at the well's junction are in {numref}`tab-hvj-checks-junction`,
+with the corner of NT20. All have 64-bit floats and 3 V steps.
+
+~~~{table} Breakdown voltage of three prediction sections on further meshes.
+:name: tab-hvj-checks-junction
+
+| Section | Mesh at the edges (µm) | Mesh at the junction (µm) | Breakdown (V) |
+|---|---|---|---|
+| DT20, BL | 0.1 | none | {{ hvj_chk_deep_f0_1 }} |
+| DT20, BL | 0.1 | 0.02 | {{ hvj_chk_deep_j0_02 }} |
+| DT20, BL | 0.1 | 0.01 | {{ hvj_chk_deep_j0_01 }} |
+| NT20, BD | 0.1 | none | {{ hvj_chk_layer_f0_1 }} |
+| NT20, BD | 0.1 | 0.02 | {{ hvj_chk_layer_j0_02 }} |
+| NT20 corner, BL | 0.1 | none | {{ hvj_chk_corner_f0_1 }} |
+| NT20 corner, BL | 0.05 | none | {{ hvj_chk_corner_f0_05 }} |
+~~~
+
+The prediction cases use three meshes. An N-well with a heavy P region within 1.5 µm of its
+edge has 0.03 µm at the drawn edges. Every other case has 0.1 µm there. A deep N-well breaks
+down at the plane junction under it, so its mesh also has 0.02 µm at that depth.
+
+A case whose generated
 P-well abuts the N-well takes 1.5 V steps, and every other case 3 V steps.
+
+Each of these meshes gives a higher voltage than the next finer one. The difference is
+{{ hvj_mesh_abut_pct }} % at the abutting junction and {{ hvj_mesh_deep_pct }} % for the deep
+N-well. It is {{ hvj_mesh_layer_pct }} % for NT20 under BD and {{ hvj_mesh_corner_pct }} % for
+the corner of NT20. No value here is corrected for it.
 
 The records hold one section on one mesh with both steps. NT20 under AL and NW0 under BL are
 the same abutting junction. It breaks down at {{ hvj_NT20_AL_edge }} V with 1.5 V steps and at
@@ -388,32 +417,33 @@ cylindrical corner section, and the other columns are the straight edge. The rec
 more processes and shapes of each structure than the tables print.
 
 A value written `> V` is a sweep whose integral stayed below 1 up to V, the highest bias
-solved. The sweep ends at 60 V for a case with an abutting P-well and at 150 V otherwise.
+solved. The sweep ends at 60 V for a case whose generated P-well abuts the N-well and at 150 V
+otherwise.
 Each value comes from a curve like those of {numref}`fig-hvj-integral`.
 
-The main set has {{ hvj_n_cases }} cases. No record holds {{ hvj_n_absent }} of them with the
+The main set has {{ hvj_n_cases }} cases with {{ hvj_n_distinct }} different sections. Two cases
+with the same section are one simulation, so a copy's equal value is no second check.
+
+No record holds {{ hvj_n_absent }} of them with the
 present parameters; they print a dash. In {{ hvj_n_open }} more the solve stopped converging
 before the integral reached 1; they print `> V`.
 
-A sharp corner, one with a radius under 2 µm, is solved in 128-bit floats
-({repo}`experiments/hv-junction/predict.py`). In 64-bit floats its sweep stopped converging
-before the integral reached 1. In 128-bit floats it runs to breakdown. The corner of NC0
-breaks down at {{ hvj_NC0_BL_corner }} V under BL and at {{ hvj_NC0_BD_corner }} V under BD.
-
-The 64-bit sweep of that corner under BD stopped at {{ hvj_open_corner_v }} V with the
-integral at {{ hvj_open_corner_i }}. A straight line through its last step reaches 1 at
-{{ hvj_open_corner_extrapolated }} V, within 2 V of the 128-bit value.
+A sharp corner, one with a radius of 2 µm or less, is solved in 128-bit floats
+({repo}`experiments/hv-junction/predict.py`). The corner of NC0 breaks down at
+{{ hvj_NC0_BL_corner }} V under BL and at {{ hvj_NC0_BD_corner }} V under BD.
 
 ### Plain terminations
 
 NT structures have a bare termination of the named length between the well and the substrate
 tap. NC structures have a 20 µm termination and the named corner radius. Every other corner
-has a radius of 8 µm. A drawn radius under 1 µm is simulated at 1 µm.
+has a radius of 8 µm, except those of the capacitance wells CVN3 and CVNA3 (20 µm). NH
+structures have wells of another size.
 
-Some structures are copies or controls of another and have its section. A name ending in `b`
-or `c` is a further copy. A name ending in `L` has a wider lead, and NT20V lies in the 6 V
-gate-oxide area. NM1_6C0 is NM1_6 with sharp corners. The values are in
-{numref}`tab-hvj-bare`, and the corner values are plotted against the radius in
+Some structures are copies or controls of another and have its section. A name ending in `b`,
+`c` or `d` is a further copy. A name ending in `L` has a wider lead. The names with a `V` lie in
+the 6 V gate-oxide area, in whole or in part. NM1_6C0 is NM1_6 with sharp corners.
+
+The values are in {numref}`tab-hvj-bare`. The corner values are plotted against the radius in
 {numref}`fig-hvj-corners`.
 
 ~~~{table} Breakdown voltage (V) of the plain terminations.
@@ -497,7 +527,7 @@ distance.
 ```{figure} /_generated/hv-junction/pwell-distance-light.svg
 :figclass: only-light
 :name: fig-hvj-pwell-graph
-:alt: Breakdown voltage against the drawn P-well distance from 0 to 6 µm, for the straight edge and the corner of an N-well and of a deep N-well.
+:alt: Breakdown voltage against the drawn P-well distance: lines from 0 to 10 µm for the straight edge and the corner of an N-well, and one point each for a deep N-well at 1.5 µm.
 
 Breakdown voltage against the distance of a drawn P-well from the well edge, under assumption
 BL: the straight edge (solid) and the corner section (dashed) of an N-well and of a deep N-well
@@ -506,7 +536,7 @@ BL: the straight edge (solid) and the corner section (dashed) of an N-well and o
 
 ```{figure} /_generated/hv-junction/pwell-distance-dark.svg
 :figclass: only-dark
-:alt: Breakdown voltage against the drawn P-well distance from 0 to 6 µm, for the straight edge and the corner of an N-well and of a deep N-well.
+:alt: Breakdown voltage against the drawn P-well distance: lines from 0 to 10 µm for the straight edge and the corner of an N-well, and one point each for a deep N-well at 1.5 µm.
 
 Breakdown voltage against the distance of a drawn P-well from the well edge, under assumption
 BL: the straight edge (solid) and the corner section (dashed) of an N-well and of a deep N-well
@@ -609,7 +639,7 @@ plates are plotted against their length in {numref}`fig-hvj-plates-graph`.
 ```{figure} /_generated/hv-junction/plates-light.svg
 :figclass: only-light
 :name: fig-hvj-plates-graph
-:alt: Breakdown voltage against plate length from 0 to 12 µm, one pair of lines for each of Poly2, Metal1 and Metal2: the straight edge and the corner.
+:alt: Breakdown voltage against plate length from 0 to 15 µm, one pair of lines for each of Poly2, Metal1 and Metal2: the straight edge and the corner.
 
 Breakdown voltage against the reach of one field plate beyond the N-well edge, under assumption
 BL, by layer: the straight edge (solid) and the corner section (dashed). Length 0 is NT20
@@ -618,7 +648,7 @@ BL, by layer: the straight edge (solid) and the corner section (dashed). Length 
 
 ```{figure} /_generated/hv-junction/plates-dark.svg
 :figclass: only-dark
-:alt: Breakdown voltage against plate length from 0 to 12 µm, one pair of lines for each of Poly2, Metal1 and Metal2: the straight edge and the corner.
+:alt: Breakdown voltage against plate length from 0 to 15 µm, one pair of lines for each of Poly2, Metal1 and Metal2: the straight edge and the corner.
 
 Breakdown voltage against the reach of one field plate beyond the N-well edge, under assumption
 BL, by layer: the straight edge (solid) and the corner section (dashed). Length 0 is NT20
@@ -634,10 +664,42 @@ count and against the gap of a single ring in {numref}`fig-hvj-rings-graph`.
 A ring-sense structure (NR1S, NR4S) brings its first ring out to a pad. NR1S names the gap of
 its one ring. With that ring held at 0 V the well-to-ring gap alone carries the bias.
 
-The breakdown voltage of that connection is in {numref}`tab-hvj-p5`. It comes from a separate
-record. Its cases are never mixed with the floating-ring cases of {numref}`tab-hvj-rings`.
+That gap conducts before it breaks down. The depleted silicon between the two N regions lets
+electrons pass once the bias has lowered its potential barrier ({term}`punch-through`). The
+bias at which the well current reaches 0.1 nA per µm of edge is in {numref}`tab-hvj-p5i`. It is
+the voltage that a grounded ring holds.
 
-~~~{table} Breakdown voltage (V) of the ring-sense structures with the first ring held at 0 V.
+~~~{table} Bias (V) at which the well conducts 0.1 nA/µm to its first ring, held at 0 V.
+:name: tab-hvj-p5i
+
+| Structure | AL | BL | BD |
+|---|---|---|---|
+| NAR1S2 | {{ hvj_p5i_NAR1S2_AL_edge }} | {{ hvj_p5i_NAR1S2_BL_edge }} | {{ hvj_p5i_NAR1S2_BD_edge }} |
+| NAR1S3 | {{ hvj_p5i_NAR1S3_AL_edge }} | {{ hvj_p5i_NAR1S3_BL_edge }} | {{ hvj_p5i_NAR1S3_BD_edge }} |
+| NAR1S4 | {{ hvj_p5i_NAR1S4_AL_edge }} | {{ hvj_p5i_NAR1S4_BL_edge }} | {{ hvj_p5i_NAR1S4_BD_edge }} |
+| NAR1S5 | {{ hvj_p5i_NAR1S5_AL_edge }} | {{ hvj_p5i_NAR1S5_BL_edge }} | {{ hvj_p5i_NAR1S5_BD_edge }} |
+| NAR1S6p5 | {{ hvj_p5i_NAR1S6p5_AL_edge }} | {{ hvj_p5i_NAR1S6p5_BL_edge }} | {{ hvj_p5i_NAR1S6p5_BD_edge }} |
+| NAR1S8 | {{ hvj_p5i_NAR1S8_AL_edge }} | {{ hvj_p5i_NAR1S8_BL_edge }} | {{ hvj_p5i_NAR1S8_BD_edge }} |
+| NR1S2 | {{ hvj_p5i_NR1S2_AL_edge }} | {{ hvj_p5i_NR1S2_BL_edge }} | {{ hvj_p5i_NR1S2_BD_edge }} |
+| NR1S3 | {{ hvj_p5i_NR1S3_AL_edge }} | {{ hvj_p5i_NR1S3_BL_edge }} | {{ hvj_p5i_NR1S3_BD_edge }} |
+| NR1S4 | {{ hvj_p5i_NR1S4_AL_edge }} | {{ hvj_p5i_NR1S4_BL_edge }} | {{ hvj_p5i_NR1S4_BD_edge }} |
+| NR1S5 | {{ hvj_p5i_NR1S5_AL_edge }} | {{ hvj_p5i_NR1S5_BL_edge }} | {{ hvj_p5i_NR1S5_BD_edge }} |
+| NR1S5b | {{ hvj_p5i_NR1S5b_AL_edge }} | {{ hvj_p5i_NR1S5b_BL_edge }} | {{ hvj_p5i_NR1S5b_BD_edge }} |
+| NR1S6p5 | {{ hvj_p5i_NR1S6p5_AL_edge }} | {{ hvj_p5i_NR1S6p5_BL_edge }} | {{ hvj_p5i_NR1S6p5_BD_edge }} |
+| NR1S8 | {{ hvj_p5i_NR1S8_AL_edge }} | {{ hvj_p5i_NR1S8_BL_edge }} | {{ hvj_p5i_NR1S8_BD_edge }} |
+| NR4S | {{ hvj_p5i_NR4S_AL_edge }} | {{ hvj_p5i_NR4S_BL_edge }} | {{ hvj_p5i_NR4S_BD_edge }} |
+~~~
+
+A value written `> V` is a section that stays below that current up to V, where its ionisation
+integral reaches 1. The integral of {math:numref}`eq-hvj-integral` reaches 1 in every section at
+the bias in {numref}`tab-hvj-p5`. Where the gap conducts first, that bias is not a voltage the
+section holds.
+
+The grounded-ring cases come from a separate set of records. They are never mixed with the
+floating-ring cases of {numref}`tab-hvj-rings`. NAR structures are the same rings with a NAT
+layer beside them.
+
+~~~{table} Bias (V) at which the ionisation integral reaches 1, first ring held at 0 V.
 :name: tab-hvj-p5
 
 | Structure | AL | BL | BD |
@@ -828,7 +890,10 @@ breakdown voltage:
 
 - the bias at which the current is 100 times its low-bias trend;
 - the bias at which the integral {math:numref}`eq-hvj-integral` reaches 1 on Charon's potential;
-- the highest bias Charon solved.
+- the last bias of the sweep with impact ionisation.
+
+A second sweep without impact ionisation carries Charon's potential past that last bias, so the
+integral may reach 1 above it ({repo}`experiments/hv-junction/charon_run.py`).
 
 Charon's control-volume scheme takes the hole coefficient's low-field values at every field
 ({repo}`experiments/hv-junction/charon_deck.py`). The electron coefficient is that of
@@ -844,7 +909,7 @@ Their values are not predictions of the present family
 ~~~{table} Breakdown voltage (V) on the earlier doping family: DEVSIM against Charon.
 :name: tab-hvj-charon-first
 
-| Case | DEVSIM | Charon current | Charon integral | Charon last bias |
+| Case | DEVSIM | Charon current | Charon integral | Last bias with ionisation |
 |---|---|---|---|---|
 | NT20, A | {{ hvj_c1_NT20_A_edge_devsim }} | {{ hvj_c1_NT20_A_edge_current }} | {{ hvj_c1_NT20_A_edge_integral }} | {{ hvj_c1_NT20_A_edge_last }} |
 | NT20, B | {{ hvj_c1_NT20_B_edge_devsim }} | {{ hvj_c1_NT20_B_edge_current }} | {{ hvj_c1_NT20_B_edge_integral }} | {{ hvj_c1_NT20_B_edge_last }} |
@@ -860,7 +925,7 @@ trend.
 ~~~{table} Breakdown voltage (V) on the present doping family: DEVSIM against Charon.
 :name: tab-hvj-charon
 
-| Case | DEVSIM | Charon current | Charon integral | Charon last bias |
+| Case | DEVSIM | Charon current | Charon integral | Last bias with ionisation |
 |---|---|---|---|---|
 | NP4, BL | {{ hvj_c2_NP4_BL_edge_devsim }} | {{ hvj_c2_NP4_BL_edge_current }} | {{ hvj_c2_NP4_BL_edge_integral }} | {{ hvj_c2_NP4_BL_edge_last }} |
 | NT20, BD | {{ hvj_c2_NT20_BD_edge_devsim }} | {{ hvj_c2_NT20_BD_edge_current }} | {{ hvj_c2_NT20_BD_edge_integral }} | {{ hvj_c2_NT20_BD_edge_last }} |
@@ -873,10 +938,12 @@ trend.
 - **2D sections.** Each value is one radial section, with a corner as a cylinder about one
   axis ({numref}`fig-hvj-corners`). A cut corner's 135° vertices are in no section, so its
   value is an upper bound. A square corner is a 1 µm cylinder, narrower than its
-  {term}`depletion` region, so its value is a lower bound.
+  {term}`depletion` region. Its value is a lower bound where the well edge breaks down first.
+  Where a corner's value lies above its straight edge's, the straight edge limits the structure.
 - **The criterion.** The integral reaching 1 marks the onset of avalanche on DEVSIM's
   potential. The solve carries no avalanche current, so it gives no current-voltage curve
-  beyond that bias ({numref}`fig-hvj-integral`).
+  beyond that bias ({numref}`fig-hvj-integral`). A well beside a grounded ring conducts below it
+  by punch-through ({numref}`tab-hvj-p5i`).
 - **The absolute level.** The family's abutting junction lies {{ hvj_abut_pct }} % above the
   published typical value ({numref}`tab-hvj-anchors`). No correction is applied to any value.
 - **The doping.** The wells are a family set against published values, not measured profiles.
@@ -895,23 +962,34 @@ trend.
 
 ## Records
 
-Every run goes through {repo}`tools/sandbox-run` with a pinned image
-({repo}`experiments/hv-junction/run.py`). The records are under {repo}`results/hv-junction`.
-Each holds the commit, the image and the sha256 of every file of the experiment that its runs
-shared. The record writer {repo}`experiments/hv-junction/record.py` refuses runs whose pins
-differ. {repo}`experiments/hv-junction/README.md` gives the command of each record. The curves
-of {numref}`fig-hvj-integral` are read from the main record.
+The records are under {repo}`results/hv-junction`. {repo}`experiments/hv-junction/README.md`
+gives the command of each. The simulator runs go through {repo}`tools/sandbox-run` with a
+pinned image ({repo}`experiments/hv-junction/run.py`). Their records hold the image, the
+commits of the runs and the sha256 of the modules a run imports. The record writer
+{repo}`experiments/hv-junction/record.py` refuses runs whose modules or image differ.
 
-- **main** ({repo}`main.json <results/hv-junction/main.json>`) holds the first batch of the
-  main set: every structure under the main assumptions.
-- **rest**, **rest2**, **rest3** and **mem** hold the cases of the main set that an earlier
-  record lacks or holds with older parameters. A case takes the last of them that holds it.
-- **family** holds the doping family.
-- **p5** holds the ring-sense structures with the first ring at 0 V. It is never merged with
-  the others, because its cases carry the names of ordinary cases.
-- **checks** and **diodes** hold the cases of {ref}`hvj-checks`.
-- **capacitance** and **edgecap** hold the area and perimeter capacitances of {ref}`hvj-process`.
-- **charon-firstpass** and **charon** hold the cases of {ref}`hvj-charon`.
+The records **capacitance** and **edgecap** are computed outside the {term}`sandbox`. They hold the
+sha256 of the scripts they come from. {numref}`tab-hvj-records` lists what each record holds.
+
+~~~{table} The records of the experiment and what each holds.
+:name: tab-hvj-records
+
+| Record | Cases |
+|---|---|
+| main | the first batch of the main set; the curves of {numref}`fig-hvj-integral` are read from it |
+| rest, rest2, rest3, rest5, mem, gaps, sharp, ring128 | cases that an earlier record lacks or holds with older parameters |
+| big, bigx, big2, swap | the structures added later |
+| family, family3 | the doping family |
+| annulus, annulus128 | every corner section and every deep N-well, in place of the rows run with {{ DEVSIM }}'s own cylindrical volumes or a coarser mesh |
+| p5, p5b, p5c, p5d, p5e | the ring-sense structures with the first ring at 0 V |
+| checks, diodes | the cases of {ref}`hvj-checks` |
+| capacitance, edgecap | the area and perimeter capacitances of {ref}`hvj-process` |
+| charon-firstpass, charon | the cases of {ref}`hvj-charon` |
+~~~
+
+A case takes its row from the last record that holds it. The p5 records are never merged with
+the others, because their cases carry the names of ordinary cases. Within one of the later
+batches, cases with the same section ran once and each got a copy of the result.
 
 A case is printed only when its record row was run with the parameters that
 {repo}`experiments/hv-junction/predict.py` gives at this commit. Any other case prints a dash.

@@ -65,6 +65,8 @@ PREDICTION_RECORDS = (
     "swap",
     "family",
     "family3",
+    "annulus",
+    "annulus128",
 )
 #: The records of the ring-sense structures with ring 1 held at 0 V, a later one replacing an
 #: earlier one case by case; never merged with the prediction records.
@@ -81,7 +83,16 @@ MISSING = "—"
 
 #: The check cases of ``checks.py`` and the cases of the Charon cross-check.
 CHECKS = ("bare-f0.1-x128-v2", "bare-f0.1-f64-v2", "bare-f0.1-f64-v4", "bare-f0.1-f64-v5",
-          "bare-f0.05-f64-v4", "abut-f0.05", "abut-f0.03", "abut-f0.02")  # fmt: skip
+          "bare-f0.05-f64-v4", "abut-f0.05", "abut-f0.03", "abut-f0.02",
+          "deep-f0.1", "deep-j0.02", "deep-j0.01", "layer-f0.1", "layer-j0.02",
+          "corner-f0.1", "corner-f0.05")  # fmt: skip
+#: The check cases on predict.py's mesh and on the next finer one, per kind of section.
+MESH_PAIRS = {
+    "abut": ("abut-f0.03", "abut-f0.02"),
+    "deep": ("deep-j0.02", "deep-j0.01"),
+    "layer": ("layer-f0.1", "layer-j0.02"),
+    "corner": ("corner-f0.1", "corner-f0.05"),
+}
 DIODES = {"1e+15": 1e15, "1e+16": 1e16, "1e+17": 1e17}
 #: diode1d.py's donor doping of the N+ side (cm^-3), dd.py's intrinsic density (cm^-3) and
 #: thermal voltage at 300 K (V): the built-in potential of its diodes.
@@ -116,10 +127,6 @@ LAYER_SHIFTS_UM = {"m100": -1.0, "m025": -0.25, "p025": 0.25, "p100": 1.0}
 #: The same section and mesh with two bias steps (1.5 V and 3 V): an abutting P-well, generated
 #: (AL) and drawn at no distance (BL).
 STEP_PAIR = ("NT20|AL|edge", "NW0|BL|edge")
-#: A sharp-corner case. Its 64-bit sweep in ``main`` stopped converging before the integral
-#: reached 1; its 128-bit sweep in a later record runs to breakdown.
-OPEN_CORNER = "NC0|BD|corner"
-
 STYLE = {
     "size_in": (6.4, 4.4),
     "section_in": (6.4, 3.6),
@@ -232,6 +239,25 @@ def shown(row: dict | None) -> str:
     return f"{row['bv_v']:.1f}"
 
 
+def conducts(row: dict | None) -> str:
+    """The bias at which the well current of a case of the ``p5`` set reaches
+    :data:`CONDUCTION_A_CM`, interpolated on the logarithm of the current, to one decimal;
+    ``> V`` with the bias at which the integral reaches 1 (or the highest solved) when the
+    current stays below it up to there; a dash when the case has no result."""
+    if row is None:
+        return MISSING
+    amps = np.maximum(np.abs(np.array(row["i_well"])), 1e-30)
+    above = np.nonzero(amps >= CONDUCTION_A_CM)[0]
+    end = row["reached_v"] if row["bv_v"] is None else row["bv_v"]
+    if len(above) == 0 or row["v"][above[0]] > end:
+        return f"> {end:.1f}"
+    k = int(above[0])
+    if k == 0:
+        raise ValueError("the section conducts at 0 V")
+    logs = np.log(amps[k - 1 : k + 1])
+    return f"{np.interp(np.log(CONDUCTION_A_CM), logs, row['v'][k - 1 : k + 1]):.1f}"
+
+
 def rows(struct: dict[str, dict] | None = None) -> list[str]:
     """The table rows: each structure, a gated one once per gate connection (``@g0`` held at
     0 V, ``@gw`` tied to the well)."""
@@ -272,7 +298,10 @@ FAMILY_COLUMNS = {
     "family-other": (("BLq", "edge"), ("BLq3", "edge"), ("AL", "edge"), ("ALhi", "edge")),
 }
 #: The ``:name:`` of each table on the page.
-TABLE_NAMES = {name: f"tab-hvj-{name}" for name in (*COLUMNS, *FAMILY_COLUMNS, "p5")}
+TABLE_NAMES = {name: f"tab-hvj-{name}" for name in (*COLUMNS, *FAMILY_COLUMNS, "p5i", "p5")}
+#: The well current per length of edge (A/cm) at which a grounded-ring section counts as
+#: conducting: 0.1 nA per µm.
+CONDUCTION_A_CM = 1e-6
 
 
 def key(case: str) -> str:
@@ -280,9 +309,10 @@ def key(case: str) -> str:
     return "hvj_" + re.sub(r"[^0-9A-Za-z]", "_", case)
 
 
-def p5_key(case: str) -> str:
-    """The substitution key of a case of the ``p5`` record."""
-    return "hvj_p5_" + key(case)[len("hvj_") :]
+def p5_key(case: str, table: str = "p5") -> str:
+    """The substitution key of a case of the ``p5`` record in the table ``p5`` (the breakdown
+    voltage) or ``p5i`` (the bias at which the gap conducts)."""
+    return f"hvj_{table}_" + key(case)[len("hvj_") :]
 
 
 def p5_structures() -> list[str]:
@@ -299,11 +329,11 @@ def table(name: str) -> str:
     """The Markdown rows of the table ``name`` (a key of :data:`COLUMNS` or
     :data:`FAMILY_COLUMNS`), as the page holds them: a header, then one row per structure with
     a substitution per value."""
-    if name == "p5":
+    if name in ("p5", "p5i"):
         procs = _predict().P5_PROCESSES
         lines = ["| Structure | " + " | ".join(procs) + " |", "|" + "---|" * (len(procs) + 1)]
         for row in p5_structures():
-            cells = [f"{{{{ {p5_key(f'{row}|{p}|edge')} }}}}" for p in procs]
+            cells = [f"{{{{ {p5_key(f'{row}|{p}|edge', name)} }}}}" for p in procs]
             lines.append(f"| {row} | " + " | ".join(cells) + " |")
         return "\n".join(lines)
     if name in FAMILY_COLUMNS:
@@ -403,19 +433,6 @@ def well_anchors() -> dict[str, float]:
     return out
 
 
-def open_corner(root: Path = ROOT) -> dict[str, float] | None:
-    """The end of the superseded 64-bit sweep of :data:`OPEN_CORNER` in the ``main`` record:
-    ``v`` the last bias solved, ``i`` the integral there, ``slope`` its rise per volt over the
-    last step, and ``extrapolated`` the bias at which that straight line reaches 1. None when
-    ``main`` has no such row or the row broke down."""
-    row = records(root).get("main", {}).get("cases", {}).get(OPEN_CORNER)
-    if row is None or row["bv_v"] is not None or len(row["v"]) < 2:
-        return None
-    (v0, v1), (i0, i1) = row["v"][-2:], row["i_n"][-2:]
-    slope = (i1 - i0) / (v1 - v0)
-    return {"v": v1, "i": i1, "slope": slope, "extrapolated": v1 + (1 - i1) / slope}
-
-
 def _two(v: float | None) -> str:
     return MISSING if v is None else f"{v:.2f}"
 
@@ -426,8 +443,10 @@ def substitutions(root: Path = ROOT) -> dict[str, str]:
     ``hvj_<case>`` (:func:`key`) is :func:`shown` of each current case and ``hvj_p5_<case>`` that
     of each case of the ``p5`` set; ``hvj_n_cases`` counts the cases of the ``main`` set,
     ``hvj_n_absent`` those of them no record holds with the present parameters and ``hvj_n_open``
-    those whose integral stayed below 1; ``hvj_open_corner_<name>`` are :func:`open_corner`;
-    ``hvj_chk_<name>`` is a check case's breakdown voltage; ``hvj_diode_<doping>`` the 1D
+    those whose integral stayed below 1, and ``hvj_n_distinct`` the different sections among the
+    cases; ``hvj_p5i_<case>`` is :func:`conducts` of each case of the ``p5`` set;
+    ``hvj_chk_<name>`` is a check case's breakdown voltage and ``hvj_mesh_<kind>_pct`` how far the
+    prediction mesh lies above the next finer one (:data:`MESH_PAIRS`); ``hvj_diode_<doping>`` the 1D
     diode's, ``hvj_diode_<doping>_analytic`` the triangular-field value, ``_vbi`` the built-in
     potential and ``_applied`` their difference; ``hvj_c1_<case>_<field>`` and
     ``hvj_c2_<case>_<field>`` the values of the two Charon records (:data:`CHARON_PREFIX`,
@@ -447,6 +466,10 @@ def substitutions(root: Path = ROOT) -> dict[str, str]:
     for name in CHECKS:
         row = checks.get(name)
         out["hvj_chk_" + re.sub(r"[^0-9A-Za-z]", "_", name)] = _two(row and row["bv_v"])
+    for name, (used, finer) in MESH_PAIRS.items():
+        a, b = checks.get(used), checks.get(finer)
+        out[f"hvj_mesh_{name}_pct"] = (
+            f"{100 * (a['bv_v'] / b['bv_v'] - 1):.1f}" if a and b else MISSING)  # fmt: skip
     diodes = recs.get("diodes", {}).get("diodes", {})
     for name, doping in DIODES.items():
         short = name.replace("+", "")
@@ -490,14 +513,13 @@ def substitutions(root: Path = ROOT) -> dict[str, str]:
     p5 = p5_cases(root)
     for case in p5_hashes():
         out[p5_key(case)] = shown(p5.get(case))
+        out[p5_key(case, "p5i")] = conducts(p5.get(case))
     main_set = _predict().main_cases()
     have = [c for c in main_set if c in got]
     out["hvj_n_cases"] = str(len(main_set))
+    out["hvj_n_distinct"] = str(len({current_hashes()[c] for c in main_set}))
     out["hvj_n_absent"] = str(len(main_set) - len(have))
     out["hvj_n_open"] = str(len([c for c in have if got[c]["bv_v"] is None]))
-    end = open_corner(root)
-    for name, digits in (("v", 1), ("i", 3), ("slope", 3), ("extrapolated", 0)):
-        out[f"hvj_open_corner_{name}"] = MISSING if end is None else f"{end[name]:.{digits}f}"
     return out
 
 
@@ -631,20 +653,41 @@ def _series(ax, pal, got, points, process, shape, colour, marker, label):
             gid=f"{label} {process} {shape}")  # fmt: skip
 
 
-def _is_copy(name: str) -> bool:
-    """Whether a structure is a copy or a control of another one: a name of a plate or ring
-    structure that ends in ``b``, ``L`` or ``C0`` after its size."""
-    return re.search(r"_\d+(p\d+)?(b|L|C0)$", name) is not None
+#: The structure the graphs vary one drawn dimension of, per well kind.
+BASE = {"nw": "NT20", "dnw": "DT20"}
+#: The keys of a structure that the simulated section does not depend on.
+UNSIMULATED = ("block", "dualgate", "half", "lead_w", "sense")
+
+
+def variants(kind: str, *keys: str) -> dict[str, dict]:
+    """``{name: structure}`` of the well's plain termination :data:`BASE` and of the structures
+    that differ from it in the drawn dimensions ``keys`` only, one per distinct section: a
+    second copy, a control with another lead and a structure with another corner are left out."""
+    struct = structures()
+    skip = {*keys, *UNSIMULATED}
+
+    def rest(st: dict) -> dict:
+        return {k: v for k, v in st.items() if k not in skip}
+
+    out, seen = {}, set()
+    base = BASE[kind]
+    for name in [base, *sorted(struct, key=lambda n: (len(n), n))]:
+        st = struct[name]
+        drawn = json.dumps([st[k] for k in keys], sort_keys=True)
+        if rest(st) == rest(struct[base]) and drawn not in seen:
+            seen.add(drawn)
+            out[name] = st
+    return out
 
 
 def pwell_points() -> dict[str, list[tuple[float, str]]]:
     """Per well kind, [(drawn P-well distance in µm, structure)] of the structures that differ
     from the plain 20 µm termination only by a drawn P-well."""
-    out = {"nw": [], "dnw": []}
-    for name, st in structures().items():
-        if group(name) in ("pwell", "deep") and st["pwell_gap"] is not None and not st["plates"]:
-            out[st["kind"]].append((st["pwell_gap"], name))
-    return {k: sorted(v) for k, v in out.items()}
+    return {
+        kind: sorted((st["pwell_gap"], name) for name, st in variants(kind, "pwell_gap").items()
+                     if st["pwell_gap"] is not None)
+        for kind in BASE
+    }  # fmt: skip
 
 
 def pwell_figure(palette: str, root: Path = ROOT):
@@ -670,10 +713,8 @@ def plate_points() -> dict[str, list[tuple[float, str]]]:
     """Per layer, [(plate length beyond the well edge in µm, structure)] of the N-wells with one
     plate tied to the well and nothing else drawn; length 0 is the plain termination NT20."""
     out = {"poly": [(0.0, "NT20")], "m1": [(0.0, "NT20")], "m2": [(0.0, "NT20")]}
-    for name, st in structures().items():
-        if _is_copy(name):
-            continue
-        if group(name) == "plates" and len(st["plates"]) == 1 and not st["gate"]:
+    for name, st in variants("nw", "plates", "term").items():
+        if len(st["plates"]) == 1:
             ((layer, length),) = st["plates"].items()
             out[layer].append((length, name))
     return {k: sorted(v) for k, v in out.items()}
@@ -702,13 +743,13 @@ def ring_points() -> dict[str, list[tuple[float, str]]]:
     """``count``: [(number of 2 µm rings, structure)] of the ring sets whose first gap is 2 µm,
     with NT20 at 0; ``gap``: [(gap in µm, structure)] of the single 2 µm rings."""
     count, gap = [(0.0, "NT20")], []
-    for name, st in structures().items():
+    for name, st in variants("nw", "rings", "term").items():
         rings = st["rings"]
-        if not rings or st["plates"] or {w for _, w in rings} != {2.0} or _is_copy(name):
+        if not rings or {w for _, w in rings} != {2.0}:
             continue
-        if len(rings) == 1 and not name.startswith("NR1S"):
+        if len(rings) == 1:
             gap.append((rings[0][0], name))
-        if rings[0][0] == 2.0 and not name.startswith("NR1S"):
+        if rings[0][0] == 2.0:
             count.append((float(len(rings)), name))
     return {"count": sorted(count), "gap": sorted(gap)}
 
@@ -737,13 +778,13 @@ def ring_figure(palette: str, root: Path = ROOT):
 
 def corner_points() -> dict[str, list[tuple[float, str]]]:
     """Per well kind, [(simulated corner radius in µm, structure)] of the corner structures
-    (NC, DC) and of the plain 20 µm terminations NT20 and DT20; a drawn radius below 2 µm is
+    (NC, DC) and of the plain 20 µm terminations NT20 and DT20; a drawn radius below it is
     simulated at ``predict.MIN_CORNER``."""
-    out = {"nw": [], "dnw": []}
-    for name, st in structures().items():
-        if re.fullmatch(r"[ND]C\d+|[ND]T20", name):
-            out[st["kind"]].append((max(st["corner"], _predict().MIN_CORNER), name))
-    return {k: sorted(v) for k, v in out.items()}
+    return {
+        kind: sorted((max(st["corner"], _predict().MIN_CORNER), name)
+                     for name, st in variants(kind, "corner").items())
+        for kind in BASE
+    }  # fmt: skip
 
 
 def corner_figure(palette: str, root: Path = ROOT):

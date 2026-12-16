@@ -13,8 +13,9 @@ dataset ({doc}`/_generated/results/index`). The SPICE reference rebuilds byte fo
 computer ({ref}`cross-host-determinism`). Work on {term}`Phase 2` (the {{ gplugins }} {{ DEVSIM }}
 plugin fix and the {term}`MOS capacitor <MOSCAP>`) is in progress.
 
-The committed {term}`TCAD` results are MOS capacitors only, for {term}`nfet_05v0` and
-{term}`pfet_05v0`. There is no MOSFET TCAD result. {numref}`fig-status-cv` draws both
+The committed {term}`TCAD` results are MOS capacitors, for {term}`nfet_05v0` and
+{term}`pfet_05v0`, and the {term}`breakdown voltages <breakdown voltage>` of well junctions
+({ref}`status-hv-junction`). There is no MOSFET TCAD result. {numref}`fig-status-cv` draws both
 devices at the minimum gate length.
 
 ```{figure} /_generated/explained/cv-overview-light.svg
@@ -59,6 +60,7 @@ page that explains it. The generated pages of every result are {doc}`/_generated
 | 1D calibration against the SPICE {term}`Cgg`–Vg | {repo}`results/tcad/calibration` | {doc}`/comparison/cv-agreement` |
 | Validation at the {term}`held-out geometries <held-out geometry>` | {repo}`results/tcad/validation` | {ref}`cv-agreement-validation` |
 | The 1D fit at the four other SPICE {term}`corners <corner>` | {repo}`results/tcad/corners` | {doc}`corners` |
+| Breakdown voltages of well edges | {repo}`results/hv-junction` | {doc}`/results/hv-junction` |
 ~~~
 
 ## The verdicts
@@ -99,6 +101,8 @@ C–V matches DEVSIM's within {{ lim_charon_nfet_devsim }} (nfet) and
 {{ lim_charon_pfet_devsim }} (pfet) ({doc}`charon`). No Charon {term}`job` of the
 results trees has run. No measured silicon data exists ({doc}`silicon-validation`). Planned work, each item
 with its issue, is on the {doc}`/roadmap`.
+
+(status-hv-junction)=
 
 ## The high-voltage junction study
 

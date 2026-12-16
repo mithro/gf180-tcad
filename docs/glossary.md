@@ -731,6 +731,12 @@ floating ring
   A ring of the well's doping around a junction, with no contact. It takes a potential between
   the two sides and divides the surface field into steps. See {ref}`hvj-results`.
 
+punch-through
+  Current between two n-type regions through the p-type silicon between them, once their
+  {term}`depletion` regions meet and a further bias lowers the barrier that holds the
+  {term}`electrons <electron>` back ({ref}`Sze and Ng 2006, ch. 2 <lit-sze>`). See
+  {ref}`hvj-results`.
+
 fixed oxide charge
   Positive charge held in the oxide at the silicon surface, here a sheet density in cm⁻² on
   the surface nodes of the silicon. See {ref}`hvj-method`.
