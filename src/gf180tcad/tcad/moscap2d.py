@@ -413,9 +413,10 @@ def simulate(
     there: each point is one ``sweep_cv`` call that starts from the exact state the previous
     point left (its potential and gate bias). DEVSIM keeps solver state across solves that this
     hand-off of node values does not carry, so a QS sweep agrees with one ``sweep_cv`` call
-    within round-off (2e-13 measured), and a resumed sweep keeps its saved points exactly and
-    agrees with an uninterrupted one byte for byte for AC and within round-off for QS (about
-    1e-13). An AC point's drift-diffusion solve starts its circuit unknowns afresh, so the AC
+    within round-off (2e-13 measured). A resumed sweep keeps its saved points exactly and agrees
+    with an uninterrupted one byte for byte for AC, and for QS within the solver's relative
+    tolerance (:data:`gf180tcad.tcad.moscap1d.REL_TOL`): a resumed QS point is not at round-off
+    (3.6e-11 measured; issue #234). An AC point's drift-diffusion solve starts its circuit unknowns afresh, so the AC
     agrees with one ``sweep_cv`` call within the solver tolerance.
     """
     from gplugins.devsim import sweep_cv

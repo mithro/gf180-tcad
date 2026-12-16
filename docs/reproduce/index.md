@@ -1239,6 +1239,39 @@ No data changed. The evidence ran at commit `6ec178d`:
 - The other folders were not rerun. The change alters how a job logs and handles an unreadable
   memory file, and nothing a job computes.
 
+**The resume bound in the 2D C-V docstring ([issue #234](https://github.com/mithro/gf180-tcad/issues/234)).**
+The docstring of {py:func}`gf180tcad.tcad.moscap2d.simulate` said a resumed QS sweep agrees
+with an uninterrupted one within round-off. It states the solver's relative {term}`tolerance` instead
+({py:data}`~gf180tcad.tcad.moscap1d.REL_TOL`), as #234 measured. The change is to text only,
+but every writer imports the module, so every writer's hash moved.
+
+The folders were not regenerated: {repo}`tools/restamp-tcad-provenance` set each
+`generator_sha256`. The hashes before and after are in {numref}`tab-restamp-resume-bound`.
+
+~~~{table} The generator hashes before and after the restamp for the resume bound in the 2D C-V docstring.
+:name: tab-restamp-resume-bound
+
+| results folder | writer | before | after |
+|---|---|---|---|
+| {repo}`results/tcad/moscap1d` | {py:mod}`gf180tcad.tcad.__main__` | `7480a256909697612e88bb358f2f0fcc88bd9c6cb35548aa533d62c7fabea83a` | `d2aff5fd3b2aaba36c7618d935a289ece4afcdae5eb8fb36f5260bbd4a9e264c` |
+| {repo}`results/tcad/moscap2d` | {py:mod}`gf180tcad.tcad.__main__` | `7480a256909697612e88bb358f2f0fcc88bd9c6cb35548aa533d62c7fabea83a` | `d2aff5fd3b2aaba36c7618d935a289ece4afcdae5eb8fb36f5260bbd4a9e264c` |
+| {repo}`results/tcad/meshconv` | {py:mod}`gf180tcad.tcad.__main__` | `7480a256909697612e88bb358f2f0fcc88bd9c6cb35548aa533d62c7fabea83a` | `d2aff5fd3b2aaba36c7618d935a289ece4afcdae5eb8fb36f5260bbd4a9e264c` |
+| {repo}`results/tcad/calibration` | {py:mod}`gf180tcad.calibrate.__main__` | `ecd5a5e1ad2e4751c2234ae1feb52ac2da86597c22ead27e96a9943637908397` | `e5c14ac3f6dc8b66d589c7d6b2ee86b4bc994c92cf15f63bdbda93aa42488baf` |
+| {repo}`results/tcad/validation` | {py:mod}`gf180tcad.calibrate.__main__` | `ecd5a5e1ad2e4751c2234ae1feb52ac2da86597c22ead27e96a9943637908397` | `e5c14ac3f6dc8b66d589c7d6b2ee86b4bc994c92cf15f63bdbda93aa42488baf` |
+| {repo}`results/tcad/corners` | {py:mod}`gf180tcad.calibrate.corners` | `4cdeccd88fa0e996a95ec691dac4aa9095ca6520e8a2e2d22e80ed1777e752ca` | `989c59e64962e3173f6846f4791441bbad6bb6e06539bb43b4af17bcc50f06fc` |
+| {repo}`results/tcad/edgefit` | {py:mod}`gf180tcad.calibrate.edge` | `a18a56ee7c9325c0b6403acbba2409721fbfb0482b2e960ff21340d601585f54` | `ff3ffbbd885a4dcbedd1051a4ba3a4969ff9f65a715cbbf9951fa3c09f9a78e1` |
+| {repo}`results/tcad/meshes/stable` | {py:mod}`gf180tcad.meshcut.__main__` | `aa36671ca0c0430f8706eea3684f68fb727c359dc1401f8b66d68920820e72b5` | `db5a60ff1474691a78e7c9c5ed3abf02bcc9fa28993c5448ff7dfc5974c6a7ef` |
+~~~
+
+No data changed. The evidence ran at commit `96f4b78`:
+
+- The jobs of the `crosscheck-tcad` subset were rerun on the project's host by `make reproduce-quick`.
+  Their 26 files are byte-identical to the committed ones, including
+  {repo}`results/tcad/moscap1d/provenance.json` and {repo}`results/tcad/meshes/stable/provenance.json`.
+- The cell-mesh record was rewritten by {repo}`tools/gmsh-cell-mesh` (`record`). Only the hash
+  of {repo}`src/gf180tcad/tcad/moscap2d.py` changed.
+- The other folders were not rerun. The change is to a docstring, and nothing a job computes.
+
 (cross-host-determinism)=
 
 ## The same bytes on another computer

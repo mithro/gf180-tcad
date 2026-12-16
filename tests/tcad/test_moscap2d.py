@@ -495,11 +495,16 @@ def test_byte_identical(tmp_path):
 def test_split_and_resumed_jobs_are_byte_identical(tmp_path):
     """The production job split into a QS job and an AC job (run in parallel on one scratch dir)
     and a combine job gives the job files of the one-job run byte for byte. With both sweeps cut
-    off after their 2nd point and resumed: the AC and the mesh are byte-identical, and the QS
-    agrees within 1e-12. DEVSIM keeps solver state across solves that a hand-off of the node
-    values does not carry, so a resumed QS point moves at round-off (about 1e-13). For the same
-    reason the per-point QS sweep equals one sweep_cv call within 1e-12 (2e-13 measured), and
-    the AC (each point's circuit unknowns start afresh) within the solver tolerance
+    off after their 2nd point and resumed: the AC and the mesh are byte-identical, the QS points
+    before the cut-off are exact, and the QS agrees within the solver's relative tolerance
+    (:data:`gf180tcad.tcad.moscap1d.REL_TOL`), the bound the limitations page states. DEVSIM
+    keeps solver state across solves that a hand-off of the node values does not carry, so a
+    resumed QS point can move by up to that tolerance: 3.6e-11 was measured on a sweep resumed
+    after every point, and the round-off acceptances can differ between the two runs (#234);
+    on this case 4.35e-13 was measured, with the same acceptances. The other sweep settings of
+    the meta are equal.
+    The per-point QS sweep equals one sweep_cv call within 1e-12 (2e-13 measured), and the AC
+    (each point's circuit unknowns start afresh) within the solver tolerance
     (tests/tcad/moscap2d_split_driver.py, a coarse Lmin cell).
     """
     out = tmp_path / "out"
@@ -535,7 +540,7 @@ def test_split_and_resumed_jobs_are_byte_identical(tmp_path):
     for k in ("c_per_area", "cgg_per_um"):
         assert list(res[k])[:2] == list(cols[k])[:2]  # the points before the cut-off: exact
         for a, b in zip(res[k], cols[k], strict=True):
-            assert math.isclose(a, b, rel_tol=1e-12), (k, a, b)
+            assert math.isclose(a, b, rel_tol=moscap1d.REL_TOL), (k, a, b)
     meta = {s: json.loads((out / s / moscap2d.META_JSON).read_bytes()) for s in ("both", "resumed")}
     # each sweep of the cut-off job was resumed once; the meta's "resumed" counts that
     assert meta["resumed"]["resumed"] == {"qs": 1, "ac": 1}
@@ -543,9 +548,11 @@ def test_split_and_resumed_jobs_are_byte_identical(tmp_path):
     assert {k: v for k, v in meta["resumed"].items() if k not in ("sweep", "resumed")} == {
         k: v for k, v in meta["both"].items() if k not in ("sweep", "resumed")
     }
-    for s in ("both", "resumed"):  # the same round-off points (their diagnostics may move)
-        meta[s] = [(r["index"], r["vg"]) for r in meta[s]["sweep"]["qs_roundoff_accepted"]]
-    assert meta["resumed"] == meta["both"]
+    # the sweep settings and fallback points are the same; only the round-off acceptances may
+    # differ (#234). The fallback points, like them, are per-run data: equal on this case.
+    settings = {s: {k: v for k, v in meta[s]["sweep"].items() if k != "qs_roundoff_accepted"}
+                for s in ("both", "resumed")}  # fmt: skip
+    assert settings["resumed"] == settings["both"]
     gx, _ = io.read_csv(out / "both" / moscap2d.CGX_CSV)
     mono = json.loads((out / "mono" / "mono.json").read_bytes())
     for a, b in zip(cols["cgg_per_um"], mono["qs"]["cgg"], strict=True):

@@ -371,6 +371,10 @@ bound, as a {term}`strict expected failure` at both lengths on the sensitivity a
   {py:data}`~gf180tcad.tcad.jobmem.BUDGET_FRACTION` (75 %) of the limit, after
   growth of {py:data}`~gf180tcad.tcad.jobmem.GROWTH_FRACTION` (20 %) of the limit, it restarts in a fresh
   process. That process resumes at the next point; `resumed` counts each restart.
+- **Two runs of one job can restart at different points.** The restart points depend on the
+  memory limit (`--mem`) and on the host's allocator. So `resumed` can differ between the runs.
+  Their QS values agree within the solver's relative tolerance
+  ([issue #234](https://github.com/mithro/gf180-tcad/issues/234)).
 
 The trimmed rerun ran all {{ lim_trim_points }} points of the calibrated nfet L = 2 µm cell in one
 process, with {{ lim_trim_restarts }} restarts. After each point's trim the resident memory was
