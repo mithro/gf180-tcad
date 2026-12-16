@@ -186,12 +186,14 @@ def _collected(args: list[str]) -> list[str]:
 # What the two test jobs and their steps may hold. A key outside these could narrow or skip the
 # run unseen (needs, defaults, env on the job or the pytest step, if, continue-on-error,
 # working-directory, shell). Widen them only for a key that cannot change which tests run.
-_TEST_JOB_KEYS = {"name", "runs-on", "timeout-minutes", "permissions", "strategy", "steps"}
+_TEST_JOB_KEYS = {"name", "runs-on", "timeout-minutes", "permissions", "env", "strategy", "steps"}
 _STEP_KEYS = {"name", "id", "uses", "with", "run", "timeout-minutes"}
 _PYTEST_STEP_ENV = {"lint-test": {"GH_TOKEN"}, "docs-tests": set()}
 _STRATEGY_KEYS = {"fail-fast", "max-parallel", "matrix"}
-# A test file or node id: no shell character can follow it into the step's script.
-_NODE = re.compile(r"^tests/[\w/.-]+\.py(::[\w\[\].-]+)*$")
+# A test file or node id: no shell character can follow it into the step's script. A
+# parametrize id in [...] may hold / . , + = @ % : ~ - as well; an id with a space or a
+# shell-active character cannot be named and is moved with its whole test function (#272).
+_NODE = re.compile(r"^tests/[\w/.-]+\.py(::[\w.-]+(\[[\w/.,+=@%:~-]*\])?)*$")
 _WIDEN = "widen the allowlist in tests/test_workflows.py only for a key that cannot drop tests"
 
 
@@ -223,13 +225,16 @@ def test_docs_tests_and_lint_test_run_the_whole_suite_once():
     that exists.
 
     Out of reach of this check: what ``make lint`` runs, a conftest.py that reads the CI
-    environment, and a deliberately disguised reference to GITHUB_ENV."""
+    environment, the code of any action a step ``uses``, and a deliberately disguised reference
+    to GITHUB_ENV. A job ``env`` is allowed: the file is scanned for the pytest variables."""
     text = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
     for word in ("PYTEST_ADDOPTS", "PYTEST_PLUGINS", "GITHUB_ENV"):
         assert word not in text, word
     ci = _ci()
     assert not {"defaults", "env"} & ci.keys(), list(ci)
     jobs = ci["jobs"]
+    # Any run line that mentions pytest counts, even an echo: a stricter match would miss a
+    # pytest invoked another way (python -m pytest, a script), which would run tests twice (#272).
     runs_pytest = {
         name: [st for st in job.get("steps", []) if "pytest" in str(st.get("run", ""))]
         for name, job in jobs.items()
