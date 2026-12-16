@@ -1155,6 +1155,44 @@ These folders were regenerated with their own commands, in this order:
    {repo}`experiments/meshconv-fitted`.
 5. The manifest of every results file, by `make manifest`.
 
+**The heap trim and self-restart of the 2D sweeps ([issue #233](https://github.com/mithro/gf180-tcad/issues/233)).**
+The change adds {py:mod}`gf180tcad.tcad.jobmem` and calls it from {py:mod}`gf180tcad.tcad.moscap2d` and
+{py:mod}`gf180tcad.tcad.__main__`. After each saved point of a 2D sweep it trims the heap and logs the
+memory. Near the limit it restarts the job, which resumes from its saved points. None of this computes a result,
+but every writer imports the changed modules, so every writer's hash moved.
+
+The folders were not regenerated: {repo}`tools/restamp-tcad-provenance` set each
+`generator_sha256`. The hashes before and after are in {numref}`tab-restamp-jobmem`.
+
+~~~{table} The generator hashes before and after the restamp for the heap trim and self-restart.
+:name: tab-restamp-jobmem
+
+| results folder | writer | before | after |
+|---|---|---|---|
+| {repo}`results/tcad/moscap1d` | {py:mod}`gf180tcad.tcad.__main__` | `055faaf25cee53deac4ebb40c1ed78d25c249e0a64c0d2a8f08b1bd6597394c9` | `8526f923a9b02d30160c30f017ea22576c70e8b589829bf0ee839f0ba0bfc284` |
+| {repo}`results/tcad/moscap2d` | {py:mod}`gf180tcad.tcad.__main__` | `055faaf25cee53deac4ebb40c1ed78d25c249e0a64c0d2a8f08b1bd6597394c9` | `8526f923a9b02d30160c30f017ea22576c70e8b589829bf0ee839f0ba0bfc284` |
+| {repo}`results/tcad/meshconv` | {py:mod}`gf180tcad.tcad.__main__` | `055faaf25cee53deac4ebb40c1ed78d25c249e0a64c0d2a8f08b1bd6597394c9` | `8526f923a9b02d30160c30f017ea22576c70e8b589829bf0ee839f0ba0bfc284` |
+| {repo}`results/tcad/calibration` | {py:mod}`gf180tcad.calibrate.__main__` | `21770cd5fbc277e212064a4236cecf78f942361002691c746b6cae26076be19a` | `c6e319ebf7f56b6d64a1df8a550319eee1e56339f8f5f4688a8803fab5e1f275` |
+| {repo}`results/tcad/validation` | {py:mod}`gf180tcad.calibrate.__main__` | `21770cd5fbc277e212064a4236cecf78f942361002691c746b6cae26076be19a` | `c6e319ebf7f56b6d64a1df8a550319eee1e56339f8f5f4688a8803fab5e1f275` |
+| {repo}`results/tcad/corners` | {py:mod}`gf180tcad.calibrate.corners` | `40d410358de4522b86685f14005f84096bf4f3a641879002604b7cd36c7ee6b9` | `f336f869575951203d6e73f9a854335804be346af6b51bbf4f57a36be8afbdd5` |
+| {repo}`results/tcad/edgefit` | {py:mod}`gf180tcad.calibrate.edge` | `8d4eb24ef0f20721bf4fff7a34d735ad7904e8b2a99b7621c2a97dba43e0a4ca` | `e953c884898f93004e8257a717d967c00fc7860b1becd1e81e837d3291000989` |
+| {repo}`results/tcad/meshes/stable` | {py:mod}`gf180tcad.meshcut.__main__` | `e36dfbd2fe7fe3af622f8b7de8ca14d4da733553029ff0b10c9eab57ec0bf33a` | `7acd88287831c802d73c34c2668426a2c4a5812fe86540da0aa3a375982a0f20` |
+~~~
+
+No data changed. The evidence ran at commit `e80e1d5`:
+
+- The jobs of the `crosscheck-tcad` subset were rerun on the project's host by `make reproduce-quick`.
+  Their 26 files are byte-identical to the committed ones, including
+  {repo}`results/tcad/moscap1d/provenance.json` and {repo}`results/tcad/meshes/stable/provenance.json`.
+- The cell-mesh record was rewritten by {repo}`tools/gmsh-cell-mesh` (`record`). Only the hashes of the
+  modules its probe loads changed; the mesh comparison is the same.
+- That subset has no 2D sweep, so no rerun covered the heap trim, which runs only after each
+  point of a 2D sweep. `malloc_trim` "attempts to release free memory from the heap"
+  ([malloc_trim(3)](https://man7.org/linux/man-pages/man3/malloc_trim.3.html)): memory no object in use holds.
+- The other folders were not rerun. A restart resumes from the saved points, as the committed
+  L = 2 µm cells were resumed after each kill at the memory cap. How far a resumed point can
+  differ from an uninterrupted sweep is issue #234.
+
 (cross-host-determinism)=
 
 ## The same bytes on another computer
