@@ -1,0 +1,17 @@
+{
+  "start_utc": "2026-12-16T22:59:53Z",
+  "end_utc": "2026-12-16T23:05:30Z",
+  "cpu_model": "AMD EPYC 7571",
+  "logical_cpus": 8,
+  "subset": "tests/crosscheck_tcad_subset.txt",
+  "subset_sha256": "71d840c6ae57d102314d49e1edb2cad8a11b01a3d565b22fd7ab3943ef2c3df3",
+  "jobs": [
+    "moscap1d/nfet_05v0/calibrated",
+    "moscap1d/pfet_05v0/calibrated",
+    "meshes/stable/nfet_05v0/calibrated",
+    "meshes/stable/pfet_05v0/calibrated"
+  ],
+  "files_compared": 26,
+  "result": "byte-identical to results/MANIFEST.sha256 (tcad/, the subset's jobs)",
+  "commit": "d8d4d3668346ccfa1a959060c87739a362d8ed6f"
+}
