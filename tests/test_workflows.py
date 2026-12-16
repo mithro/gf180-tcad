@@ -1,16 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
 """GitHub Actions hygiene: pinned actions, minimal permissions, timeouts, one uv version.
 
-Checked by line patterns (no YAML parser needed). ``image.yml`` grants ``packages: write`` to its
+Checked by line patterns, except the CI split of the test suite, which reads ci.yml with a YAML
+parser (issue #270). ``image.yml`` grants ``packages: write`` to its
 build-push job only, below the workflow-level ``contents: read``.
 """
 
 import re
+import shlex
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
@@ -163,40 +166,17 @@ def test_crosscheck_tcad_job():
     } <= paths  # fmt: skip
 
 
-def _pytest_args(job: str) -> list[str]:
-    """The words of ``job``'s ``uv run pytest`` command in ci.yml, a folded ``>-`` block."""
-    body = _jobs(_lines("ci.yml"))[job]
-    i = next(n for n, ln in enumerate(body) if ln.strip() == "- run: >-")
-    words = []
-    for ln in body[i + 1 :]:
-        if not ln.startswith("          "):
-            break
-        words += ln.split()
-    assert words[:3] == ["uv", "run", "pytest"], (job, words)
-    return words
+def _ci() -> dict:
+    """ci.yml, parsed. PyYAML reads ``on:`` as the boolean key True; nothing here reads it."""
+    return yaml.safe_load((WORKFLOWS / "ci.yml").read_text(encoding="utf-8"))
 
 
-def _matrix_tests() -> list[str]:
-    """The ``tests:`` entries of the docs-tests matrix in ci.yml, a block sequence of strings.
-    The matrix has no ``include`` or ``exclude``, which would add or drop a job unseen."""
-    body = _jobs(_lines("ci.yml"))["docs-tests"]
-    assert not [ln for ln in body if ln.strip().startswith(("include:", "exclude:"))]
-    i = body.index("      matrix:")
-    block = []
-    for ln in body[i + 1 :]:
-        if not ln.startswith("        "):
-            break
-        block.append(ln)
-    keys = [ln.strip() for ln in block if re.match(r"""^        ["']?[\w-]+["']?:""", ln)]
-    assert keys == ["tests:"], f"docs-tests matrix keys other than tests: {keys}"
-    i = body.index("        tests:")
-    out = []
-    for ln in body[i + 1 :]:
-        if not ln.startswith("          - "):
-            break
-        out.append(ln.removeprefix("          - "))
-    assert out, body
-    return out
+def _pytest_run(job: dict) -> list[str]:
+    """The words of ``job``'s one ``uv run pytest`` step."""
+    (run,) = [
+        st["run"] for st in job["steps"] if str(st.get("run", "")).startswith("uv run pytest")
+    ]
+    return shlex.split(run)
 
 
 def _collected(args: list[str]) -> list[str]:
@@ -212,26 +192,32 @@ def _collected(args: list[str]) -> list[str]:
 def test_docs_tests_and_lint_test_run_the_whole_suite_once():
     """CI splits the non-sandbox suite over lint-test and the docs-tests matrix (issue #267).
     Collected as each job runs it, the selections are the whole suite, each test once: no
-    test is dropped and none runs twice. Each docs-tests job runs its entry after the same
-    options, and lint-test leaves out exactly the files the entries name."""
-    lint = _pytest_args("lint-test")
-    docs = _pytest_args("docs-tests")
-    jobs = _jobs(_lines("ci.yml"))
-    for job in ("lint-test", "docs-tests"):  # nothing outside the run line narrows the run
-        body = jobs[job]
-        assert not [ln for ln in body if "PYTEST_ADDOPTS" in ln], job
-        assert not [ln for ln in body if re.match(r"^\s+(- )?if:", ln)], job
-        assert not [ln for ln in body if "continue-on-error" in ln], job
-    assert docs[-3:] == ["${{", "matrix.tests", "}}"], docs
-    for words in (lint, docs):
-        i = words.index("-m")
-        assert words[i + 1 : i + 3] == ['"not', 'sandbox"'], words
-    opts = ["uv", "run", "pytest", "-m", '"not', 'sandbox"', "-rs", "-v", "--durations=30"]
-    assert lint == [*opts, *[w for w in lint if w.startswith("--ignore=")]], lint
-    assert docs[:-3] == ["uv", "run", "pytest", "-m", '"not', 'sandbox"', "-rs", "-v",
-                         "--durations=30"], docs  # fmt: skip
-    entries = _matrix_tests()
-    ignored = [w for w in lint if w.startswith("--ignore=")]
+    test is dropped and none runs twice. ci.yml is read with a YAML parser (issue #270), so no
+    spelling of a key hides a condition, a filter or a matrix dimension: neither job nor any of
+    its steps has ``if`` or ``continue-on-error``, no ``env`` at any level sets
+    ``PYTEST_ADDOPTS``, the matrix has the one key ``tests``, and each pytest command is the
+    expected options followed by its selection."""
+    ci = _ci()
+    assert "PYTEST_ADDOPTS" not in (ci.get("env") or {})
+    jobs = ci["jobs"]
+    for name in ("lint-test", "docs-tests"):
+        job = jobs[name]
+        assert not {"if", "continue-on-error"} & job.keys(), name
+        assert "PYTEST_ADDOPTS" not in (job.get("env") or {}), name
+        for st in job["steps"]:
+            assert not {"if", "continue-on-error"} & st.keys(), (name, st)
+            assert "PYTEST_ADDOPTS" not in (st.get("env") or {}), (name, st)
+    opts = ["uv", "run", "pytest", "-m", "not sandbox", "-rs", "-v", "--durations=30"]
+    lint = _pytest_run(jobs["lint-test"])
+    ignored = lint[len(opts) :]
+    assert lint[: len(opts)] == opts and ignored, lint
+    assert all(w.startswith("--ignore=") for w in ignored), lint
+    docs_job = jobs["docs-tests"]
+    assert _pytest_run(docs_job) == [*opts, "${{", "matrix.tests", "}}"]
+    matrix = docs_job["strategy"]["matrix"]
+    assert list(matrix) == ["tests"], f"docs-tests matrix keys other than tests: {list(matrix)}"
+    entries = matrix["tests"]
+    assert entries and all(isinstance(e, str) for e in entries), entries
     files = {w.split("::")[0] for e in entries for w in e.split() if w.startswith("tests/")}
     assert {w.removeprefix("--ignore=") for w in ignored} == files
     parts = [_collected(ignored)] + [_collected(e.split()) for e in entries]
