@@ -360,13 +360,11 @@ bound, as a {term}`strict expected failure` at both lengths on the sensitivity a
   attempts in {numref}`tab-moscap2d-cell-times`. Their progress logs show the nfet restarting
   after points 44, 108 and 171, the pfet after 63, 120 and 189. Each restart followed a kill at
   the 16 GiB cap.
-- **The per-point memory growth is unresolved.** The L = 2 µm sweeps' memory grows with every
-  point ([issue #78](https://github.com/mithro/gf180-tcad/issues/78),
-  [issue #233](https://github.com/mithro/gf180-tcad/issues/233)). It is flat on the uniform stack (101k nodes, 30 biases: 1321 to 1331 MB) and in repeated
-  sweeps, so it is not in the per-point path as such; it appears on the source/drain cells. Two
-  hypotheses are open: something only the source/drain cell has (four contacts, the inter-layer
-  dielectric region), or memory-allocator fragmentation at large node counts. The resume
-  mechanism works around it; the cause is open (issue #59).
+- **The per-point memory growth is freed heap that the allocator kept.** Without a trim, the
+  L = 2 µm sweeps' memory grows with every point. With the trim after each point, a rerun of the
+  calibrated nfet L = 2 µm cell stayed flat, with no restart
+  ([issue #233](https://github.com/mithro/gf180-tcad/issues/233)). It matches the committed
+  curve within the resume difference of [issue #234](https://github.com/mithro/gf180-tcad/issues/234).
 - **A 2D sweep restarts itself before the memory limit.** After every saved point the job
   trims the heap and logs its memory ({py:mod}`gf180tcad.tcad.jobmem`). Past
   {py:data}`~gf180tcad.tcad.jobmem.BUDGET_FRACTION` (75 %) of the limit, after
