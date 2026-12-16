@@ -751,7 +751,7 @@ def memory_trim_root(roots: Roots = DEFAULT_ROOTS) -> Path:
 
 
 def memory_trim(roots: Roots = DEFAULT_ROOTS) -> dict:
-    """The record of the trimmed rerun of :data:`MEMORY_TRIM_DEVICE` :data:`MEMORY_TRIM_GID`
+    """The record of the trimmed rerun of ``MEMORY_TRIM_DEVICE`` ``MEMORY_TRIM_GID``
     (experiments/memory-trim/record.py): per QS point the resident memory and what the heap
     trim freed (MiB), the memory limit, the job's restarts (``resumed``) and the largest relative
     difference of its capacitances from the committed cell's."""
