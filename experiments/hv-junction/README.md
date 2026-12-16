@@ -67,9 +67,10 @@ uv run --locked python experiments/hv-junction/record.py $W/rest $W/rest-cases.j
 uv run --locked python experiments/hv-junction/batch.py $W/mem $W/mem-cases.json --jobs 8 --mem 24g
 uv run --locked python experiments/hv-junction/record.py $W/mem $W/mem-cases.json \
     results/hv-junction/mem.json --allow-missing
-# any other record: its cases with their present parameters, from the record itself. This holds
-# for rest2 to rest5, gaps, sharp, ring128, big, bigx, big2, swap, family3, annulus, annulus128
-# and p5b to p5e. The 128-bit cases (sharp, ring128, family3, annulus128) need --mem 24g.
+
+# any other record: those of its cases whose parameters are still the present ones, from the
+# record itself (annulus here). 128-bit cases ("extended" in the case file; all of annulus128)
+# need --mem 24g. A record whose rows are all superseded gives no case.
 uv run --locked python experiments/hv-junction/predict.py $W/annulus-cases.json record \
     results/hv-junction/annulus.json
 uv run --locked python experiments/hv-junction/batch.py $W/annulus $W/annulus-cases.json \
@@ -145,8 +146,9 @@ first doping family, against the `main.json` of commit 1b6e59f; that commit's ch
 its cases.
 
 A record also keeps the rows that a later change of the parameters superseded. `predict.py` at
-the record's commits gives their parameters. The corner rows of every record before `annulus`
-are superseded: they were solved with DEVSIM's own cylindrical node volumes, which are too large
+the record's commits gives their parameters. The corner rows and the deep N-well rows of
+every record before `annulus` are superseded. The deep N-wells had a mesh too coarse for their
+junction. The corners were solved with DEVSIM's own cylindrical node volumes, which are too large
 near the axis ([`structure.py`](structure.py), `annular_volumes`). Equal sections differed by up
 to 1.2 V among them.
 
