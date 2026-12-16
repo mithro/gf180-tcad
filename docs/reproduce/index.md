@@ -1195,7 +1195,8 @@ No data changed. The evidence ran at commit `e80e1d5`:
 
 **The memory readings logged one by one ([issue #252](https://github.com/mithro/gf180-tcad/issues/252)).**
 {py:func}`gf180tcad.tcad.jobmem.after_point` reads the heap trim, the resident memory and the
-memory limit each on its own. An unreadable file then loses only its own reading in the log line.
+memory limit each on its own, and counts a file it cannot read as unreadable. The limit is read
+on its own; the trim needs the resident memory, so it is unreadable when that is.
 It computes no result, but every writer imports the module, so every writer's hash moved.
 
 The folders were not regenerated: {repo}`tools/restamp-tcad-provenance` set each
@@ -1206,23 +1207,23 @@ The folders were not regenerated: {repo}`tools/restamp-tcad-provenance` set each
 
 | results folder | writer | before | after |
 |---|---|---|---|
-| {repo}`results/tcad/moscap1d` | {py:mod}`gf180tcad.tcad.__main__` | `8526f923a9b02d30160c30f017ea22576c70e8b589829bf0ee839f0ba0bfc284` | `6776ed9975263266da30e2df107b4b8c1fe5eefcb06392e21acdf9e0ebb1de62` |
-| {repo}`results/tcad/moscap2d` | {py:mod}`gf180tcad.tcad.__main__` | `8526f923a9b02d30160c30f017ea22576c70e8b589829bf0ee839f0ba0bfc284` | `6776ed9975263266da30e2df107b4b8c1fe5eefcb06392e21acdf9e0ebb1de62` |
-| {repo}`results/tcad/meshconv` | {py:mod}`gf180tcad.tcad.__main__` | `8526f923a9b02d30160c30f017ea22576c70e8b589829bf0ee839f0ba0bfc284` | `6776ed9975263266da30e2df107b4b8c1fe5eefcb06392e21acdf9e0ebb1de62` |
-| {repo}`results/tcad/calibration` | {py:mod}`gf180tcad.calibrate.__main__` | `c6e319ebf7f56b6d64a1df8a550319eee1e56339f8f5f4688a8803fab5e1f275` | `0c9333151364226015b30276fa15198f2d6d95137b6dbdb06f83cb5e7770fe11` |
-| {repo}`results/tcad/validation` | {py:mod}`gf180tcad.calibrate.__main__` | `c6e319ebf7f56b6d64a1df8a550319eee1e56339f8f5f4688a8803fab5e1f275` | `0c9333151364226015b30276fa15198f2d6d95137b6dbdb06f83cb5e7770fe11` |
-| {repo}`results/tcad/corners` | {py:mod}`gf180tcad.calibrate.corners` | `f336f869575951203d6e73f9a854335804be346af6b51bbf4f57a36be8afbdd5` | `70883d82134811a475b98fe5d536b4b2b58d99f6404e0d5cedfb0659051166a6` |
-| {repo}`results/tcad/edgefit` | {py:mod}`gf180tcad.calibrate.edge` | `e953c884898f93004e8257a717d967c00fc7860b1becd1e81e837d3291000989` | `855b3eca1769a737b7fd20cfb2e4ba73b6feb26a58d3273b5a5be85f6a9ab963` |
-| {repo}`results/tcad/meshes/stable` | {py:mod}`gf180tcad.meshcut.__main__` | `7acd88287831c802d73c34c2668426a2c4a5812fe86540da0aa3a375982a0f20` | `d0db525a87abcd3f98de146b9803481f58454f3dcc7b540fe1861c0e96534822` |
+| {repo}`results/tcad/moscap1d` | {py:mod}`gf180tcad.tcad.__main__` | `8526f923a9b02d30160c30f017ea22576c70e8b589829bf0ee839f0ba0bfc284` | `7480a256909697612e88bb358f2f0fcc88bd9c6cb35548aa533d62c7fabea83a` |
+| {repo}`results/tcad/moscap2d` | {py:mod}`gf180tcad.tcad.__main__` | `8526f923a9b02d30160c30f017ea22576c70e8b589829bf0ee839f0ba0bfc284` | `7480a256909697612e88bb358f2f0fcc88bd9c6cb35548aa533d62c7fabea83a` |
+| {repo}`results/tcad/meshconv` | {py:mod}`gf180tcad.tcad.__main__` | `8526f923a9b02d30160c30f017ea22576c70e8b589829bf0ee839f0ba0bfc284` | `7480a256909697612e88bb358f2f0fcc88bd9c6cb35548aa533d62c7fabea83a` |
+| {repo}`results/tcad/calibration` | {py:mod}`gf180tcad.calibrate.__main__` | `c6e319ebf7f56b6d64a1df8a550319eee1e56339f8f5f4688a8803fab5e1f275` | `ecd5a5e1ad2e4751c2234ae1feb52ac2da86597c22ead27e96a9943637908397` |
+| {repo}`results/tcad/validation` | {py:mod}`gf180tcad.calibrate.__main__` | `c6e319ebf7f56b6d64a1df8a550319eee1e56339f8f5f4688a8803fab5e1f275` | `ecd5a5e1ad2e4751c2234ae1feb52ac2da86597c22ead27e96a9943637908397` |
+| {repo}`results/tcad/corners` | {py:mod}`gf180tcad.calibrate.corners` | `f336f869575951203d6e73f9a854335804be346af6b51bbf4f57a36be8afbdd5` | `4cdeccd88fa0e996a95ec691dac4aa9095ca6520e8a2e2d22e80ed1777e752ca` |
+| {repo}`results/tcad/edgefit` | {py:mod}`gf180tcad.calibrate.edge` | `e953c884898f93004e8257a717d967c00fc7860b1becd1e81e837d3291000989` | `a18a56ee7c9325c0b6403acbba2409721fbfb0482b2e960ff21340d601585f54` |
+| {repo}`results/tcad/meshes/stable` | {py:mod}`gf180tcad.meshcut.__main__` | `7acd88287831c802d73c34c2668426a2c4a5812fe86540da0aa3a375982a0f20` | `aa36671ca0c0430f8706eea3684f68fb727c359dc1401f8b66d68920820e72b5` |
 ~~~
 
-No data changed. The evidence ran at commit `b3c79c7`:
+No data changed. The evidence ran at commit `6ec178d`:
 
 - The jobs of the `crosscheck-tcad` subset were rerun on the project's host by `make reproduce-quick`.
   Their 26 files are byte-identical to the committed ones, including
   {repo}`results/tcad/moscap1d/provenance.json` and {repo}`results/tcad/meshes/stable/provenance.json`.
-- The cell-mesh record was rewritten by {repo}`tools/gmsh-cell-mesh` (`record`). Only the hash
-  of {repo}`src/gf180tcad/tcad/jobmem.py` changed.
+- The cell-mesh record was rewritten by {repo}`tools/gmsh-cell-mesh` (`record`). Only the hashes
+  of {repo}`src/gf180tcad/tcad/jobmem.py` and {repo}`src/gf180tcad/tcad/__main__.py` changed.
 - The other folders were not rerun. The change alters how a job logs and handles an unreadable
   memory file, and nothing a job computes.
 
