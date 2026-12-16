@@ -174,14 +174,24 @@ def _pytest_args(job: str) -> list[str]:
     return words
 
 
+def _matrix_tests() -> list[str]:
+    """The ``tests:`` list of the docs-tests matrix in ci.yml, a one-line flow sequence."""
+    body = _jobs(_lines("ci.yml"))["docs-tests"]
+    (line,) = [ln.strip() for ln in body if ln.strip().startswith("tests: [")]
+    return [w.strip() for w in line.removeprefix("tests: [").removesuffix("]").split(",")]
+
+
 def test_docs_tests_runs_exactly_the_files_lint_test_ignores():
     """CI splits the non-sandbox suite over lint-test and docs-tests (issue #267): the files
-    lint-test leaves out with --ignore are the files docs-tests runs, so no test is dropped."""
+    lint-test leaves out with --ignore are the files of the docs-tests matrix, one job each,
+    and each job runs its matrix entry, so no test is dropped."""
     lint = _pytest_args("lint-test")
     docs = _pytest_args("docs-tests")
     ignored = {w.removeprefix("--ignore=") for w in lint if w.startswith("--ignore=")}
-    files = {w for w in docs if w.startswith("tests/")}
-    assert ignored and ignored == files
+    files = _matrix_tests()
+    assert len(files) == len(set(files))
+    assert ignored and ignored == set(files)
+    assert docs[-3:] == ["${{", "matrix.tests", "}}"], docs
     assert all((ROOT / f).is_file() for f in files)
     for words in (lint, docs):
         i = words.index("-m")
