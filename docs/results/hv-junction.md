@@ -390,9 +390,10 @@ with the corner of NT20. All have 64-bit floats and 3 V steps.
 | NT20 corner, BL | 0.05 | none | {{ hvj_chk_corner_f0_05 }} |
 ~~~
 
-The prediction cases use three meshes. The finest has 0.03 µm at the
-drawn edges. It is for an N-well with a P-well within 1.5 µm or a tap within 2 µm. Every other case has 0.1 µm there. A deep N-well breaks
-down at the plane junction under it, so its mesh also has 0.02 µm at that depth.
+The prediction cases use three meshes. The finest has 0.03 µm at the drawn edges. It is for
+an N-well with a P-well within 1.5 µm or a tap within 2 µm. Every other case has 0.1 µm there.
+A deep N-well breaks down at the plane junction under it, so its mesh also has 0.02 µm at that
+depth.
 
 A case whose generated
 P-well abuts the N-well takes 1.5 V steps, and every other case 3 V steps.
@@ -425,8 +426,11 @@ Each value comes from a curve like those of {numref}`fig-hvj-integral`.
 The main set has {{ hvj_n_cases }} cases with {{ hvj_n_distinct }} different sections. Cases with
 the same section repeat one simulation, so a copy's equal value is no second check.
 
-No record holds {{ hvj_n_absent }} of them: their
-solve fails when the oxide charge of BLq is switched on. No table prints those. In {{ hvj_n_open }} more the solve stopped converging
+No record holds {{ hvj_n_absent }} of them, and no
+table prints those. Three straight edges fail when the oxide charge of BLq is switched on. The
+run of the fourth, the corner of NR5_1p4 under BLq, was stopped by hand before breakdown.
+
+In {{ hvj_n_open }} more the solve stopped converging
 before the integral reached 1; they print `> V`.
 
 A sharp corner, one with a radius of 2 µm or less, is solved in 128-bit floats
