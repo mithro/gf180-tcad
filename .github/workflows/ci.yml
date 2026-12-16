@@ -22,7 +22,10 @@ jobs:
   lint-test:
     name: lint-test
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The job took 17 to 30 minutes on 2026-12-16 (runs 49807394719, 49850512772); run
+    # 49821450469 on main was cancelled at the old 30-minute limit. 60 leaves room for runner
+    # variation; --durations below names the slowest tests.
+    timeout-minutes: 60
     steps:
       # The submodule (third_party/gplugins) is checked out: tests/tcad/test_tcad_provenance.py
       # hashes its gplugins/devsim files and reads its commit for the TCAD provenance.json.
@@ -45,7 +48,7 @@ jobs:
           locale -a
       # GH_TOKEN: tests/test_submodule.py asks the GitHub API (gh) whether the third_party/gplugins
       # pin is on mithro/gplugins main.
-      - run: uv run pytest -m "not sandbox" -rs -v
+      - run: uv run pytest -m "not sandbox" -rs -v --durations=30
         env:
           GH_TOKEN: ${{ github.token }}
 
