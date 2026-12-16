@@ -181,6 +181,14 @@ def _matrix_tests() -> list[str]:
     The matrix has no ``include`` or ``exclude``, which would add or drop a job unseen."""
     body = _jobs(_lines("ci.yml"))["docs-tests"]
     assert not [ln for ln in body if ln.strip().startswith(("include:", "exclude:"))]
+    i = body.index("      matrix:")
+    block = []
+    for ln in body[i + 1 :]:
+        if not ln.startswith("        "):
+            break
+        block.append(ln)
+    keys = [ln.strip() for ln in block if re.match(r"^        [\w-]+:", ln)]
+    assert keys == ["tests:"], f"docs-tests matrix keys other than tests: {keys}"
     i = body.index("        tests:")
     out = []
     for ln in body[i + 1 :]:
@@ -212,6 +220,8 @@ def test_docs_tests_and_lint_test_run_the_whole_suite_once():
     for words in (lint, docs):
         i = words.index("-m")
         assert words[i + 1 : i + 3] == ['"not', 'sandbox"'], words
+    opts = ["uv", "run", "pytest", "-m", '"not', 'sandbox"', "-rs", "-v", "--durations=30"]
+    assert lint == [*opts, *[w for w in lint if w.startswith("--ignore=")]], lint
     assert docs[:-3] == ["uv", "run", "pytest", "-m", '"not', 'sandbox"', "-rs", "-v",
                          "--durations=30"], docs  # fmt: skip
     entries = _matrix_tests()
