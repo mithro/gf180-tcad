@@ -4,6 +4,7 @@ dark twins, drawn from the committed files, each embedded as a pair and cited on
 each showing the numbers its page states."""
 
 import ast
+import itertools
 import json
 import math
 import os
@@ -693,9 +694,10 @@ def check_memory_trim(fig):
     assert x == list(range(1, len(x) + 1))
     d.line("rss", x, [p["rss_mib"] / gib for p in rec["points"]], ax)
     d.line("trim freed", x, [p["trim_freed_mib"] / gib for p in rec["points"]], ax)
-    raw = _json("memory-trim", "nfet_05v0-w10p0_l2p00-untrimmed.json")
-    d.line("rss untrimmed", [p["point"] for p in raw["points"]],
-           [p["rss_mib"] / gib for p in raw["points"]], ax)  # fmt: skip
+    for n, name in enumerate(UNTRIMMED):
+        raw = _json("memory-trim", name)
+        d.line(f"rss untrimmed {n}", [p["point"] for p in raw["points"]],
+               [p["rss_mib"] / gib for p in raw["points"]], ax)  # fmt: skip
     d.hline("limit", rec["limit_mib"] / gib, ax)
     d.done()
 
@@ -728,6 +730,40 @@ def test_memory_trim_record_holds_the_rerun():
     assert manifest.verify_files(results / "memory-trim", results / "MANIFEST.sha256",
                                  "memory-trim/") == []  # fmt: skip
     assert max(p["rss_mib"] for p in rec["points"]) < rec["limit_mib"]
+
+
+# The untrimmed sweep's records (issue #281), in point order: the first run, then each segment
+# resumed from the saved state in a fresh process.
+UNTRIMMED = (
+    "nfet_05v0-w10p0_l2p00-untrimmed.json",
+    "nfet_05v0-w10p0_l2p00-untrimmed-from98.json",
+    "nfet_05v0-w10p0_l2p00-untrimmed-from172.json",
+)
+
+
+def test_untrimmed_segments_cover_the_sweep():
+    """The segments join point after point from 1 to the sweep's last; every segment built the
+    committed cell's mesh and ran untrimmed; each but the last was stopped at the limit (exit
+    137, its last reading within 1 GiB of it); the last finished (exit 0); the figure code reads
+    the same records in the same order."""
+    meta = _json("tcad", "moscap2d", "nfet_05v0", "calibrated", "w10p0_l2p00", "cv.meta.json")
+    segs = [_json("memory-trim", n) for n in UNTRIMMED]
+    assert [s["first_point"] for s in lf.memory_untrimmed_segments()] == [
+        s["first_point"] for s in segs
+    ]
+    assert segs[0]["first_point"] == 1
+    for prev, seg in itertools.pairwise(segs):
+        assert seg["first_point"] == prev["points"][-1]["point"] + 1
+    for seg in segs:
+        assert seg["node_count"] == meta["node_count"]
+        pts = [p["point"] for p in seg["points"]]
+        assert pts == list(range(seg["first_point"], seg["first_point"] + len(pts)))
+        assert seg["last_bias"]["point"] == pts[-1]
+    for seg in segs[:-1]:
+        assert seg["exit_status"] == 137 and seg["last_bias"]["point"] < seg["last_bias"]["of"]
+        assert seg["limit_mib"] - seg["points"][-1]["rss_mib"] < lf.STYLE["mib_per_gib"]
+    assert segs[-1]["exit_status"] == 0
+    assert segs[-1]["last_bias"]["point"] == segs[-1]["last_bias"]["of"]
 
 
 def test_untrimmed_record_ran_to_the_limit():

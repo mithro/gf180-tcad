@@ -388,28 +388,42 @@ The same sweep without the trim or the self-restart held {{ lim_untrimmed_rss_fi
 its first point and {{ lim_untrimmed_rss_last }} MiB after point {{ lim_untrimmed_points }}. The
 {term}`sandbox` then stopped it at the 16 GiB limit. Over those points, from −5 V to
 {{ lim_untrimmed_last_vg }} V, a straight line fitted by least squares rises
-{{ lim_untrimmed_growth }} MiB per point. The earlier untrimmed attempts above were killed sooner
-(issue #281). The record is
+{{ lim_untrimmed_growth }} MiB per point. The record is
 {repo}`results/memory-trim/nfet_05v0-w10p0_l2p00-untrimmed.json`, run by
 {repo}`experiments/memory-trim/untrimmed.py`.
+
+Resumed from its saved state in a fresh process, the sweep held {{ lim_untrimmed1_rss_first }} MiB
+after point {{ lim_untrimmed1_first }} and {{ lim_untrimmed1_rss_last }} MiB after point
+{{ lim_untrimmed1_last }} ({{ lim_untrimmed1_last_vg }} V). The limit stopped it again there. Over
+those points the fitted line rises {{ lim_untrimmed1_growth }} MiB per point.
+
+A second resume finished the sweep: {{ lim_untrimmed2_rss_first }} MiB after point {{ lim_untrimmed2_first }}, and
+{{ lim_untrimmed2_rss_last }} MiB after point {{ lim_untrimmed2_last }}
+({{ lim_untrimmed2_last_vg }} V), rising {{ lim_untrimmed2_growth }} MiB per point. The growth per
+point rises with the gate bias. The earlier untrimmed attempts above were killed sooner over the
+first points (issue #281). The records of the two resumes are
+{repo}`results/memory-trim/nfet_05v0-w10p0_l2p00-untrimmed-from98.json` and
+{repo}`results/memory-trim/nfet_05v0-w10p0_l2p00-untrimmed-from172.json`.
 
 ```{figure} /_generated/limitations/memory-trim-light.svg
 :name: fig-moscap2d-memory-trim
 :figclass: only-light
-:alt: Line chart of memory in GiB against the QS bias point. The resident memory after the trim runs flat at about 2.3 GiB from the first point to the last. The memory freed by the trim runs between one and four GiB. Without the trim the resident memory starts near 7.5 GiB and climbs, with a few drops of up to about 1 GiB, to about 16 GiB at point 97, where it ends. A dashed line marks the container limit at sixteen GiB.
+:alt: Line chart of memory in GiB against the QS bias point. The resident memory after the trim runs flat at about 2.3 GiB from the first point to the last. The memory freed by the trim runs between one and four GiB. Without the trim there are three rising lines, one per process: from near 7.5 GiB to about 16 GiB at point 97, with a few drops of up to about 1 GiB; from near 4 GiB at point 98 to about 16 GiB at point 171; and from near 4 GiB at point 172 to about 10 GiB at point 201. Each later line rises more steeply. A dashed line marks the container limit at sixteen GiB.
 
 The calibrated nfet L = 2 µm cell's QS sweep: the resident memory after each point with the
 heap trim and without it, and what the trim freed, against the point. The dashed line is the
-16 GiB container limit, where the sandbox stopped the untrimmed run.
+16 GiB container limit. The untrimmed sweep ran in three processes: the sandbox stopped the
+first two at the limit, and each next one resumed from the saved points.
 ```
 
 ```{figure} /_generated/limitations/memory-trim-dark.svg
 :figclass: only-dark
-:alt: Line chart of memory in GiB against the QS bias point. The resident memory after the trim runs flat at about 2.3 GiB from the first point to the last. The memory freed by the trim runs between one and four GiB. Without the trim the resident memory starts near 7.5 GiB and climbs, with a few drops of up to about 1 GiB, to about 16 GiB at point 97, where it ends. A dashed line marks the container limit at sixteen GiB.
+:alt: Line chart of memory in GiB against the QS bias point. The resident memory after the trim runs flat at about 2.3 GiB from the first point to the last. The memory freed by the trim runs between one and four GiB. Without the trim there are three rising lines, one per process: from near 7.5 GiB to about 16 GiB at point 97, with a few drops of up to about 1 GiB; from near 4 GiB at point 98 to about 16 GiB at point 171; and from near 4 GiB at point 172 to about 10 GiB at point 201. Each later line rises more steeply. A dashed line marks the container limit at sixteen GiB.
 
 The calibrated nfet L = 2 µm cell's QS sweep: the resident memory after each point with the
 heap trim and without it, and what the trim freed, against the point. The dashed line is the
-16 GiB container limit, where the sandbox stopped the untrimmed run.
+16 GiB container limit. The untrimmed sweep ran in three processes: the sandbox stopped the
+first two at the limit, and each next one resumed from the saved points.
 ```
 
 The start L = 2 µm cells have {{ lim_cell_nfet_start_w10p0_l2p00_nodes }} nodes (nfet) and
