@@ -11,9 +11,10 @@ compares it with the job's committed :data:`REFERENCE` median. It fails when eit
 
 The first comparison catches a sudden step. The second catches a slow drift, which moves the
 runs before along with the newest and so never shows in the first. When the suite grows on
-purpose, its pull request raises :data:`REFERENCE`, where review sees it; the first comparison
-then stays red until about 7 runs after the merge have replaced the slower runs in its newest
-median. When the suite gets faster, lowering :data:`REFERENCE` keeps the drift check as tight.
+purpose, its pull request raises :data:`REFERENCE`, where review sees it. The first comparison
+still fails from about the 4th to about the 16th run after the merge, until the slower runs fill
+most of the runs before. When the suite gets faster, lowering :data:`REFERENCE` keeps the drift
+check as tight.
 
 The defaults come from the 13 such runs of 2026-12-16 and 2026-12-17 (UTC). One run of
 docs-tests took 6.6 to 11.4 min. Put in the worst order for this check, the seven slowest of those

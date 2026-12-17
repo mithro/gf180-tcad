@@ -132,6 +132,7 @@ def test_a_slow_drift_fails_against_the_reference():
 def test_the_reference_is_the_median_of_the_measured_runs():
     assert ci_cost.REFERENCE["docs-tests"] == sorted(MEASURED)[6]
     assert ci_cost.REFERENCE["lint-test"] == sorted(MEASURED_LINT)[6]
+    assert set(ci_cost.REFERENCE) == set(ci_cost.SUITE_JOBS)
 
 
 def test_the_command_line_defaults_are_the_documented_ones():
@@ -142,9 +143,13 @@ def test_the_command_line_defaults_are_the_documented_ones():
     assert {k: getattr(a, k) for k in DEFAULTS} == DEFAULTS
 
 
-def test_runs_above_one_api_page_are_refused():
+def test_runs_above_one_api_page_are_refused(tmp_path, monkeypatch):
+    def no_api(*args):
+        raise AssertionError("the cap let a fetch start")
+
+    monkeypatch.setattr(ci_cost, "_gh", no_api)
     with pytest.raises(SystemExit):
-        ci_cost.main(["check", "--repo", "o/r", "--runs", "101"])
+        ci_cost.main(["fetch", "--repo", "o/r", "--runs", "101", "--out", str(tmp_path / "d")])
 
 
 def test_a_gh_failure_shows_gh_s_message(monkeypatch):
@@ -154,7 +159,6 @@ def test_a_gh_failure_shows_gh_s_message(monkeypatch):
     monkeypatch.setattr(ci_cost.subprocess, "run", lambda *a, **k: Done())
     with pytest.raises(RuntimeError, match="exited 1: HTTP 403: Resource not accessible"):
         ci_cost._gh("api", "x")
-    assert set(ci_cost.REFERENCE) == set(ci_cost.SUITE_JOBS)
 
 
 def test_a_job_without_a_reference_fails():
@@ -187,3 +191,17 @@ def test_fetch_drops_a_run_missing_a_suite_job(monkeypatch):
 
     monkeypatch.setattr(ci_cost, "_gh", gh)
     assert ci_cost.fetch("o/r", 1) == {"lint-test": [], "docs-tests": []}
+
+
+@pytest.mark.parametrize("slower", [1.6, 2.0])
+def test_after_a_raised_reference_the_window_check_fails_from_run_4_to_16(slower):
+    """A deliberate slowdown with REFERENCE raised to match: the window comparison fails from the
+    4th to the 16th run after the merge (as the module notes say), the reference one never."""
+    reference = {"docs-tests": 515.0 * slower}
+    red = []
+    for n in range(1, 25):
+        ts = [515.0] * 27 + [515.0 * slower] * n
+        (line,) = ci_cost.check({"docs-tests": ts}, **DEFAULTS, reference=reference)
+        if line.endswith("FAIL"):
+            red.append(n)
+    assert red == list(range(4, 17))
