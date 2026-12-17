@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from gf180tcad import hostrecord
+from gf180tcad import hostrecord, io
 
 ROOT = Path(__file__).resolve().parents[1]
 CPUINFO = (
@@ -296,12 +296,44 @@ MANIFEST = ROOT / "results" / "MANIFEST.sha256"
 
 
 def _device_tree(tmp_path: Path, kind: str) -> Path:
-    """A copy of the files a rerun of ``kind`` writes, from the committed tree."""
+    """The files a rerun of ``kind`` writes, from the committed tree; a provenance file the kind
+    compares in part (meshconv1d) as a rerun writes it, without the dropped entry."""
+    spec = hostrecord.RERUN_TREES[kind]
     tree = tmp_path / kind
-    for f in hostrecord.RERUN_TREES[kind].files:
+    for f in spec.files:
         (tree / f).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / "results" / "tcad" / SOURCE[kind] / f, tree / f)
+    if spec.provenance:
+        obj = json.loads((tree / "provenance.json").read_text("utf-8"))
+        node = obj
+        for key in spec.provenance_drop[:-1]:
+            node = node[key]
+        del node[spec.provenance_drop[-1]]
+        io.write_json(tree / "provenance.json", obj)
     return tree
+
+
+def test_meshconv1d_checks_the_provenance_without_the_2d_image(tmp_path):
+    """The 1D rerun's provenance file must equal the committed one without images.moscap2d: a
+    changed generator hash, or the committed file left whole, gives no record."""
+    for change in ("generator", "whole"):
+        tree = _device_tree(tmp_path / change, "meshconv1d")
+        prov = tree / "provenance.json"
+        if change == "whole":
+            shutil.copyfile(ROOT / "results" / "tcad" / "meshconv" / "provenance.json", prov)
+        else:
+            obj = json.loads(prov.read_text("utf-8"))
+            obj["generator_sha256"] = "0" * 64
+            io.write_json(prov, obj)
+        with pytest.raises(ValueError, match="provenance"):
+            hostrecord.calibration_record(
+                tree, against=MANIFEST, times={}, cpuinfo=CPUINFO, commit="c", kind="meshconv1d",
+            )  # fmt: skip
+
+
+def _extra(kind: str) -> tuple[str, ...]:
+    p = hostrecord.RERUN_TREES[kind].provenance
+    return (p,) if p else ()
 
 
 def _labels(kind: str) -> list[str]:
@@ -316,6 +348,14 @@ def test_the_kinds_follow_the_makefile():
     assert hostrecord.CORNER_FITS == corners.FIT_CORNERS
     make = (ROOT / "Makefile").read_text("utf-8")
     assert "foreach d,nfet_05v0 pfet_05v0,$(foreach c,ff ss fs sf,corner-fit-$(d)-$(c))" in make
+    corner_fit = (
+        "corner-fit-%:\n\t$(CORNERS) run --device $(word 1,$(subst -, ,$*)) "
+        "--corner $(word 2,$(subst -, ,$*)) \\\n\t\t--out results/tcad/corners\n"
+    )
+    assert corner_fit in make
+    summaries = "".join(f"\t$(CORNERS) summary --device {d} --out results/tcad/corners\n"
+                        for d in hostrecord.CALIBRATION_DEVICES)  # fmt: skip
+    assert f"tcad-corners: $(CORNER_FITS)\n{summaries}" in make
     for kind, target in (("calibration", "tcad-calibrate"), ("validation", "tcad-validate"),
                          ("meshconv1d", "tcad-meshconv")):  # fmt: skip
         body = make.split(f"\n{target}:", 1)[1].split("\n\n", 1)[0]
@@ -338,9 +378,10 @@ def test_calibration_record_of_the_committed_tree(tmp_path, kind):
     assert rec["cpu_model"] == "AMD EPYC 7571" and rec["logical_cpus"] == 2
     assert list(rec[spec.times_key]) == _labels(kind)
     checked = tree / spec.checked
-    assert rec["files_compared"] == sum(1 for p in checked.rglob("*") if p.is_file())
+    count = sum(1 for p in checked.rglob("*") if p.is_file()) + bool(spec.provenance)
+    assert rec["files_compared"] == count
     assert rec["files_compared"] == rec[f"manifest_{kind}"]["files"]
-    assert rec["result"].endswith(f"({spec.prefix})")
+    assert f"({spec.prefix})" in rec["result"]
 
 
 @pytest.mark.parametrize("kind", KINDS)
@@ -385,7 +426,7 @@ def test_committed_calibration_record_is_current(kind):
     assert list(rec[spec.times_key]) == _labels(kind)
     for d in rec[spec.times_key].values():
         assert d["start_utc"] <= d["end_utc"]
-    digest = hostrecord.calibration_manifest_digest(MANIFEST, spec.prefix)
+    digest = hostrecord.calibration_manifest_digest(MANIFEST, spec.prefix, _extra(kind))
     assert rec[f"manifest_{kind}"] == digest
     assert rec["files_compared"] == digest["files"]
 
@@ -473,5 +514,6 @@ def test_a_clean_rerun_writes_the_kinds_record(tmp_path, monkeypatch, no_runs, k
     assert hostrecord.main(args) == 0
     rec = json.loads(out.read_text("utf-8"))
     assert list(rec[spec.times_key]) == _labels(kind)
-    assert rec["result"].endswith(f"({spec.prefix})")
-    assert rec[f"manifest_{kind}"] == hostrecord.calibration_manifest_digest(MANIFEST, spec.prefix)
+    assert f"({spec.prefix})" in rec["result"]
+    want = hostrecord.calibration_manifest_digest(MANIFEST, spec.prefix, _extra(kind))
+    assert rec[f"manifest_{kind}"] == want

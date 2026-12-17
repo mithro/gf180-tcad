@@ -26,9 +26,11 @@ differs. ``--kind validation`` does the same for ``make tcad-validate``'s two 1D
 :repo:`results/host-validation.json` (:data:`VALIDATION_RECORD`). ``--kind corners`` (issue #287)
 reruns ``make tcad-corners``: the eight 1D corner fits, then each device's summary, and writes
 :repo:`results/host-corners.json`. ``--kind meshconv1d`` reruns the 1D half of ``make
-tcad-meshconv`` and writes :repo:`results/host-meshconv1d.json`; it compares the four files under
-``tcad/meshconv/moscap1d/`` only, because the tree's ``provenance.json`` also describes the 2D
-half, which it does not rerun. :data:`RERUN_TREES` lists each kind's steps and files.
+tcad-meshconv`` and writes :repo:`results/host-meshconv1d.json`. It compares the four files
+under ``tcad/meshconv/moscap1d/``, and the tree's ``provenance.json`` without its
+``images.moscap2d`` entry: that entry names the 2D half's image, which a 1D rerun does not know
+(issue #36, as ``tests/tcad/test_meshconv.py::test_meshconv_byte_identical`` does).
+:data:`RERUN_TREES` lists each kind's steps and files.
 
 The record holds the run's start and end (UTC), the CPU model and logical CPU count read from
 ``/proc/cpuinfo`` of the host that ran it, the concurrent jobs, the number of files compared, the
@@ -79,13 +81,17 @@ class RerunTree:
     """A 1D tree that a host record reruns: its ``make`` steps, one after the other, each a label
     and the ``python`` arguments before ``--out <scratch>``; the files they write, relative to the
     scratch tree; the folder of the scratch tree (``""`` for all of it) checked against the
-    manifest entries under ``prefix``; the record's key for the step times."""
+    manifest entries under ``prefix``; the record's key for the step times. A tree whose
+    provenance file lies outside ``prefix`` names it as ``provenance`` (its manifest key), compared
+    with the committed one once the key path ``provenance_drop`` is taken out of both."""
 
     prefix: str
     steps: tuple[tuple[str, tuple[str, ...]], ...]
     files: tuple[str, ...]
     checked: str = ""
     times_key: str = "devices"
+    provenance: str = ""
+    provenance_drop: tuple[str, ...] = ()
 
 
 def _per_device(subcommand: str, devices: tuple[str, ...]) -> tuple:
@@ -120,6 +126,8 @@ RERUN_TREES = {
         (*(f"moscap1d/{d}/{n}.json" for d in CALIBRATION_DEVICES for n in ("report", "selected")),
          "provenance.json"),
         checked="moscap1d",
+        provenance="tcad/meshconv/provenance.json",
+        provenance_drop=("images", "moscap2d"),
     ),
 }  # fmt: skip
 # Each kind's committed record, by kind (documented with :no-value:, host paths).
@@ -217,12 +225,14 @@ def tcad_quick_record(tree: Path, *, against: Path, subset: Path, start: str, en
     }
 
 
-def calibration_manifest_digest(against: Path, prefix: str = CALIBRATION_PREFIX) -> dict:
+def calibration_manifest_digest(against: Path, prefix: str = CALIBRATION_PREFIX,
+                                extra: tuple[str, ...] = ()) -> dict:  # fmt: skip
     """The manifest entries under ``prefix`` (a :class:`RerunTree`'s), counted and hashed (sha256
     of the sorted ``<sha256>  <path>`` lines): a new run or a restamp changes it, so a stale record
-    shows. The tree's ``provenance.json`` is among them when it lies under ``prefix``."""
+    shows. The tree's ``provenance.json`` is among them when it lies under ``prefix`` or is in
+    ``extra`` (a :class:`RerunTree`'s ``provenance``)."""
     want = manifest._load(against)
-    keys = sorted(k for k in want if k.startswith(prefix))
+    keys = sorted(k for k in want if k.startswith(prefix) or k in extra)
     text = "".join(f"{want[k]}  {k}\n" for k in keys)
     return {"files": len(keys), "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest()}
 
@@ -239,15 +249,43 @@ def calibration_record(tree: Path, *, against: Path, times: dict[str, tuple[str,
     if not checked.is_dir():
         raise ValueError(f"{checked}: the rerun wrote no {spec.checked or 'tree'} folder")
     files = check_tree(checked, against, prefix)
+    extra = (spec.provenance,) if spec.provenance else ()
+    if spec.provenance:
+        files += _check_provenance(Path(tree) / "provenance.json", against, spec)
     return {
         spec.times_key: {d: {"start_utc": s, "end_utc": e} for d, (s, e) in times.items()},
         "cpu_model": cpu_model(cpuinfo),
         "logical_cpus": sum(1 for ln in cpuinfo.splitlines() if ln.startswith("processor")),
         "files_compared": files,
-        "result": f"byte-identical to results/MANIFEST.sha256 ({prefix})",
-        f"manifest_{kind}": calibration_manifest_digest(against, prefix),
+        "result": f"byte-identical to results/MANIFEST.sha256 ({prefix})"
+        + (f"; {spec.provenance} without {'.'.join(spec.provenance_drop)}" if extra else ""),
+        f"manifest_{kind}": calibration_manifest_digest(against, prefix, extra),
         "commit": commit,
     }
+
+
+def _json_text(obj) -> str:
+    """The text :func:`gf180tcad.io.write_json` writes for ``obj`` (plain JSON values)."""
+    return json.dumps(obj, sort_keys=True, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+
+
+def _check_provenance(got: Path, against: Path, spec: RerunTree) -> int:
+    """1 when the rerun's provenance file ``got`` equals the committed one (checked against its
+    manifest entry) with ``spec.provenance_drop`` taken out; ValueError otherwise."""
+    committed = Path(against).parent / spec.provenance
+    want = manifest._load(against).get(spec.provenance)
+    if want is None or not committed.is_file() or manifest._digest(committed) != want:
+        raise ValueError(f"{committed}: missing or not its manifest entry")
+    obj = json.loads(committed.read_text("utf-8"))
+    node = obj
+    for key in spec.provenance_drop[:-1]:
+        node = node[key]
+    if node.pop(spec.provenance_drop[-1], None) is None:
+        raise ValueError(f"{committed}: no {'.'.join(spec.provenance_drop)} entry to leave out")
+    if not got.is_file() or got.read_text("utf-8") != _json_text(obj):
+        raise ValueError(f"{got}: differs from {committed} without "
+                         f"{'.'.join(spec.provenance_drop)}")  # fmt: skip
+    return 1
 
 
 def _not_own(scratch: Path, files: tuple[str, ...]) -> str | None:

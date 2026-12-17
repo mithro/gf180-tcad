@@ -808,3 +808,13 @@ def test_pvth0_shift_follows_every_input(what, monkeypatch):
         d["corners"]["ff"]["pfet_06v0_dvth0"]["value"] = 0.13
     monkeypatch.setattr(corners, "load_table", lambda path=None: t)
     assert not _pvth0_matches(corners.pvth0_shift(PFET, "ff", 0.5, 10)), what
+
+
+@pytest.mark.sandbox
+def test_a_corner_fit_reproduces_the_committed_file(tmp_path):
+    """One corner fit (in the sandbox, about ten minutes) gives the committed corner file byte
+    for byte; results/host-corners.json records a rerun of all eight and both summaries."""
+    root = tmp_path / "out"
+    assert corners.main(["run", "--device", NFET, "--corner", "ff", "--out", str(root)]) == 0
+    got = (root / NFET / "ff.json").read_bytes()
+    assert got == (corners.CORNERS_ROOT / NFET / "ff.json").read_bytes()
