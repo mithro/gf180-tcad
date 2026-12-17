@@ -387,7 +387,7 @@ per point on average. Its capacitances differ from the committed cell's by at mo
 The same sweep without the trim or the self-restart held {{ lim_untrimmed_rss_first }} MiB after
 its first point and {{ lim_untrimmed_rss_last }} MiB after point {{ lim_untrimmed_points }}. The
 {term}`sandbox` then stopped it at the 16 GiB limit. Over those points, accumulation down to
-{{ lim_untrimmed_last_vg }} V, a least-squares fit gives {{ lim_untrimmed_growth }} MiB per point.
+{{ lim_untrimmed_last_vg }} V, a {term}`least-squares fit` gives {{ lim_untrimmed_growth }} MiB per point.
 The earlier untrimmed attempts above were killed sooner, so the later points grow faster. The
 record is
 {repo}`results/memory-trim/nfet_05v0-w10p0_l2p00-untrimmed.json`, run by
