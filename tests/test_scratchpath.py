@@ -48,10 +48,15 @@ def test_a_checkout_git_cannot_read_is_refused(tmp_path):
     (stale / ".git").write_text("gitdir: /nonexistent/.git/worktrees/x\n")
     assert "git checkout" in scratchpath.unsafe(stale / "src", ROOT)
     assert scratchpath.unsafe(stale / "absent" / "deeper", ROOT)
+    dangling = tmp_path / "dangling"
+    dangling.mkdir()
+    (dangling / ".git").symlink_to(tmp_path / "nonexistent")
+    assert "git checkout" in scratchpath.unsafe(dangling / "x", ROOT)
 
 
 def test_a_clone_inside_this_checkouts_tmp_is_refused(tmp_path):
     """A separate checkout kept under this checkout's tmp/ is not this checkout's scratch."""
+    (ROOT / "tmp").mkdir(exist_ok=True)  # untracked: a fresh checkout has none
     clone = Path(tempfile.mkdtemp(prefix="scratchpath-clone-", dir=ROOT / "tmp"))
     try:
         _checkout(clone)
