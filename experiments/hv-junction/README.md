@@ -145,7 +145,8 @@ A case takes the row of the last prediction record that holds it. The records, i
 2. `ring128` (multi-ring cases in 128-bit floats);
 3. `big`, `bigx`, `big2` and `swap` (the structures the half-slot die adds);
 4. `family` and `family3` (the family's sharp corners in 128-bit floats);
-5. `annulus` and `annulus128` (every corner section and every deep N-well).
+5. `annulus` and `annulus128` (every corner section and every deep N-well);
+6. `annulus128b` (the corner of NR5_1p4 under BLq, run to breakdown).
 
 A further record needs its name added to `PREDICTION_RECORDS` in
 [`src/gf180tcad/hvjunction_figures.py`](../../src/gf180tcad/hvjunction_figures.py) and in

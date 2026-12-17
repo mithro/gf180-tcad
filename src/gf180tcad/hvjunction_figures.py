@@ -67,6 +67,7 @@ PREDICTION_RECORDS = (
     "family3",
     "annulus",
     "annulus128",
+    "annulus128b",
 )
 #: The records of the ring-sense structures with ring 1 held at 0 V, a later one replacing an
 #: earlier one case by case; never merged with the prediction records.

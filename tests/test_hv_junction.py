@@ -59,6 +59,7 @@ SWEEP_RECORDS = (
     "family3",
     "annulus",
     "annulus128",
+    "annulus128b",
     "p5",
     "p5b",
     "p5c",
@@ -85,6 +86,7 @@ PREDICTION_RECORDS = (
     "family3",
     "annulus",
     "annulus128",
+    "annulus128b",
 )
 CHARON_RECORDS = ("charon-firstpass", "charon")
 ALL_RECORDS = (*SWEEP_RECORDS, "diodes", "capacitance", "edgecap", *CHARON_RECORDS)
