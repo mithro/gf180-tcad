@@ -91,6 +91,7 @@ def no_runs(monkeypatch, tmp_path):
     monkeypatch.setattr(hostrecord, "RECORD", tmp_path / "spice-host.json")
     monkeypatch.setattr(hostrecord, "TCAD_QUICK_RECORD", tmp_path / "host-tcad-quick.json")
     monkeypatch.setattr(hostrecord, "CALIBRATION_RECORD", tmp_path / "host-calibration.json")
+    monkeypatch.setattr(hostrecord, "VALIDATION_RECORD", tmp_path / "host-validation.json")
     monkeypatch.setattr(hostrecord, "_git", lambda *a: "" if a[0] == "status" else "c")
     monkeypatch.setattr(hostrecord.reference, "main", started)
     monkeypatch.setattr(hostrecord.subprocess, "run", started)
@@ -181,12 +182,12 @@ def test_committed_tcad_quick_record_is_current():
 def test_spice_needs_jobs_and_tcad_quick_refuses_them(tmp_path, no_runs):
     with pytest.raises(SystemExit):
         hostrecord.main(["--kind", "spice", "--scratch", str(tmp_path / "x")])
-    for kind in ("tcad-quick", "calibration"):
+    for kind in ("tcad-quick", "calibration", "validation"):
         with pytest.raises(SystemExit):
             hostrecord.main(["--kind", kind, "--jobs", "4", "--scratch", str(tmp_path / "x")])
 
 
-@pytest.mark.parametrize("kind", ["tcad-quick", "calibration"])
+@pytest.mark.parametrize("kind", ["tcad-quick", "calibration", "validation"])
 def test_the_tcad_rerun_tree_is_never_under_results(no_runs, kind):
     with pytest.raises(SystemExit):
         hostrecord.main(["--kind", kind, "--scratch", str(ROOT / "results" / "x")])
@@ -259,11 +260,14 @@ def test_page_durations_from_the_records():
 
     subs = reproduce_figures.substitutions()
     calib = json.loads(hostrecord.CALIBRATION_RECORD.read_text("utf-8"))["devices"]
+    valid = json.loads(hostrecord.VALIDATION_RECORD.read_text("utf-8"))["devices"]
     cases = [("repro_spice_host_duration", json.loads(hostrecord.RECORD.read_text("utf-8"))),
              ("repro_tcad_quick_duration",
               json.loads(hostrecord.TCAD_QUICK_RECORD.read_text("utf-8"))),
              ("repro_calib_nfet_duration", calib["nfet_05v0"]),
-             ("repro_calib_pfet_duration", calib["pfet_05v0"])]  # fmt: skip
+             ("repro_calib_pfet_duration", calib["pfet_05v0"]),
+             ("repro_valid_nfet_duration", valid["nfet_05v0"]),
+             ("repro_valid_pfet_duration", valid["pfet_05v0"])]  # fmt: skip
     for key, rec in cases:
         start, end = (rec[k] for k in ("start_utc", "end_utc"))
         import datetime
@@ -273,30 +277,38 @@ def test_page_durations_from_the_records():
         assert subs[key] == f"{secs // 60} min {secs % 60} s", key
 
 
-def _calibration_tree(tmp_path: Path) -> Path:
-    """A copy of the committed calibration tree, as ``calibrate run`` writes it."""
-    tree = tmp_path / "calibration"
-    shutil.copytree(ROOT / "results" / "tcad" / "calibration", tree)
+def _device_tree(tmp_path: Path, kind: str) -> Path:
+    """A copy of the committed calibration or validation tree, as ``calibrate run`` or
+    ``calibrate validate`` writes it."""
+    tree = tmp_path / kind
+    shutil.copytree(ROOT / "results" / "tcad" / kind, tree)
     return tree
 
 
-def test_calibration_record_of_the_committed_tree(tmp_path):
-    tree = _calibration_tree(tmp_path)
-    times = {d: ("s", "e") for d in hostrecord.CALIBRATION_DEVICES}
+KINDS = ["calibration", "validation"]
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_calibration_record_of_the_committed_tree(tmp_path, kind):
+    tree = _device_tree(tmp_path, kind)
+    devices = hostrecord.DEVICE_TREES[kind][2]
+    times = {d: ("s", "e") for d in devices}
     rec = hostrecord.calibration_record(
         tree, against=ROOT / "results" / "MANIFEST.sha256", times=times, cpuinfo=CPUINFO,
-        commit="c",
+        commit="c", kind=kind,
     )  # fmt: skip
     assert rec["cpu_model"] == "AMD EPYC 7571" and rec["logical_cpus"] == 2
-    assert list(rec["devices"]) == list(hostrecord.CALIBRATION_DEVICES)
+    assert list(rec["devices"]) == list(devices)
     assert rec["files_compared"] == sum(1 for p in tree.rglob("*") if p.is_file())
-    assert rec["files_compared"] == rec["manifest_calibration"]["files"]
+    assert rec["files_compared"] == rec[f"manifest_{kind}"]["files"]
+    assert rec["result"].endswith(f"(tcad/{kind}/)")
 
 
+@pytest.mark.parametrize("kind", KINDS)
 @pytest.mark.parametrize("change", ["edit", "extra", "missing"])
-def test_no_calibration_record_when_the_tree_differs(tmp_path, change):
-    tree = _calibration_tree(tmp_path)
-    target = tree / "nfet_05v0.result.json"
+def test_no_calibration_record_when_the_tree_differs(tmp_path, change, kind):
+    tree = _device_tree(tmp_path, kind)
+    target = tree / "nfet_05v0.json"
     if change == "edit":
         target.write_bytes(target.read_bytes() + b"\n")
     elif change == "extra":
@@ -306,20 +318,61 @@ def test_no_calibration_record_when_the_tree_differs(tmp_path, change):
     with pytest.raises(ValueError):
         hostrecord.calibration_record(
             tree, against=ROOT / "results" / "MANIFEST.sha256",
-            times={d: ("s", "e") for d in hostrecord.CALIBRATION_DEVICES}, cpuinfo=CPUINFO,
-            commit="c",
+            times={d: ("s", "e") for d in hostrecord.DEVICE_TREES[kind][2]}, cpuinfo=CPUINFO,
+            commit="c", kind=kind,
         )  # fmt: skip
 
 
-def test_committed_calibration_record_is_current():
-    """The committed calibration record names a CPU, both devices with a start before their end,
-    and the manifest entries of the calibration tree as they are now: a recalibration or a
-    restamp shows it as stale until it is written again with a new rerun (issue #75)."""
-    rec = json.loads(hostrecord.CALIBRATION_RECORD.read_text("utf-8"))
+def test_a_tree_of_the_other_kind_gives_no_record(tmp_path):
+    """The validation tree checked as the calibration (and the other way round) differs: each
+    record matches its own manifest prefix only."""
+    for kind, other in (("calibration", "validation"), ("validation", "calibration")):
+        with pytest.raises(ValueError):
+            hostrecord.calibration_record(
+                _device_tree(tmp_path / kind, other), against=ROOT / "results" / "MANIFEST.sha256",
+                times={}, cpuinfo=CPUINFO, commit="c", kind=kind,
+            )  # fmt: skip
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_committed_calibration_record_is_current(kind):
+    """The committed calibration and validation records name a CPU, both devices with a start
+    before their end, and the manifest entries of their tree as they are now: a new run or a
+    restamp shows the record as stale until it is written again with a new rerun (issues #75,
+    #249)."""
+    path = {"calibration": hostrecord.CALIBRATION_RECORD,
+            "validation": hostrecord.VALIDATION_RECORD}[kind]  # fmt: skip
+    rec = json.loads(path.read_text("utf-8"))
     assert rec["cpu_model"] and rec["result"].startswith("byte-identical")
-    assert list(rec["devices"]) == list(hostrecord.CALIBRATION_DEVICES)
+    assert list(rec["devices"]) == list(hostrecord.DEVICE_TREES[kind][2])
     for d in rec["devices"].values():
         assert d["start_utc"] < d["end_utc"]
-    digest = hostrecord.calibration_manifest_digest(ROOT / "results" / "MANIFEST.sha256")
-    assert rec["manifest_calibration"] == digest
+    prefix = hostrecord.DEVICE_TREES[kind][1]
+    digest = hostrecord.calibration_manifest_digest(ROOT / "results" / "MANIFEST.sha256", prefix)
+    assert rec[f"manifest_{kind}"] == digest
     assert rec["files_compared"] == digest["files"]
+
+
+def test_a_validation_scratch_holding_a_calibration_tree_is_refused(tmp_path, no_runs):
+    """--kind validation clears only its own files: a calibration tree's ``.result.json`` there
+    stops it, rc 2, untouched."""
+    scratch = tmp_path / "s"
+    scratch.mkdir()
+    (scratch / "nfet_05v0.result.json").write_text("{}")
+    assert hostrecord.main(["--kind", "validation", "--scratch", str(scratch)]) == 2
+    assert (scratch / "nfet_05v0.result.json").exists()
+
+
+def test_validation_runs_calibrate_validate_per_device(tmp_path, monkeypatch, no_runs):
+    """--kind validation runs ``calibrate validate`` once per device, in make's order."""
+    ran = []
+
+    def failing(cmd, **kwargs):
+        ran.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0 if len(ran) == 1 else 3)
+
+    monkeypatch.setattr(hostrecord.subprocess, "run", failing)
+    rc = hostrecord.main(["--kind", "validation", "--scratch", str(tmp_path / "rerun")])
+    assert rc == 3
+    assert [c[3:6] for c in ran] == [["validate", "--device", d] for d in
+                                     hostrecord.VALIDATION_DEVICES]  # fmt: skip

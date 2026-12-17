@@ -21,7 +21,9 @@ minutes include pulling the meshes the mesh artefact jobs cut from the output ca
 (:data:`CALIBRATION_DEVICES`) into a scratch tree, one device after the other and each timed,
 checks every file against its manifest entry under :data:`CALIBRATION_PREFIX` with none missing,
 and writes :repo:`results/host-calibration.json` (:data:`CALIBRATION_RECORD`) only when nothing
-differs.
+differs. ``--kind validation`` does the same for ``make tcad-validate``'s two 1D validations
+(:data:`VALIDATION_DEVICES`, :data:`VALIDATION_PREFIX`) and writes
+:repo:`results/host-validation.json` (:data:`VALIDATION_RECORD`).
 
 The record holds the run's start and end (UTC), the CPU model and logical CPU count read from
 ``/proc/cpuinfo`` of the host that ran it, the concurrent jobs, the number of files compared, the
@@ -56,6 +58,18 @@ CALIBRATION_RECORD = REPO_ROOT / "results" / "host-calibration.json"
 CALIBRATION_PREFIX = "tcad/calibration/"
 #: The devices ``make tcad-calibrate`` fits, in its order.
 CALIBRATION_DEVICES = ("nfet_05v0", "pfet_05v0")
+# The committed record of the validation rerun (documented with :no-value:, a host path).
+VALIDATION_RECORD = REPO_ROOT / "results" / "host-validation.json"
+#: The manifest prefix of the validation tree.
+VALIDATION_PREFIX = "tcad/validation/"
+#: The devices ``make tcad-validate`` checks, in its order.
+VALIDATION_DEVICES = ("nfet_05v0", "pfet_05v0")
+#: The per-device 1D trees with a host record: kind to the ``gf180tcad.calibrate`` subcommand,
+#: the manifest prefix, the devices in ``make``'s order, and the suffixes of each device's files.
+DEVICE_TREES = {
+    "calibration": ("run", CALIBRATION_PREFIX, CALIBRATION_DEVICES, (".json", ".result.json")),
+    "validation": ("validate", VALIDATION_PREFIX, VALIDATION_DEVICES, (".json",)),
+}
 #: The subset ``make reproduce-quick`` runs, as a repository path.
 TCAD_SUBSET = "tests/crosscheck_tcad_subset.txt"
 
@@ -144,29 +158,32 @@ def tcad_quick_record(tree: Path, *, against: Path, subset: Path, start: str, en
     }
 
 
-def calibration_manifest_digest(against: Path) -> dict:
-    """The manifest entries under :data:`CALIBRATION_PREFIX`, ``provenance.json`` included,
-    counted and hashed (sha256 of the sorted ``<sha256>  <path>`` lines): a recalibration or a
-    restamp changes it, so a stale record shows."""
+def calibration_manifest_digest(against: Path, prefix: str = CALIBRATION_PREFIX) -> dict:
+    """The manifest entries under ``prefix`` (:data:`CALIBRATION_PREFIX` or
+    :data:`VALIDATION_PREFIX`), ``provenance.json`` included, counted and hashed (sha256 of the
+    sorted ``<sha256>  <path>`` lines): a new run or a restamp changes it, so a stale record
+    shows."""
     want = manifest._load(against)
-    keys = sorted(k for k in want if k.startswith(CALIBRATION_PREFIX))
+    keys = sorted(k for k in want if k.startswith(prefix))
     text = "".join(f"{want[k]}  {k}\n" for k in keys)
     return {"files": len(keys), "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest()}
 
 
 def calibration_record(tree: Path, *, against: Path, times: dict[str, tuple[str, str]],
-                       cpuinfo: str, commit: str) -> dict:  # fmt: skip
-    """The host record of a calibration rerun into ``tree``: as :func:`record`, with every file
-    equal to its manifest entry under :data:`CALIBRATION_PREFIX` and none missing
-    (:func:`check_tree`); ``times`` gives each device's run, start and end (UTC)."""
-    files = check_tree(tree, against, CALIBRATION_PREFIX)
+                       cpuinfo: str, commit: str, kind: str = "calibration") -> dict:  # fmt: skip
+    """The host record of a calibration (or, with ``kind="validation"``, a validation) rerun into
+    ``tree``: as :func:`record`, with every file equal to its manifest entry under the kind's
+    prefix (:data:`DEVICE_TREES`) and none missing (:func:`check_tree`); ``times`` gives each
+    device's run, start and end (UTC)."""
+    prefix = DEVICE_TREES[kind][1]
+    files = check_tree(tree, against, prefix)
     return {
         "devices": {d: {"start_utc": s, "end_utc": e} for d, (s, e) in times.items()},
         "cpu_model": cpu_model(cpuinfo),
         "logical_cpus": sum(1 for ln in cpuinfo.splitlines() if ln.startswith("processor")),
         "files_compared": files,
-        "result": "byte-identical to results/MANIFEST.sha256 (tcad/calibration/)",
-        "manifest_calibration": calibration_manifest_digest(against),
+        "result": f"byte-identical to results/MANIFEST.sha256 ({prefix})",
+        f"manifest_{kind}": calibration_manifest_digest(against, prefix),
         "commit": commit,
     }
 
@@ -183,23 +200,25 @@ def _now() -> str:
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m gf180tcad.hostrecord", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)  # fmt: skip
-    ap.add_argument("--kind", choices=("spice", "tcad-quick", "calibration"), default="spice",
+    ap.add_argument("--kind", choices=("spice", "tcad-quick", *DEVICE_TREES), default="spice",
                     help="spice: the whole SPICE reference; tcad-quick: the TCAD subset of "
-                    "make reproduce-quick; calibration: make tcad-calibrate")  # fmt: skip
+                    "make reproduce-quick; calibration: make tcad-calibrate; validation: make "
+                    "tcad-validate")  # fmt: skip
     ap.add_argument("--jobs", type=int, help="spice: concurrent jobs of the rerun")
     ap.add_argument("--scratch", type=Path, default=None,
                     help="the rerun's tree, replaced; never under results/")  # fmt: skip
     ap.add_argument("--manifest", type=Path, default=REPO_ROOT / "results" / "MANIFEST.sha256")
     ap.add_argument("--out", type=Path, default=None)
     a = ap.parse_args(argv)
-    tcad, calib = a.kind == "tcad-quick", a.kind == "calibration"
+    tcad, calib = a.kind == "tcad-quick", a.kind in DEVICE_TREES
     if a.kind == "spice" and a.jobs is None:
         ap.error("--kind spice needs --jobs")
     if a.kind != "spice" and a.jobs is not None:
         ap.error(f"--kind {a.kind} runs its jobs one at a time; --jobs is for --kind spice")
     a.scratch = a.scratch or REPO_ROOT / "tmp" / f"{a.kind}-host-rerun"
     a.out = a.out or {"spice": RECORD, "tcad-quick": TCAD_QUICK_RECORD,
-                      "calibration": CALIBRATION_RECORD}[a.kind]  # fmt: skip
+                      "calibration": CALIBRATION_RECORD,
+                      "validation": VALIDATION_RECORD}[a.kind]  # fmt: skip
     if a.scratch.resolve().is_relative_to((REPO_ROOT / "results").resolve()):
         ap.error(f"--scratch {a.scratch} is under results/: the rerun must not touch the reference")
     if why := scratchpath.unsafe(a.scratch, REPO_ROOT):
@@ -211,25 +230,26 @@ def main(argv: Sequence[str] | None = None) -> int:
     start = _now()
     times = {}
     if calib:
+        command, _, devices, suffixes = DEVICE_TREES[a.kind]
         if a.scratch.exists() or a.scratch.is_symlink():
-            # Replaced, as --help says, by removing an earlier calibration rerun's own files one
-            # by one; anything else there (a mistyped path) is refused untouched.
+            # Replaced, as --help says, by removing an earlier rerun's own files one by one;
+            # anything else there (a mistyped path, another kind's tree) is refused untouched.
             if a.scratch.is_symlink() or not a.scratch.is_dir():
                 print(f"--scratch {a.scratch} is not a folder; not clearing it", file=sys.stderr)
                 return 2
-            own = {f"{d}{s}" for d in CALIBRATION_DEVICES for s in (".json", ".result.json")}
+            own = {f"{d}{s}" for d in devices for s in suffixes}
             own.add("provenance.json")
             entries = list(a.scratch.iterdir())
             if any(p.name not in own or p.is_symlink() or not p.is_file() for p in entries):
-                print(f"--scratch {a.scratch} holds more than a calibration tree's files; "
+                print(f"--scratch {a.scratch} holds more than a {a.kind} tree's files; "
                       "not clearing it", file=sys.stderr)  # fmt: skip
                 return 2
             for p in entries:
                 p.unlink()
         rc = 0
-        for device in CALIBRATION_DEVICES:
+        for device in devices:
             t0 = _now()
-            rc = subprocess.run([sys.executable, "-m", "gf180tcad.calibrate", "run", "--device",
+            rc = subprocess.run([sys.executable, "-m", "gf180tcad.calibrate", command, "--device",
                                  device, "--out", str(a.scratch)], cwd=REPO_ROOT,
                                 check=False).returncode  # fmt: skip
             times[device] = (t0, _now())
@@ -250,7 +270,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         if calib:
             rec = calibration_record(a.scratch, against=a.manifest, times=times,
-                                     cpuinfo=cpuinfo, commit=commit)  # fmt: skip
+                                     cpuinfo=cpuinfo, commit=commit, kind=a.kind)  # fmt: skip
         elif tcad:
             subset = REPO_ROOT / TCAD_SUBSET
             rec = tcad_quick_record(a.scratch, against=a.manifest, subset=subset, start=start,
