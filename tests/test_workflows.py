@@ -17,7 +17,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
-CHECKED = ("ci.yml", "crosscheck.yml", "linkcheck.yml", "image.yml")
+CHECKED = ("ci.yml", "crosscheck.yml", "linkcheck.yml", "image.yml", "ci-cost.yml")
 USES = re.compile(r"^\s*-?\s*uses:\s*(\S+)(.*)$")
 PINNED = re.compile(r"^[\w.-]+/[\w.-]+(/[\w./-]+)?@[0-9a-f]{40}$")
 COMMENT = re.compile(r"^\s+# v\d+\.\d+\.\d+$")
