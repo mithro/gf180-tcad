@@ -759,9 +759,25 @@ def memory_trim(roots: Roots = DEFAULT_ROOTS) -> dict:
     return json.loads((memory_trim_root(roots) / name).read_text("utf-8"))
 
 
+def memory_untrimmed(roots: Roots = DEFAULT_ROOTS) -> dict:
+    """The record of the same cell's QS sweep run with neither the heap trim nor the
+    self-restart (experiments/memory-trim/untrimmed_record.py, issue #261): per point the
+    resident memory (MiB), until the sandbox stopped the job at its memory limit."""
+    name = f"{MEMORY_TRIM_DEVICE}-{MEMORY_TRIM_GID}-untrimmed.json"
+    return json.loads((memory_trim_root(roots) / name).read_text("utf-8"))
+
+
+def memory_growth(rec: dict) -> float:
+    """The least-squares slope of a record's resident memory against the point (MiB/point)."""
+    x = [p["point"] for p in rec["points"]]
+    return float(np.polyfit(x, [p["rss_mib"] for p in rec["points"]], 1)[0])
+
+
 def memory_trim_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
-    """The resident memory after each QS point's heap trim, and what the trim freed, against
-    the point, with the container's memory limit: the memory stays flat far below the limit."""
+    """The resident memory after each QS point, with the heap trim (:func:`memory_trim`) and
+    without it (:func:`memory_untrimmed`), what the trim freed, and the container's memory
+    limit, against the point: trimmed, the memory stays flat far below the limit; untrimmed, it
+    grows every point until the sandbox stops the job at the limit."""
     pal = ef.PALETTES[palette]
     lw = ef.STYLE["line_width"]
     rec = memory_trim(roots)
@@ -774,6 +790,10 @@ def memory_trim_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
                 label="resident memory after the trim", gid="rss")  # fmt: skip
         ax.plot(x, [p["trim_freed_mib"] / gib for p in rec["points"]], color=pal["muted"], lw=lw,
                 label="freed by the trim", gid="trim freed")  # fmt: skip
+        raw = memory_untrimmed(roots)
+        ax.plot([p["point"] for p in raw["points"]], [p["rss_mib"] / gib for p in raw["points"]],
+                color=pal["hole"], lw=lw, label="resident memory without the trim",
+                gid="rss untrimmed")  # fmt: skip
         ax.axhline(rec["limit_mib"] / gib, color=pal["text"], lw=ef.STYLE["edge_width"], ls="--",
                    label="container memory limit", gid="limit")  # fmt: skip
         ax.set_xlabel("QS bias point")
@@ -788,8 +808,12 @@ def _memory_trim_substitutions(roots: Roots) -> dict[str, str]:
     """The trimmed rerun's numbers (:func:`memory_trim`): ``lim_trim_points``, the resident
     memory's least and greatest (``lim_trim_rss_min``, ``lim_trim_rss_max``, MiB), the mean freed
     per point (``lim_trim_freed_mean``, MiB), the restarts (``lim_trim_restarts``) and the largest
-    relative difference from the committed cell (``lim_trim_diff``)."""
+    relative difference from the committed cell (``lim_trim_diff``). The untrimmed run's
+    (:func:`memory_untrimmed`): its points (``lim_untrimmed_points``), the resident memory
+    after its first and last (``lim_untrimmed_rss_first``, ``lim_untrimmed_rss_last``, MiB) and
+    its growth per point (``lim_untrimmed_growth``, MiB, :func:`memory_growth`)."""
     rec = memory_trim(roots)
+    raw = memory_untrimmed(roots)
     rss = [p["rss_mib"] for p in rec["points"]]
     freed = [p["trim_freed_mib"] for p in rec["points"]]
     return {
@@ -799,6 +823,10 @@ def _memory_trim_substitutions(roots: Roots) -> dict[str, str]:
         "lim_trim_freed_mean": f"{round(sum(freed) / len(freed))}",
         "lim_trim_restarts": f"{sum(rec['resumed'].values())}",
         "lim_trim_diff": _sci(rec["largest_relative_difference"]),
+        "lim_untrimmed_points": f"{len(raw['points'])}",
+        "lim_untrimmed_rss_first": f"{raw['points'][0]['rss_mib']}",
+        "lim_untrimmed_rss_last": f"{raw['points'][-1]['rss_mib']}",
+        "lim_untrimmed_growth": f"{round(memory_growth(raw))}",
     }
 
 

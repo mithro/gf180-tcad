@@ -693,6 +693,9 @@ def check_memory_trim(fig):
     assert x == list(range(1, len(x) + 1))
     d.line("rss", x, [p["rss_mib"] / gib for p in rec["points"]], ax)
     d.line("trim freed", x, [p["trim_freed_mib"] / gib for p in rec["points"]], ax)
+    raw = _json("memory-trim", "nfet_05v0-w10p0_l2p00-untrimmed.json")
+    d.line("rss untrimmed", [p["point"] for p in raw["points"]],
+           [p["rss_mib"] / gib for p in raw["points"]], ax)  # fmt: skip
     d.hline("limit", rec["limit_mib"] / gib, ax)
     d.done()
 
@@ -725,6 +728,20 @@ def test_memory_trim_record_holds_the_rerun():
     assert manifest.verify_files(results / "memory-trim", results / "MANIFEST.sha256",
                                  "memory-trim/") == []  # fmt: skip
     assert max(p["rss_mib"] for p in rec["points"]) < rec["limit_mib"]
+
+
+def test_untrimmed_record_ran_to_the_limit():
+    """The untrimmed run (issue #261) built the committed cell's mesh, logged every point from
+    1 with no trim, grew every point on average, and was stopped by the sandbox at its limit
+    (exit 137) with its last reading within 1 GiB of it, before the sweep's last point."""
+    raw = _json("memory-trim", "nfet_05v0-w10p0_l2p00-untrimmed.json")
+    meta = _json("tcad", "moscap2d", "nfet_05v0", "calibrated", "w10p0_l2p00", "cv.meta.json")
+    assert raw["node_count"] == meta["node_count"]
+    assert [p["point"] for p in raw["points"]] == list(range(1, len(raw["points"]) + 1))
+    assert raw["exit_status"] == 137
+    assert raw["last_bias"]["point"] == len(raw["points"]) < raw["last_bias"]["of"]
+    assert raw["limit_mib"] - raw["points"][-1]["rss_mib"] < lf.STYLE["mib_per_gib"]
+    assert lf.memory_growth(raw) > 0
 
 
 def check_sd_profile(fig):
