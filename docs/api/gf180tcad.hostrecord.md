@@ -17,4 +17,7 @@ Source: {repo}`src/gf180tcad/hostrecord.py`.
 .. autodata:: gf180tcad.hostrecord.VALIDATION_RECORD
    :no-value:
 
+.. autodata:: gf180tcad.hostrecord.TREE_RECORDS
+   :no-value:
+
 ```

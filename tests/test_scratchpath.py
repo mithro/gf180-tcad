@@ -89,6 +89,11 @@ def test_hostrecord_refuses_another_checkouts_calibration(tmp_path, monkeypatch)
     monkeypatch.setattr(hostrecord.subprocess, "run", started)
     monkeypatch.setattr(hostrecord.reference, "main", started)
     monkeypatch.setattr(hostrecord, "CALIBRATION_RECORD", tmp_path / "host-calibration.json")
+    monkeypatch.setattr(
+        hostrecord,
+        "TREE_RECORDS",
+        {k: tmp_path / f"host-{k}.json" for k in hostrecord.TREE_RECORDS},
+    )
     with pytest.raises(SystemExit):
         hostrecord.main(["--kind", "calibration", "--scratch", str(target)])
     assert (target / "nfet_05v0.json").exists()
