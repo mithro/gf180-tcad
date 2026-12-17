@@ -313,6 +313,27 @@ def _device_tree(tmp_path: Path, kind: str) -> Path:
     return tree
 
 
+def test_meshconv1d_needs_the_committed_provenance_to_match_its_manifest_entry(tmp_path):
+    """The committed provenance file the rerun's is compared with must be the one the manifest
+    names: a manifest whose entry for it differs gives no record."""
+    tree = _device_tree(tmp_path, "meshconv1d")
+    key = hostrecord.RERUN_TREES["meshconv1d"].provenance
+    lines = MANIFEST.read_text("utf-8").splitlines(keepends=True)
+    results = tmp_path / "results"
+    results.mkdir()
+    for f in (*hostrecord.RERUN_TREES["meshconv1d"].files, "provenance.json"):
+        src = ROOT / "results" / "tcad" / "meshconv" / f
+        (results / "tcad" / "meshconv" / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, results / "tcad" / "meshconv" / f)
+    bad = results / "MANIFEST.sha256"
+    bad.write_text("".join(("0" * 64 + ln[64:]) if ln.endswith(f"  {key}\n") else ln
+                           for ln in lines), "utf-8")  # fmt: skip
+    with pytest.raises(ValueError, match="manifest entry"):
+        hostrecord.calibration_record(
+            tree, against=bad, times={}, cpuinfo=CPUINFO, commit="c", kind="meshconv1d",
+        )  # fmt: skip
+
+
 def test_meshconv1d_checks_the_provenance_without_the_2d_image(tmp_path):
     """The 1D rerun's provenance file must equal the committed one without images.moscap2d: a
     changed generator hash, or the committed file left whole, gives no record."""

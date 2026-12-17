@@ -67,9 +67,10 @@ The command is `python -m gf180tcad.tcad meshconv --device D --dim 1 --out resul
 `--dim 2` runs the 2D MOS capacitor ({ref}`mesh-convergence-2d`).
 
 On {{ repro_meshconv1d_date }} the 1D study of both devices was repeated on an
-{{ repro_meshconv1d_cpu }} in {{ repro_meshconv1d_duration }}. Its {{ repro_meshconv1d_files }}
-files came out byte-identical ({repo}`results/host-meshconv1d.json`), and so did the folder's
-{term}`provenance` file without its 2D image entry. A 1D rerun cannot know that entry.
+{{ repro_meshconv1d_cpu }} in {{ repro_meshconv1d_duration }}. All {{ repro_meshconv1d_files }}
+files compared came out byte-identical ({repo}`results/host-meshconv1d.json`). One of them is the
+folder's {term}`provenance` file, compared without its 2D image entry, which a 1D rerun cannot
+know.
 
 **Oscillation and noise.** Per triple and bias the report also flags oscillatory convergence (the
 change reverses sign between the levels, d12 · d23 < 0), where neither the order nor the

@@ -282,7 +282,7 @@ def _check_provenance(got: Path, against: Path, spec: RerunTree) -> int:
         node = node[key]
     if node.pop(spec.provenance_drop[-1], None) is None:
         raise ValueError(f"{committed}: no {'.'.join(spec.provenance_drop)} entry to leave out")
-    if not got.is_file() or got.read_text("utf-8") != _json_text(obj):
+    if not got.is_file() or got.read_bytes() != _json_text(obj).encode("utf-8"):
         raise ValueError(f"{got}: differs from {committed} without "
                          f"{'.'.join(spec.provenance_drop)}")  # fmt: skip
     return 1
