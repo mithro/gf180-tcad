@@ -144,7 +144,7 @@ STYLE = {
 }
 
 #: Unit conversions: the nanometres in one of each length unit of a render manifest.
-UNITS = {"nm_per": {"nm": 1.0, "um": 1e3}}
+UNITS = {"nm_per": {"nm": 1.0, "um": 1e3}, "s_per_min": 60}
 
 #: The Makefile whose ``reproduce`` recipe :func:`reproduce_figure` draws.
 MAKEFILE = REPO_ROOT / "Makefile"
@@ -981,6 +981,15 @@ def cell_mesh_figure(palette: str):
     return fig
 
 
+def _duration(host: dict) -> str:
+    """A host record's wall time, ``start_utc`` to ``end_utc``, as ``<m> min <s> s``."""
+    import datetime
+
+    start, end = (datetime.datetime.fromisoformat(host[k]) for k in ("start_utc", "end_utc"))
+    m, s = divmod(int((end - start).total_seconds()), UNITS["s_per_min"])
+    return f"{m} min {s} s"
+
+
 def substitutions(root: Path = CELL_MESH) -> dict[str, str]:
     """``{"repro_<name>": text}``: the numbers the image page prints beside the cell-mesh figure,
     from the record it draws. ``repro_cell_gmsh_stable`` and ``repro_cell_gmsh_dev``: each
@@ -989,13 +998,25 @@ def substitutions(root: Path = CELL_MESH) -> dict[str, str]:
     points placed differently; ``repro_cell_largest_move``: their largest relative move. Also
     the host record of the last SPICE reference rerun (:mod:`gf180tcad.hostrecord`):
     ``repro_spice_host_cpu``, its CPU model; ``repro_spice_host_date``, its UTC date;
-    ``repro_spice_host_files``, the files it found byte-identical."""
+    ``repro_spice_host_files``, the files it found byte-identical; ``repro_spice_host_jobs``,
+    its concurrent jobs; ``repro_spice_host_duration``, its wall time, start to end in minutes
+    and seconds. The same for the last rerun of the reproduce-quick TCAD subset
+    (``repro_tcad_quick_*``: ``cpu``, ``date``, ``files``, ``jobs`` the subset's job count,
+    ``duration``)."""
     from gf180tcad import hostrecord
 
     record = json.loads((root / "record.json").read_text(encoding="utf-8"))
     cmp = record["comparison"]
     host = json.loads(hostrecord.RECORD.read_text(encoding="utf-8"))
+    quick = json.loads(hostrecord.TCAD_QUICK_RECORD.read_text(encoding="utf-8"))
     return {
+        "repro_spice_host_jobs": f"{host['jobs']}",
+        "repro_spice_host_duration": _duration(host),
+        "repro_tcad_quick_cpu": quick["cpu_model"],
+        "repro_tcad_quick_date": quick["start_utc"].split("T")[0],
+        "repro_tcad_quick_files": f"{quick['files_compared']}",
+        "repro_tcad_quick_jobs": f"{len(quick['jobs'])}",
+        "repro_tcad_quick_duration": _duration(quick),
         "repro_spice_host_cpu": host["cpu_model"],
         "repro_spice_host_date": host["start_utc"].split("T")[0],
         "repro_spice_host_files": f"{host['files_compared']}",
