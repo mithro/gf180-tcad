@@ -171,7 +171,7 @@ The check named docs builds the docs. The commands above run the same lint and a
 CI cancels the run of a superseded commit when a newer one is pushed to the same pull request.
 Runs on `main` are never cancelled.
 
-Each job has a time limit, which stops a hung job. A runner can take twice as long as another on
+Each CI check has a time limit, which stops a hung check. A runner can take twice as long as another on
 the same suite, so a limit cannot show a twice slower suite.
 
 The daily [ci-cost workflow](.github/workflows/ci-cost.yml) looks at many runs instead. It takes
