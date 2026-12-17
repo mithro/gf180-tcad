@@ -806,6 +806,15 @@ restamp, run
 `uv run --locked python -m gf180tcad.hostrecord --kind calibration` on a clean checkout, then
 `make manifest`.
 
+Each `validate` also gives byte-identical files on a second run
+({test}`tests/test_calibrate_cv.py::test_validation_reproduces_the_committed_files`). On
+{{ repro_valid_date }} both validation runs were repeated on an {{ repro_valid_cpu }}. The nfet took
+{{ repro_valid_nfet_duration }} and the pfet {{ repro_valid_pfet_duration }}. All
+{{ repro_valid_files }} files came out byte-identical ({repo}`results/host-validation.json`).
+When the validation files or their {term}`provenance` change, write that record again with
+`uv run --locked python -m gf180tcad.hostrecord --kind validation` on a clean checkout, then
+`make manifest`.
+
 Each device has two result files. The calibration file of {py:mod}`gf180tcad.tcad.calibration`,
 such as {repo}`nfet_05v0.json <results/tcad/calibration/nfet_05v0.json>`, is unchanged, so that
 `--params calibrated` reads it. Everything else is in the second file, such as

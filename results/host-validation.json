@@ -1,0 +1,21 @@
+{
+  "devices": {
+    "nfet_05v0": {
+      "start_utc": "2026-12-17T15:05:31Z",
+      "end_utc": "2026-12-17T15:06:02Z"
+    },
+    "pfet_05v0": {
+      "start_utc": "2026-12-17T15:06:02Z",
+      "end_utc": "2026-12-17T15:06:32Z"
+    }
+  },
+  "cpu_model": "AMD EPYC 7571",
+  "logical_cpus": 8,
+  "files_compared": 3,
+  "result": "byte-identical to results/MANIFEST.sha256 (tcad/validation/)",
+  "manifest_validation": {
+    "files": 3,
+    "sha256": "a3c69e23cec94c8cd768be2df50f04464c1aafe1c27a5e0b83a6a9e26ac6e43f"
+  },
+  "commit": "fe4ab94b33e5faa7ca8a4508b307a31e6e0512fc"
+}

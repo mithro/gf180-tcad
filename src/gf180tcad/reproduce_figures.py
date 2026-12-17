@@ -982,12 +982,13 @@ def cell_mesh_figure(palette: str):
 
 
 def _duration(host: dict) -> str:
-    """A host record's wall time, ``start_utc`` to ``end_utc``, as ``<m> min <s> s``."""
+    """A host record's wall time, ``start_utc`` to ``end_utc``, as ``<m> min <s> s``, or as
+    ``<s> s`` under a minute."""
     import datetime
 
     start, end = (datetime.datetime.fromisoformat(host[k]) for k in ("start_utc", "end_utc"))
     m, s = divmod(int((end - start).total_seconds()), UNITS["s_per_min"])
-    return f"{m} min {s} s"
+    return f"{m} min {s} s" if m else f"{s} s"
 
 
 def substitutions(root: Path = CELL_MESH) -> dict[str, str]:
@@ -1003,7 +1004,8 @@ def substitutions(root: Path = CELL_MESH) -> dict[str, str]:
     and seconds. The same for the last rerun of the reproduce-quick TCAD subset
     (``repro_tcad_quick_*``: ``cpu``, ``date``, ``files``, ``jobs`` the subset's job count,
     ``duration``). And the last calibration rerun's (``repro_calib_*``: ``cpu``, ``date``,
-    ``files``, and ``<device>_duration`` for each device, ``nfet`` and ``pfet``)."""
+    ``files``, and ``<device>_duration`` for each device, ``nfet`` and ``pfet``), and the last
+    validation rerun's the same way (``repro_valid_*``)."""
     from gf180tcad import hostrecord
 
     record = json.loads((root / "record.json").read_text(encoding="utf-8"))
@@ -1012,7 +1014,17 @@ def substitutions(root: Path = CELL_MESH) -> dict[str, str]:
     quick = json.loads(hostrecord.TCAD_QUICK_RECORD.read_text(encoding="utf-8"))
     calib = json.loads(hostrecord.CALIBRATION_RECORD.read_text(encoding="utf-8"))
     first = calib["devices"][hostrecord.CALIBRATION_DEVICES[0]]
+    valid = json.loads(hostrecord.VALIDATION_RECORD.read_text(encoding="utf-8"))
     return {
+        "repro_valid_cpu": valid["cpu_model"],
+        "repro_valid_date": valid["devices"][hostrecord.VALIDATION_DEVICES[0]]["start_utc"].split(
+            "T"
+        )[0],
+        "repro_valid_files": f"{valid['files_compared']}",
+        **{
+            f"repro_valid_{d.split('_')[0]}_duration": _duration(t)
+            for d, t in valid["devices"].items()
+        },
         "repro_calib_cpu": calib["cpu_model"],
         "repro_calib_date": first["start_utc"].split("T")[0],
         "repro_calib_files": f"{calib['files_compared']}",
