@@ -52,8 +52,9 @@ PREFIX = "spice/"
 TCAD_QUICK_RECORD = REPO_ROOT / "results" / "host-tcad-quick.json"
 # The committed record of the calibration rerun (documented with :no-value:, a host path).
 CALIBRATION_RECORD = REPO_ROOT / "results" / "host-calibration.json"
-#: The manifest prefix of the calibration tree, and the devices ``make tcad-calibrate`` fits.
+#: The manifest prefix of the calibration tree.
 CALIBRATION_PREFIX = "tcad/calibration/"
+#: The devices ``make tcad-calibrate`` fits, in its order.
 CALIBRATION_DEVICES = ("nfet_05v0", "pfet_05v0")
 #: The subset ``make reproduce-quick`` runs, as a repository path.
 TCAD_SUBSET = "tests/crosscheck_tcad_subset.txt"

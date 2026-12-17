@@ -11,4 +11,7 @@ Source: {repo}`src/gf180tcad/hostrecord.py`.
 .. autodata:: gf180tcad.hostrecord.TCAD_QUICK_RECORD
    :no-value:
 
+.. autodata:: gf180tcad.hostrecord.CALIBRATION_RECORD
+   :no-value:
+
 ```
