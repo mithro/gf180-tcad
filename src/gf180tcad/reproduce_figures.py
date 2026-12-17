@@ -1002,14 +1002,24 @@ def substitutions(root: Path = CELL_MESH) -> dict[str, str]:
     its concurrent jobs; ``repro_spice_host_duration``, its wall time, start to end in minutes
     and seconds. The same for the last rerun of the reproduce-quick TCAD subset
     (``repro_tcad_quick_*``: ``cpu``, ``date``, ``files``, ``jobs`` the subset's job count,
-    ``duration``)."""
+    ``duration``). And the last calibration rerun's (``repro_calib_*``: ``cpu``, ``date``,
+    ``files``, and ``<device>_duration`` for each device, ``nfet`` and ``pfet``)."""
     from gf180tcad import hostrecord
 
     record = json.loads((root / "record.json").read_text(encoding="utf-8"))
     cmp = record["comparison"]
     host = json.loads(hostrecord.RECORD.read_text(encoding="utf-8"))
     quick = json.loads(hostrecord.TCAD_QUICK_RECORD.read_text(encoding="utf-8"))
+    calib = json.loads(hostrecord.CALIBRATION_RECORD.read_text(encoding="utf-8"))
+    first = calib["devices"][hostrecord.CALIBRATION_DEVICES[0]]
     return {
+        "repro_calib_cpu": calib["cpu_model"],
+        "repro_calib_date": first["start_utc"].split("T")[0],
+        "repro_calib_files": f"{calib['files_compared']}",
+        **{
+            f"repro_calib_{d.split('_')[0]}_duration": _duration(t)
+            for d, t in calib["devices"].items()
+        },
         "repro_spice_host_jobs": f"{host['jobs']}",
         "repro_spice_host_duration": _duration(host),
         "repro_tcad_quick_cpu": quick["cpu_model"],

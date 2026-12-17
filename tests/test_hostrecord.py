@@ -7,6 +7,7 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -89,6 +90,7 @@ def no_runs(monkeypatch, tmp_path):
 
     monkeypatch.setattr(hostrecord, "RECORD", tmp_path / "spice-host.json")
     monkeypatch.setattr(hostrecord, "TCAD_QUICK_RECORD", tmp_path / "host-tcad-quick.json")
+    monkeypatch.setattr(hostrecord, "CALIBRATION_RECORD", tmp_path / "host-calibration.json")
     monkeypatch.setattr(hostrecord, "_git", lambda *a: "" if a[0] == "status" else "c")
     monkeypatch.setattr(hostrecord.reference, "main", started)
     monkeypatch.setattr(hostrecord.subprocess, "run", started)
@@ -99,7 +101,9 @@ def test_the_rerun_tree_is_never_the_reference(no_runs):
         hostrecord.main(["--jobs", "1", "--scratch", str(ROOT / "results" / "spice")])
 
 
-@pytest.mark.parametrize("kind", [["--jobs", "1"], ["--kind", "tcad-quick"]])
+@pytest.mark.parametrize(
+    "kind", [["--jobs", "1"], ["--kind", "tcad-quick"], ["--kind", "calibration"]]
+)
 def test_a_dirty_checkout_is_refused(tmp_path, monkeypatch, no_runs, kind):
     """The record's commit must name the code that ran, so uncommitted changes stop it before
     any simulator runs (no_runs fails the test if one would start)."""
@@ -177,13 +181,76 @@ def test_committed_tcad_quick_record_is_current():
 def test_spice_needs_jobs_and_tcad_quick_refuses_them(tmp_path, no_runs):
     with pytest.raises(SystemExit):
         hostrecord.main(["--kind", "spice", "--scratch", str(tmp_path / "x")])
-    with pytest.raises(SystemExit):
-        hostrecord.main(["--kind", "tcad-quick", "--jobs", "4", "--scratch", str(tmp_path / "x")])
+    for kind in ("tcad-quick", "calibration"):
+        with pytest.raises(SystemExit):
+            hostrecord.main(["--kind", kind, "--jobs", "4", "--scratch", str(tmp_path / "x")])
 
 
-def test_the_tcad_quick_rerun_tree_is_never_under_results(no_runs):
+@pytest.mark.parametrize("kind", ["tcad-quick", "calibration"])
+def test_the_tcad_rerun_tree_is_never_under_results(no_runs, kind):
     with pytest.raises(SystemExit):
-        hostrecord.main(["--kind", "tcad-quick", "--scratch", str(ROOT / "results" / "x")])
+        hostrecord.main(["--kind", kind, "--scratch", str(ROOT / "results" / "x")])
+
+
+@pytest.mark.parametrize("case", ["subfolder", "other file", "unrelated json", "file", "symlink"])
+def test_the_calibration_scratch_is_cleared_only_when_it_is_a_calibration_tree(
+    tmp_path, no_runs, case
+):
+    """--kind calibration clears its scratch only when it is a real folder holding nothing but a
+    calibration tree's own files (each device's .json and .result.json, and provenance.json).
+    Anything else (a subfolder, another file, an unrelated .json, a plain file, a symlink) stops
+    it, rc 2, untouched, before any rerun starts: a mistyped --scratch deletes nothing."""
+    scratch = tmp_path / "s"
+    scratch.mkdir()
+    (scratch / "nfet_05v0.json").write_text("{}")
+    target = scratch
+    if case == "subfolder":
+        (scratch / "inner").mkdir()
+    elif case == "other file":
+        (scratch / "notes.txt").write_text("x")
+    elif case == "unrelated json":
+        (scratch / "settings.json").write_text("{}")
+    elif case == "file":
+        target = scratch / "nfet_05v0.json"
+    else:
+        target = tmp_path / "link"
+        target.symlink_to(scratch)
+    assert hostrecord.main(["--kind", "calibration", "--scratch", str(target)]) == 2
+    assert (scratch / "nfet_05v0.json").exists()
+
+
+def test_the_calibration_scratch_of_an_earlier_rerun_is_cleared(tmp_path, monkeypatch, no_runs):
+    """An earlier calibration rerun's own files are removed before the first device runs."""
+    scratch = tmp_path / "s"
+    scratch.mkdir()
+    for name in ("nfet_05v0.json", "pfet_05v0.result.json", "provenance.json"):
+        (scratch / name).write_text("{}")
+    seen = []
+
+    def failing(cmd, **kwargs):
+        seen.append(sorted(p.name for p in scratch.iterdir()))
+        return subprocess.CompletedProcess(cmd, 3)
+
+    monkeypatch.setattr(hostrecord.subprocess, "run", failing)
+    assert hostrecord.main(["--kind", "calibration", "--scratch", str(scratch)]) == 3
+    assert seen == [[]]
+
+
+def test_a_failed_calibration_stops_before_the_next_device(tmp_path, monkeypatch, no_runs):
+    """The first device's failure ends the rerun: the second does not run, no record is
+    written, and main returns that failure's exit status."""
+    ran = []
+
+    def failing(cmd, **kwargs):
+        ran.append(cmd)
+        return subprocess.CompletedProcess(cmd, 3)
+
+    monkeypatch.setattr(hostrecord.subprocess, "run", failing)
+    out = tmp_path / "rec.json"
+    rc = hostrecord.main(["--kind", "calibration", "--scratch", str(tmp_path / "rerun"),
+                          "--out", str(out)])  # fmt: skip
+    assert rc == 3 and not out.exists()
+    assert len(ran) == 1 and hostrecord.CALIBRATION_DEVICES[0] in ran[0]
 
 
 def test_page_durations_from_the_records():
@@ -191,12 +258,68 @@ def test_page_durations_from_the_records():
     from gf180tcad import reproduce_figures
 
     subs = reproduce_figures.substitutions()
-    for key, path in (("repro_spice_host_duration", hostrecord.RECORD),
-                      ("repro_tcad_quick_duration", hostrecord.TCAD_QUICK_RECORD)):  # fmt: skip
-        rec = json.loads(path.read_text("utf-8"))
+    calib = json.loads(hostrecord.CALIBRATION_RECORD.read_text("utf-8"))["devices"]
+    cases = [("repro_spice_host_duration", json.loads(hostrecord.RECORD.read_text("utf-8"))),
+             ("repro_tcad_quick_duration",
+              json.loads(hostrecord.TCAD_QUICK_RECORD.read_text("utf-8"))),
+             ("repro_calib_nfet_duration", calib["nfet_05v0"]),
+             ("repro_calib_pfet_duration", calib["pfet_05v0"])]  # fmt: skip
+    for key, rec in cases:
         start, end = (rec[k] for k in ("start_utc", "end_utc"))
         import datetime
 
         secs = int((datetime.datetime.fromisoformat(end) - datetime.datetime.fromisoformat(start))
                    .total_seconds())  # fmt: skip
         assert subs[key] == f"{secs // 60} min {secs % 60} s", key
+
+
+def _calibration_tree(tmp_path: Path) -> Path:
+    """A copy of the committed calibration tree, as ``calibrate run`` writes it."""
+    tree = tmp_path / "calibration"
+    shutil.copytree(ROOT / "results" / "tcad" / "calibration", tree)
+    return tree
+
+
+def test_calibration_record_of_the_committed_tree(tmp_path):
+    tree = _calibration_tree(tmp_path)
+    times = {d: ("s", "e") for d in hostrecord.CALIBRATION_DEVICES}
+    rec = hostrecord.calibration_record(
+        tree, against=ROOT / "results" / "MANIFEST.sha256", times=times, cpuinfo=CPUINFO,
+        commit="c",
+    )  # fmt: skip
+    assert rec["cpu_model"] == "AMD EPYC 7571" and rec["logical_cpus"] == 2
+    assert list(rec["devices"]) == list(hostrecord.CALIBRATION_DEVICES)
+    assert rec["files_compared"] == sum(1 for p in tree.rglob("*") if p.is_file())
+    assert rec["files_compared"] == rec["manifest_calibration"]["files"]
+
+
+@pytest.mark.parametrize("change", ["edit", "extra", "missing"])
+def test_no_calibration_record_when_the_tree_differs(tmp_path, change):
+    tree = _calibration_tree(tmp_path)
+    target = tree / "nfet_05v0.result.json"
+    if change == "edit":
+        target.write_bytes(target.read_bytes() + b"\n")
+    elif change == "extra":
+        (tree / "extra.json").write_bytes(b"{}\n")
+    else:
+        target.unlink()
+    with pytest.raises(ValueError):
+        hostrecord.calibration_record(
+            tree, against=ROOT / "results" / "MANIFEST.sha256",
+            times={d: ("s", "e") for d in hostrecord.CALIBRATION_DEVICES}, cpuinfo=CPUINFO,
+            commit="c",
+        )  # fmt: skip
+
+
+def test_committed_calibration_record_is_current():
+    """The committed calibration record names a CPU, both devices with a start before their end,
+    and the manifest entries of the calibration tree as they are now: a recalibration or a
+    restamp shows it as stale until it is written again with a new rerun (issue #75)."""
+    rec = json.loads(hostrecord.CALIBRATION_RECORD.read_text("utf-8"))
+    assert rec["cpu_model"] and rec["result"].startswith("byte-identical")
+    assert list(rec["devices"]) == list(hostrecord.CALIBRATION_DEVICES)
+    for d in rec["devices"].values():
+        assert d["start_utc"] < d["end_utc"]
+    digest = hostrecord.calibration_manifest_digest(ROOT / "results" / "MANIFEST.sha256")
+    assert rec["manifest_calibration"] == digest
+    assert rec["files_compared"] == digest["files"]
