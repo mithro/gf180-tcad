@@ -99,15 +99,13 @@ def test_the_rerun_tree_is_never_the_reference(no_runs):
         hostrecord.main(["--jobs", "1", "--scratch", str(ROOT / "results" / "spice")])
 
 
-def test_a_dirty_checkout_is_refused(tmp_path, monkeypatch):
+@pytest.mark.parametrize("kind", [["--jobs", "1"], ["--kind", "tcad-quick"]])
+def test_a_dirty_checkout_is_refused(tmp_path, monkeypatch, no_runs, kind):
     """The record's commit must name the code that ran, so uncommitted changes stop it before
-    any simulator runs."""
+    any simulator runs (no_runs fails the test if one would start)."""
     monkeypatch.setattr(hostrecord, "_git", lambda *a: " M src/x.py" if a[0] == "status" else "c")
-    ran = []
-    monkeypatch.setattr(hostrecord.reference, "main", lambda argv: ran.append(argv) or 0)
     with pytest.raises(SystemExit):
-        hostrecord.main(["--jobs", "1", "--scratch", str(tmp_path / "rerun")])
-    assert not ran
+        hostrecord.main([*kind, "--scratch", str(tmp_path / "rerun")])
 
 
 def _tcad_tree(tmp_path: Path) -> Path:
