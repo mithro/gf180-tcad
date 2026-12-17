@@ -5,14 +5,23 @@ A single CI run cannot show it: the same suite takes up to twice as long on one 
 another, so a time limit low enough to catch a doubling fails the slowest runs. This tool looks at
 many runs instead. For each job of ``ci.yml`` that runs the test suite it takes the wall time of
 the last successful runs on ``main``. It compares the median of the newest ``--recent`` runs with
-the median of up to ``--baseline`` runs before them (at least ``--min-baseline``), and fails when
-that ratio reaches ``--factor``. A median over several runs moves far less between runners than
-one run does.
+the median of up to ``--baseline`` runs before them (at least ``--min-baseline``). It also
+compares it with the job's committed :data:`REFERENCE` median. It fails when either ratio reaches
+``--factor``. A median over several runs moves far less between runners than one run does.
+
+The first comparison catches a sudden step. The second catches a slow drift, which moves the
+runs before along with the newest and so never shows in the first. When the suite grows on
+purpose, its pull request raises :data:`REFERENCE`, where review sees it.
 
 The defaults come from the 13 such runs of 2026-12-16 and 2026-12-17 (UTC). One run of
 docs-tests took 6.6 to 11.4 min. Put in the worst order for this check, the seven slowest of those
-runs after the six fastest, they give a ratio of 1.53 with no change. So ``--factor`` is 1.6. The
-same 13 runs followed by seven doubled runs, the fastest seven doubled, give 1.72.
+runs after the six fastest, they give a ratio of 1.53 with no change; the seven slowest against
+the reference give 1.29. So ``--factor`` is 1.6. The same 13 runs followed by seven doubled runs,
+the fastest seven doubled, give 1.72 against the runs before and against the reference.
+
+Limits: those margins rest on 13 runs. A doubling measured against a baseline of only the slowest
+runners can stay under 1.6 in the first comparison; the reference comparison still sees it. A
+false alarm turns the scheduled run red and blocks nothing.
 
     uv run --no-project python -I tools/ci_cost.py check --repo OWNER/REPO
     uv run --no-project python -I tools/ci_cost.py check --durations FILE
@@ -34,6 +43,9 @@ from pathlib import Path
 #: The jobs of ci.yml whose time is the test suite's: lint-test, and the four docs-tests jobs,
 #: taken together as their longest (they run side by side).
 SUITE_JOBS = ("lint-test", "docs-tests")
+#: Each suite job's median wall time in seconds over the 13 successful main runs of 2026-12-16 and
+#: 2026-12-17 UTC. A pull request that makes the suite slower on purpose raises it.
+REFERENCE = {"lint-test": 464.0, "docs-tests": 515.0}
 
 
 def _gh(*args: str) -> object:
@@ -71,12 +83,16 @@ def fetch(repo: str, runs: int) -> dict[str, list[float]]:
 
 
 def check(durations: dict[str, list[float]], *, recent: int, baseline: int, min_baseline: int,
-          factor: float) -> list[str]:  # fmt: skip
-    """One line per job: the medians and their ratio, and FAIL when the ratio reaches
-    ``factor``. A job with fewer than ``recent + min_baseline`` runs is FAIL too: the check cannot
-    be made, and a silent pass would hide that."""
+          factor: float, reference: dict[str, float] = REFERENCE) -> list[str]:  # fmt: skip
+    """One line per job: the newest median against the runs before and against ``reference``,
+    and FAIL when either ratio reaches ``factor``. A job with fewer than ``recent + min_baseline``
+    runs, or with no reference, is FAIL too: the check cannot be made, and a silent pass would
+    hide that."""
     lines = []
     for job, ts in durations.items():
+        if job not in reference:
+            lines.append(f"{job}: no reference median: FAIL")
+            continue
         if len(ts) < recent + min_baseline:
             lines.append(f"{job}: {len(ts)} runs, fewer than the {recent + min_baseline} the "
                          "check needs: FAIL")  # fmt: skip
@@ -84,10 +100,11 @@ def check(durations: dict[str, list[float]], *, recent: int, baseline: int, min_
         new = statistics.median(ts[-recent:])
         before = ts[:-recent][-baseline:]
         old = statistics.median(before)
-        ratio = new / old
-        verdict = "FAIL" if ratio >= factor else "ok"
+        ratio, drift = new / old, new / reference[job]
+        verdict = "FAIL" if max(ratio, drift) >= factor else "ok"
         lines.append(f"{job}: median of the last {recent} runs {new / 60:.1f} min, of the "
-                     f"{len(before)} before {old / 60:.1f} min, ratio {ratio:.2f}: {verdict}")  # fmt: skip
+                     f"{len(before)} before {old / 60:.1f} min, ratio {ratio:.2f}; reference "
+                     f"{reference[job] / 60:.1f} min, ratio {drift:.2f}: {verdict}")  # fmt: skip
     return lines
 
 

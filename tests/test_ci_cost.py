@@ -37,7 +37,7 @@ def test_runner_spread_alone_never_fails(order):
     assert _verdict(ts) == "ok"
     if order == "slowest last":
         (line,) = ci_cost.check({"docs-tests": ts}, **DEFAULTS)
-        assert "ratio 1.53" in line
+        assert "ratio 1.53" in line and "ratio 1.29" in line
 
 
 @pytest.mark.parametrize("order", ["as run", "fastest last"])
@@ -49,7 +49,7 @@ def test_a_doubled_suite_fails(order):
     assert _verdict(base + doubled) == "FAIL"
     if order == "as run":
         (line,) = ci_cost.check({"docs-tests": base + doubled}, **DEFAULTS)
-        assert "ratio 1.72" in line
+        assert line.count("ratio 1.72") == 2
 
 
 def test_too_few_runs_fail_rather_than_pass():
@@ -113,3 +113,52 @@ def test_each_job_gets_the_full_baseline():
     )
     assert lines[0].endswith("ok") and "of the 6 before" in lines[0]
     assert lines[1].endswith("FAIL") and "of the 20 before" in lines[1]
+
+
+def test_a_slow_drift_fails_against_the_reference():
+    """The suite slows by 2 % a run over 50 runs: the newest median and the one before move
+    together (ratio 1.31), so only the committed reference shows the drift (2.49)."""
+    ts = [515.0 * 1.02**i for i in range(50)]
+    (line,) = ci_cost.check({"docs-tests": ts}, **DEFAULTS)
+    assert line.endswith("FAIL")
+    ratio, drift = (float(part.split("ratio ")[1].split(":")[0].split(";")[0])
+                    for part in line.split("reference"))  # fmt: skip
+    assert ratio < DEFAULTS["factor"] <= drift
+    assert (ratio, drift) == (1.31, 2.49)
+
+
+def test_the_reference_is_the_median_of_the_measured_runs():
+    assert ci_cost.REFERENCE["docs-tests"] == sorted(MEASURED)[6]
+    assert set(ci_cost.REFERENCE) == set(ci_cost.SUITE_JOBS)
+
+
+def test_a_job_without_a_reference_fails():
+    (line,) = ci_cost.check({"other": MEASURED}, **DEFAULTS)
+    assert line == "other: no reference median: FAIL"
+
+
+def test_the_baseline_is_the_newest_runs_before_the_recent_ones():
+    """30 runs before the newest 7: the baseline is the 20 just before them, not the oldest."""
+    ts = [5000.0] * 10 + [515.0] * 20 + [515.0] * 7
+    (line,) = ci_cost.check({"docs-tests": ts}, **DEFAULTS)
+    assert line.endswith("ok") and "ratio 1.00;" in line
+
+
+def test_a_ratio_equal_to_the_factor_fails():
+    ts = [500.0] * 6 + [800.0] * 7
+    (line,) = ci_cost.check({"docs-tests": ts}, **DEFAULTS, reference={"docs-tests": 1e9})
+    assert "ratio 1.60;" in line and line.endswith("FAIL")
+
+
+def test_fetch_drops_a_run_missing_a_suite_job(monkeypatch):
+    """A run with no docs-tests job (skipped) is left out, not counted with lint-test alone."""
+
+    def gh(*args):
+        if args[3].endswith("/runs"):
+            return {"workflow_runs": [{"id": 1}]}
+        return {"jobs": [{"name": "lint-test", "conclusion": "success",
+                          "started_at": "2026-12-17T00:00:00Z",
+                          "completed_at": "2026-12-17T00:08:00Z"}]}  # fmt: skip
+
+    monkeypatch.setattr(ci_cost, "_gh", gh)
+    assert ci_cost.fetch("o/r", 1) == {"lint-test": [], "docs-tests": []}
