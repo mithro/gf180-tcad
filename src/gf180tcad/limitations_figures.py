@@ -828,7 +828,7 @@ def _memory_trim_substitutions(roots: Roots) -> dict[str, str]:
         "lim_untrimmed_rss_first": f"{raw['points'][0]['rss_mib']}",
         "lim_untrimmed_rss_last": f"{raw['points'][-1]['rss_mib']}",
         "lim_untrimmed_growth": f"{round(memory_growth(raw))}",
-        "lim_untrimmed_last_vg": f"{raw['last_bias']['vg']}",
+        "lim_untrimmed_last_vg": f"{raw['last_bias']['vg']}".replace("-", "−"),
     }
 
 
