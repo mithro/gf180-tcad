@@ -376,3 +376,28 @@ def test_validation_runs_calibrate_validate_per_device(tmp_path, monkeypatch, no
     assert rc == 3
     assert [c[3:6] for c in ran] == [["validate", "--device", d] for d in
                                      hostrecord.VALIDATION_DEVICES]  # fmt: skip
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_clean_rerun_writes_the_kinds_record(tmp_path, monkeypatch, no_runs, kind):
+    """End to end through main: a rerun that writes the committed files gives a record of the
+    kind's own tree (its prefix, its devices, its digest), at the kind's record path."""
+    _, prefix, devices, suffixes = hostrecord.DEVICE_TREES[kind]
+    committed = ROOT / "results" / "tcad" / kind
+
+    def rerun(cmd, **kwargs):  # stands in for the sandbox job: copies the committed files
+        out, device = Path(cmd[cmd.index("--out") + 1]), cmd[cmd.index("--device") + 1]
+        out.mkdir(parents=True, exist_ok=True)
+        for name in [f"{device}{s}" for s in suffixes] + ["provenance.json"]:
+            shutil.copyfile(committed / name, out / name)
+        return subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(hostrecord.subprocess, "run", rerun)
+    out = tmp_path / "record.json"
+    args = ["--kind", kind, "--scratch", str(tmp_path / "rerun"), "--out", str(out)]
+    assert hostrecord.main(args) == 0
+    rec = json.loads(out.read_text("utf-8"))
+    assert list(rec["devices"]) == list(devices)
+    assert rec["result"].endswith(f"({prefix})")
+    want = hostrecord.calibration_manifest_digest(ROOT / "results" / "MANIFEST.sha256", prefix)
+    assert rec[f"manifest_{kind}"] == want
