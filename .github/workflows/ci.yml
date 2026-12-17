@@ -22,7 +22,11 @@ jobs:
   lint-test:
     name: lint-test
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # With the docs-build tests in docs-tests (issue #267), this job took 6.2 to 12.2 minutes
+    # (median 8.4) over 13 CI runs on 2026-12-16 (UTC). 25 is twice the longest: it stops a hung
+    # job or one slowed more than that. Run times vary about twofold between runners, so a
+    # limit cannot also catch the suite doubling. --durations below names the slowest tests.
+    timeout-minutes: 25
     steps:
       # The submodule (third_party/gplugins) is checked out: tests/tcad/test_tcad_provenance.py
       # hashes its gplugins/devsim files and reads its commit for the TCAD provenance.json.
@@ -45,9 +49,45 @@ jobs:
           locale -a
       # GH_TOKEN: tests/test_submodule.py asks the GitHub API (gh) whether the third_party/gplugins
       # pin is on mithro/gplugins main.
-      - run: uv run pytest -m "not sandbox" -rs -v
+      # The docs-build tests run in docs-tests, in parallel with this job.
+      - run: >-
+          uv run pytest -m "not sandbox" -rs -v --durations=30
+          --ignore=tests/test_docgen.py --ignore=tests/test_doc_links.py
         env:
           GH_TOKEN: ${{ github.token }}
+
+  # The tests that build the docs (tests/test_docgen.py, tests/test_doc_links.py) took 54 % of
+  # the suite's time (issue #267), so they run here, in parallel with lint-test and with each
+  # other: the two slowest docgen tests (383 s and 230 s on run 49885181815) one job each, the
+  # rest of tests/test_docgen.py, and tests/test_doc_links.py. tests/test_workflows.py collects
+  # each entry and lint-test's selection and checks they are the whole suite, once each.
+  docs-tests:
+    name: docs-tests (${{ matrix.tests }})
+    runs-on: ubuntu-latest
+    # The four jobs took at most 11.4 minutes over 9 CI runs on 2026-12-16 (UTC, issue #267);
+    # 25 is over twice that, a limit for a hung or much slowed job, as lint-test's.
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        tests:
+          - tests/test_docgen.py::test_concurrent_docs_generation_does_not_race
+          - tests/test_docgen.py::test_moscap_pages_deterministic
+          - tests/test_docgen.py --deselect tests/test_docgen.py::test_concurrent_docs_generation_does_not_race --deselect tests/test_docgen.py::test_moscap_pages_deterministic
+          - tests/test_doc_links.py
+    steps:
+      # The submodule is checked out: tests/test_doc_links.py checks the third_party/gplugins
+      # links. These tests need no history, locale or GitHub token.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        with:
+          version: "0.13.1"
+      - run: uv sync --locked --group docs
+      - run: >-
+          uv run pytest -m "not sandbox" -rs -v --durations=30
+          ${{ matrix.tests }}
 
   docs:
     name: docs

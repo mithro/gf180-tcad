@@ -1,14 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
 """GitHub Actions hygiene: pinned actions, minimal permissions, timeouts, one uv version.
 
-Checked by line patterns (no YAML parser needed). ``image.yml`` grants ``packages: write`` to its
+Checked by line patterns, except the CI split of the test suite, which reads ci.yml with a YAML
+parser (issue #270). ``image.yml`` grants ``packages: write`` to its
 build-push job only, below the workflow-level ``contents: read``.
 """
 
 import re
+import shlex
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
@@ -159,6 +164,129 @@ def test_crosscheck_tcad_job():
             "src/gf180tcad/tcad/**", "results/tcad/**", "tests/crosscheck_tcad_subset.txt",
         )
     } <= paths  # fmt: skip
+
+
+def _ci() -> dict:
+    """ci.yml, parsed. PyYAML reads ``on:`` as the boolean key True; nothing here reads it."""
+    return yaml.safe_load((WORKFLOWS / "ci.yml").read_text(encoding="utf-8"))
+
+
+def _collected(args: list[str]) -> list[str]:
+    """The node ids ``pytest -m "not sandbox"`` collects for ``args``."""
+    res = subprocess.run(
+        [sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider",
+         "-m", "not sandbox", *args],
+        cwd=ROOT, capture_output=True, text=True, check=True,
+    )  # fmt: skip
+    return [ln for ln in res.stdout.splitlines() if "::" in ln and not ln.startswith(" ")]
+
+
+# What the two test jobs and their steps may hold. A key outside these could narrow or skip the
+# run unseen (needs, defaults, env on the job or the pytest step, if, continue-on-error,
+# working-directory, shell). Widen them only for a key that cannot change which tests run.
+# A job env stays out (#272): it reaches the pytest step, and the suite reads more than the
+# pytest variables. CI='' makes tests/optional.py and tests/test_io.py skip what they fail on
+# CI, and PYTHONOPTIMIZE drops asserts outside test modules.
+_TEST_JOB_KEYS = {"name", "runs-on", "timeout-minutes", "permissions", "strategy", "steps"}
+_STEP_KEYS = {"name", "id", "uses", "with", "run", "timeout-minutes"}
+_PYTEST_STEP_ENV = {"lint-test": {"GH_TOKEN"}, "docs-tests": set()}
+_STRATEGY_KEYS = {"fail-fast", "max-parallel", "matrix"}
+# A test file or node id: no shell character can follow it into the step's script. A
+# parametrize id in [...] may hold / . , + = @ % : ~ - as well; an id with a space or a
+# shell-active character cannot be named and is moved with its whole test function (#272).
+# [...] is also a bash glob of one character, so a word expands only if the checkout holds a
+# file named <file>.py::<func> plus one character; none of the added characters adds another
+# kind of expansion, and a word starts with tests/, so ~ never expands (review of #275).
+_NODE = re.compile(r"^tests/[\w/.-]+\.py(::[\w.-]+(\[[\w/.,+=@%:~-]*\])?)*$")
+_WIDEN = "widen the allowlist in tests/test_workflows.py only for a key that cannot drop tests"
+
+
+def _selection(words: list[str]) -> list[str]:
+    """``words`` checked to be ``--ignore=<file>``, ``--deselect <node id>`` or a node id, each
+    a plain path (:data:`_NODE`); returned as given."""
+    i = 0
+    while i < len(words):
+        w = words[i]
+        if w == "--deselect":
+            assert i + 1 < len(words) and _NODE.match(words[i + 1]), words
+            i += 2
+            continue
+        assert _NODE.match(w.removeprefix("--ignore=")), (w, words)
+        i += 1
+    return words
+
+
+def test_docs_tests_and_lint_test_run_the_whole_suite_once():
+    """CI splits the non-sandbox suite over lint-test and the docs-tests matrix (issue #267).
+    Collected as each job runs it, the selections are the whole suite, each test once: no
+    test is dropped and none runs twice. ci.yml is read with a YAML parser (issue #270), so no
+    spelling of a key hides anything, and the two jobs are held to an allowlist: job keys of
+    :data:`_TEST_JOB_KEYS`, steps of :data:`_STEP_KEYS` (the pytest step may add ``env`` with
+    GH_TOKEN only), no workflow ``defaults`` or ``env``, no PYTEST_ADDOPTS, PYTEST_PLUGINS or
+    GITHUB_ENV anywhere in the file, exactly one pytest step in each of the two jobs and none
+    elsewhere, the matrix key ``tests`` alone, and every selection word a plain test path,
+    ``--ignore=`` or ``--deselect`` (:func:`_selection`), each ``--deselect`` naming a test
+    that exists.
+
+    Out of reach of this check: what ``make lint`` runs, a conftest.py that reads the CI
+    environment, the code of any action a step ``uses``, and a deliberately disguised reference
+    to GITHUB_ENV."""
+    text = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+    for word in ("PYTEST_ADDOPTS", "PYTEST_PLUGINS", "GITHUB_ENV"):
+        assert word not in text, word
+    ci = _ci()
+    assert not {"defaults", "env"} & ci.keys(), list(ci)
+    jobs = ci["jobs"]
+    # Any run line that mentions pytest counts, even an echo: a stricter match would miss a
+    # pytest invoked another way (python -m pytest, a script), which would run tests twice (#272).
+    runs_pytest = {
+        name: [st for st in job.get("steps", []) if "pytest" in str(st.get("run", ""))]
+        for name, job in jobs.items()
+    }
+    assert {n: len(v) for n, v in runs_pytest.items() if v} == {"lint-test": 1, "docs-tests": 1}
+    for name in ("lint-test", "docs-tests"):
+        job = jobs[name]
+        assert job.keys() <= _TEST_JOB_KEYS, (name, sorted(job.keys() - _TEST_JOB_KEYS), _WIDEN)
+        for st in job["steps"]:
+            extra = st.keys() - _STEP_KEYS
+            if st in runs_pytest[name]:
+                assert not extra - {"env"}, (name, sorted(extra), _WIDEN)
+                assert set(st.get("env") or {}) == _PYTEST_STEP_ENV[name], (name, st)
+            else:
+                assert not extra - {"env"}, (name, sorted(extra), _WIDEN)
+    assert "strategy" not in jobs["lint-test"]
+    opts = ["uv", "run", "pytest", "-m", "not sandbox", "-rs", "-v", "--durations=30"]
+    lint = shlex.split(runs_pytest["lint-test"][0]["run"])
+    assert lint[: len(opts)] == opts, lint
+    lint_sel = _selection(lint[len(opts) :])
+    assert lint_sel, lint
+    docs_job = jobs["docs-tests"]
+    assert shlex.split(runs_pytest["docs-tests"][0]["run"]) == [*opts, "${{", "matrix.tests", "}}"]
+    assert docs_job["strategy"].keys() <= _STRATEGY_KEYS, (docs_job["strategy"], _WIDEN)
+    matrix = docs_job["strategy"]["matrix"]
+    assert list(matrix) == ["tests"], f"docs-tests matrix keys other than tests: {list(matrix)}"
+    entries = matrix["tests"]
+    assert entries and all(isinstance(e, str) for e in entries), entries
+    selections = [lint_sel] + [_selection(e.split()) for e in entries]
+    full = _collected([])
+    for sel in selections:  # a --deselect of a test that does not exist hides a typo
+        for i, w in enumerate(sel):
+            if w == "--deselect":
+                assert sel[i + 1] in full, f"--deselect of no test: {sel[i + 1]}"
+    parts = [_collected(sel) for sel in selections]
+    together = [n for p in parts for n in p]
+    assert len(together) == len(set(together)), "a test runs in two jobs"
+    assert sorted(together) == sorted(full), "the jobs do not cover the suite"
+
+
+def test_test_jobs_time_out_at_25_minutes():
+    """lint-test and docs-tests stop at 25 minutes, twice their longest measured runs (issue
+    #267), so the limit does not drift back to the 60 it was while the suite was split."""
+    jobs = _ci()["jobs"]
+    assert {n: jobs[n]["timeout-minutes"] for n in ("lint-test", "docs-tests")} == {
+        "lint-test": 25,
+        "docs-tests": 25,
+    }
 
 
 def test_lint_test_lints_with_make_lint():
