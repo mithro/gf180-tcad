@@ -430,8 +430,8 @@ set has {{ hvj_n_cases }} cases with {{ hvj_n_distinct }} different sections. Ca
 the same section repeat one simulation, so a copy's equal value is no second check.
 
 No record holds {{ hvj_n_absent }} of them, and no
-table prints those. Three straight edges fail when the oxide charge of BLq is switched on. The
-run of the fourth, the corner of NR5_1p4 under BLq, was stopped by hand before breakdown.
+table prints those. They are straight edges that fail when the oxide charge of BLq is switched
+on.
 
 In {{ hvj_n_open }} more the solve stopped converging
 before the integral reached 1; they print `> V`. These cases are tracked in
@@ -1015,7 +1015,7 @@ sha256 of the scripts they come from. {numref}`tab-hvj-records` lists what each 
 | rest, rest2, rest3, rest5, mem, gaps, sharp, ring128 | cases that an earlier record lacks or holds with older parameters |
 | big, bigx, big2, swap | the structures added later |
 | family, family3 | the doping family |
-| annulus, annulus128 | every corner section and every deep N-well, in place of the rows run with {{ DEVSIM }}'s own cylindrical volumes or a coarser mesh |
+| annulus, annulus128, annulus128b | every corner section and every deep N-well, in place of the rows run with {{ DEVSIM }}'s own cylindrical volumes or a coarser mesh |
 | p5, p5b, p5c, p5d, p5e | the ring-sense structures with the first ring at 0 V |
 | checks, diodes | the cases of {ref}`hvj-checks` |
 | capacitance, edgecap | the area and perimeter capacitances of {ref}`hvj-process` |
