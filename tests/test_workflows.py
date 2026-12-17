@@ -116,13 +116,49 @@ def test_crosscheck_runs_the_sandbox_card_fidelity_test():
 
 
 def test_crosscheck_sandbox_check_waits_for_the_slice():
-    """The sandbox check polls for the slice (0.5 s, up to 20 s) instead of a fixed sleep."""
+    """The sandbox check first waits for the container to start (its first output line, up to
+    600 s, #277), then polls for the slice (0.5 s, up to 20 s) instead of a fixed sleep."""
     text = "\n".join(_lines("crosscheck.yml"))
     start = text.index("name: Sandbox check")
     step = text[start : text.index("      - name:", start + 1)]
     assert "          sleep 3\n" not in step
     assert "; sleep 30' \\\n" in step  # the container outlives the 20 s wait
     assert "for _ in $(seq 40); do" in step and "sleep 0.5" in step
+    # the 20 s count starts once the container runs, not when sandbox-run is launched (#277):
+    # the start wait's own loop breaks on the container's first line, stops when sandbox-run
+    # exits, and sleeps between tries; it comes before the slice poll
+    start = step.index("for _ in $(seq 1200); do")
+    loop = step[start : step.index("          done\n", start)]
+    assert start < step.index("for _ in $(seq 40); do")
+    assert (
+        "if [ -f \"$LOGS/sandbox-check.txt\" ] && grep -q '^memory.max=' "
+        '"$LOGS/sandbox-check.txt"; then break; fi' in loop
+    )
+    assert '[ -d "/proc/$pid" ] || break' in loop and "sleep 0.5" in loop
+    # the wait times and each way it can end are in the log, and sandbox-run's output is printed
+    # before its exit status can stop the step
+    assert "the sandbox container started $((SECONDS - t0)) s after sandbox-run" in step
+    assert "the sandbox container did not start within 600 s" in step
+    assert "sandbox-run exited after $((SECONDS - t0)) s before the container printed" in step
+    assert "slice poll ended $((SECONDS - t1)) s after the start wait" in step
+    # after the loop: started if the marker is there, else still running (timed out) or exited
+    assert (
+        "          if grep -q '^memory.max=' \"$LOGS/sandbox-check.txt\"; then\n"
+        '            echo "the sandbox container started'
+    ) in step
+    assert (
+        '          elif [ -d "/proc/$pid" ]; then\n'
+        '            echo "::error::the sandbox container did not start within 600 s"'
+    ) in step
+    # sandbox-run's output is printed before its exit status stops the step, and a non-zero
+    # status does stop it, even when the limits it printed are right
+    cat = step.index('cat "$LOGS/sandbox-check.txt"')
+    assert step.index('wait "$pid" || rc=$?') < cat
+    rc_check = (
+        '[ "$rc" = 0 ] || { echo "::error::sandbox-run exited with $rc (its output is above)"; '
+        "exit 1; }"
+    )
+    assert rc_check in step and cat < step.index(rc_check)
     assert "systemctl show gf180-tcad.slice -p ActiveState --value" in step
     assert 'compgen -G "$slice/docker-*.scope"' in step
     assert "gf180-tcad.slice is not active 20 s after the container started" in step
