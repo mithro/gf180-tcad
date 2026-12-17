@@ -158,7 +158,7 @@ jobs, nfet and pfet. {repo}`tools/crosscheck-tcad-run` writes the jobs into
 `python -m gf180tcad.manifest verify-subset tmp/reproduce-quick --kind tcad --prefix tcad/`
 compares them byte for byte with the manifest.
 
-The tool refuses a `QUICK_OUT` in any `results` folder, the home folder or the filesystem root.
+The tool refuses a `QUICK_OUT` in any folder named results, the home folder or the filesystem root.
 Inside a git checkout it takes only a folder under this one's `tmp/`
 ({py:func}`gf180tcad.scratchpath.unsafe`). The host records' `--scratch` follows the same rule.
 
