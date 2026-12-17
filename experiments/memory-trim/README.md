@@ -67,5 +67,5 @@ make manifest
 ```
 
 [`untrimmed.py`](untrimmed.py) prints the exit status the sandbox gave the job. Pass that status
-as the third argument: 137 means the sandbox stopped the job at its memory limit. The run
-takes about two and a half hours.
+as the third argument. 137 is a kill: at the memory limit when the log's last reading is next
+to it. The committed run reached point 97 after 8,506 s.

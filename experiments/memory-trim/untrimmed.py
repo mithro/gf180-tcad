@@ -6,8 +6,9 @@
 It runs the same ``moscap-job`` the cell's ``--method qs`` step runs (the 2D results image, 16 GiB,
 one CPU), with ``untrimmed_site/sitecustomize.py`` first on ``PYTHONPATH`` so that the job
 neither trims its heap nor restarts. Its progress log, ``SCRATCH/progress_qs.log``, records the
-resident memory after every point until the job finishes or the sandbox stops it at its memory
-limit; that stop is the expected end and is reported, not raised. The record is then written by
+resident memory after every point until the job finishes or the sandbox stops it. The stop
+is reported with its exit status, not raised: 137 is a kill, at the memory limit when the last
+logged reading is next to it. The record is then written by
 ``untrimmed_record.py``. Run it on a clean checkout and nothing else beside it.
 """
 
@@ -46,7 +47,10 @@ def main(scratch: Path) -> int:
                           mem=JOB_MEM_2D, cpus=JOB_CPUS)  # fmt: skip
         print(f"the sweep finished (rc {res.returncode})")
     except sandbox.SandboxError as e:
-        print(f"the sandbox stopped the job (rc {e.result.returncode}); expected at the limit")
+        print(
+            f"the sandbox stopped the job (rc {e.result.returncode}); 137 is a kill, at the "
+            "memory limit when the last logged rss is next to it"
+        )
     return 0
 
 

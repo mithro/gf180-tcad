@@ -811,7 +811,8 @@ def _memory_trim_substitutions(roots: Roots) -> dict[str, str]:
     relative difference from the committed cell (``lim_trim_diff``). The untrimmed run's
     (:func:`memory_untrimmed`): its points (``lim_untrimmed_points``), the resident memory
     after its first and last (``lim_untrimmed_rss_first``, ``lim_untrimmed_rss_last``, MiB) and
-    its growth per point (``lim_untrimmed_growth``, MiB, :func:`memory_growth`)."""
+    its growth per point (``lim_untrimmed_growth``, MiB, :func:`memory_growth`), and the gate
+    bias of its last point (``lim_untrimmed_last_vg``, V)."""
     rec = memory_trim(roots)
     raw = memory_untrimmed(roots)
     rss = [p["rss_mib"] for p in rec["points"]]
@@ -827,6 +828,7 @@ def _memory_trim_substitutions(roots: Roots) -> dict[str, str]:
         "lim_untrimmed_rss_first": f"{raw['points'][0]['rss_mib']}",
         "lim_untrimmed_rss_last": f"{raw['points'][-1]['rss_mib']}",
         "lim_untrimmed_growth": f"{round(memory_growth(raw))}",
+        "lim_untrimmed_last_vg": f"{raw['last_bias']['vg']}",
     }
 
 
