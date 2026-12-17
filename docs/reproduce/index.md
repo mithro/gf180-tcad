@@ -193,6 +193,15 @@ uv run --locked python -m gf180tcad.hostrecord --kind tcad-quick
 make manifest
 ```
 
+The record of the calibration is written the same way. It reruns `make tcad-calibrate`'s two
+2 GiB jobs into `tmp/calibration-host-rerun` and writes {repo}`results/host-calibration.json`.
+Write it again after a recalibration or a restamp of {repo}`results/tcad/calibration`:
+
+```sh
+uv run --locked python -m gf180tcad.hostrecord --kind calibration
+make manifest
+```
+
 Each record carries the digest of the manifest entries it matched, so a test fails while it
 names older results.
 
@@ -734,6 +743,11 @@ the other entry point. Then the folder has to be regenerated.
 It also refuses a folder whose recorded `inputs` differ from the committed input folders. With
 `--record-inputs` it writes their current digests instead. Check first that the folder was made
 from the input folders as they are committed.
+
+A restamp changes a folder's provenance file, which a host record matched. A restamp of
+{repo}`results/tcad/moscap1d`, {repo}`results/tcad/meshes/stable` or
+{repo}`results/tcad/calibration` therefore makes its record stale, and its test fails until the
+record is written again ({ref}`make reproduce-quick <reproduce-quick>`).
 
 Such an update claims that the data did not change; it does not show it. So every one is
 recorded below, with the hash the folder had before. The records before the

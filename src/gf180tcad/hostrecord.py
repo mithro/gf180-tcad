@@ -36,6 +36,7 @@ import argparse
 import datetime
 import hashlib
 import json
+import shutil
 import subprocess
 import sys
 from collections.abc import Sequence
@@ -209,6 +210,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     start = _now()
     times = {}
     if calib:
+        if a.scratch.exists():  # replaced, as --help says; the guard above keeps it off results/
+            shutil.rmtree(a.scratch)
         rc = 0
         for device in CALIBRATION_DEVICES:
             t0 = _now()

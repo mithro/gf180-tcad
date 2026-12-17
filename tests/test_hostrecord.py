@@ -7,6 +7,7 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -180,13 +181,32 @@ def test_committed_tcad_quick_record_is_current():
 def test_spice_needs_jobs_and_tcad_quick_refuses_them(tmp_path, no_runs):
     with pytest.raises(SystemExit):
         hostrecord.main(["--kind", "spice", "--scratch", str(tmp_path / "x")])
-    with pytest.raises(SystemExit):
-        hostrecord.main(["--kind", "tcad-quick", "--jobs", "4", "--scratch", str(tmp_path / "x")])
+    for kind in ("tcad-quick", "calibration"):
+        with pytest.raises(SystemExit):
+            hostrecord.main(["--kind", kind, "--jobs", "4", "--scratch", str(tmp_path / "x")])
 
 
-def test_the_tcad_quick_rerun_tree_is_never_under_results(no_runs):
+@pytest.mark.parametrize("kind", ["tcad-quick", "calibration"])
+def test_the_tcad_rerun_tree_is_never_under_results(no_runs, kind):
     with pytest.raises(SystemExit):
-        hostrecord.main(["--kind", "tcad-quick", "--scratch", str(ROOT / "results" / "x")])
+        hostrecord.main(["--kind", kind, "--scratch", str(ROOT / "results" / "x")])
+
+
+def test_a_failed_calibration_stops_before_the_next_device(tmp_path, monkeypatch, no_runs):
+    """The first device's failure ends the rerun: the second does not run, no record is
+    written, and main returns that failure's exit status."""
+    ran = []
+
+    def failing(cmd, **kwargs):
+        ran.append(cmd)
+        return subprocess.CompletedProcess(cmd, 3)
+
+    monkeypatch.setattr(hostrecord.subprocess, "run", failing)
+    out = tmp_path / "rec.json"
+    rc = hostrecord.main(["--kind", "calibration", "--scratch", str(tmp_path / "rerun"),
+                          "--out", str(out)])  # fmt: skip
+    assert rc == 3 and not out.exists()
+    assert len(ran) == 1 and hostrecord.CALIBRATION_DEVICES[0] in ran[0]
 
 
 def test_page_durations_from_the_records():
