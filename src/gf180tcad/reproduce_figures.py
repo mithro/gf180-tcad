@@ -981,12 +981,13 @@ def cell_mesh_figure(palette: str):
     return fig
 
 
-def _minutes(host: dict) -> str:
-    """A host record's wall time, ``start_utc`` to ``end_utc``, in whole minutes, rounded."""
+def _duration(host: dict) -> str:
+    """A host record's wall time, ``start_utc`` to ``end_utc``, as ``<m> min <s> s``."""
     import datetime
 
     start, end = (datetime.datetime.fromisoformat(host[k]) for k in ("start_utc", "end_utc"))
-    return f"{round((end - start).total_seconds() / UNITS['s_per_min'])}"
+    m, s = divmod(int((end - start).total_seconds()), UNITS["s_per_min"])
+    return f"{m} min {s} s"
 
 
 def substitutions(root: Path = CELL_MESH) -> dict[str, str]:
@@ -998,9 +999,9 @@ def substitutions(root: Path = CELL_MESH) -> dict[str, str]:
     the host record of the last SPICE reference rerun (:mod:`gf180tcad.hostrecord`):
     ``repro_spice_host_cpu``, its CPU model; ``repro_spice_host_date``, its UTC date;
     ``repro_spice_host_files``, the files it found byte-identical; ``repro_spice_host_jobs``,
-    its concurrent jobs; ``repro_spice_host_minutes``, its wall time. The same for the last
-    rerun of the reproduce-quick TCAD subset (``repro_tcad_quick_*``: ``cpu``, ``date``,
-    ``files``, ``jobs`` the subset's job count, ``minutes``)."""
+    its concurrent jobs; ``repro_spice_host_duration``, its wall time (:func:`_duration`). The
+    same for the last rerun of the reproduce-quick TCAD subset (``repro_tcad_quick_*``: ``cpu``,
+    ``date``, ``files``, ``jobs`` the subset's job count, ``duration``)."""
     from gf180tcad import hostrecord
 
     record = json.loads((root / "record.json").read_text(encoding="utf-8"))
@@ -1009,12 +1010,12 @@ def substitutions(root: Path = CELL_MESH) -> dict[str, str]:
     quick = json.loads(hostrecord.TCAD_QUICK_RECORD.read_text(encoding="utf-8"))
     return {
         "repro_spice_host_jobs": f"{host['jobs']}",
-        "repro_spice_host_minutes": _minutes(host),
+        "repro_spice_host_duration": _duration(host),
         "repro_tcad_quick_cpu": quick["cpu_model"],
         "repro_tcad_quick_date": quick["start_utc"].split("T")[0],
         "repro_tcad_quick_files": f"{quick['files_compared']}",
         "repro_tcad_quick_jobs": f"{len(quick['jobs'])}",
-        "repro_tcad_quick_minutes": _minutes(quick),
+        "repro_tcad_quick_duration": _duration(quick),
         "repro_spice_host_cpu": host["cpu_model"],
         "repro_spice_host_date": host["start_utc"].split("T")[0],
         "repro_spice_host_files": f"{host['files_compared']}",

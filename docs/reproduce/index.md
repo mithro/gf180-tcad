@@ -151,14 +151,19 @@ Restore the committed files with `git checkout results/`, and remove added ones 
 (reproduce-quick)=
 
 **`make reproduce-quick`** runs only the cross-checked TCAD subset,
-{repo}`tests/crosscheck_tcad_subset.txt` (the two calibrated 1D MOS capacitor jobs), as the
-{ref}`crosscheck-tcad job <cross-host-tcad>` does: {repo}`tools/crosscheck-tcad-run` writes the jobs
-into `tmp/reproduce-quick` (`QUICK_OUT=`; a path under {repo}`results`, or inside the repository but outside `tmp/`, is refused), then
+{repo}`tests/crosscheck_tcad_subset.txt`, as the {ref}`crosscheck-tcad job <cross-host-tcad>`
+does. The subset holds the calibrated 1D MOS capacitor jobs and the calibrated mesh artefact
+jobs, nfet and pfet. {repo}`tools/crosscheck-tcad-run` writes the jobs into
+`tmp/reproduce-quick` (`QUICK_OUT=`; a path under {repo}`results`, or inside the repository but
+outside `tmp/`, is refused). Then
 `python -m gf180tcad.manifest verify-subset tmp/reproduce-quick --kind tcad --prefix tcad/`
-compares them byte for byte with the manifest. A TCAD subset `all` covers the `moscap1d` and `moscap2d` results folders only; a reduced mesh artefact job is listed on its own line.
-On {{ repro_tcad_quick_date }} its {{ repro_tcad_quick_jobs }} jobs ran on the project's machine,
-an {{ repro_tcad_quick_cpu }}, in {{ repro_tcad_quick_minutes }} minutes. All
-{{ repro_tcad_quick_files }} files came out byte-identical ({repo}`results/tcad-quick-host.json`).
+compares them byte for byte with the manifest.
+
+A TCAD subset `all` covers the `moscap1d` and `moscap2d` results folders only; a reduced mesh
+artefact job is listed on its own line. On {{ repro_tcad_quick_date }} the subset's
+{{ repro_tcad_quick_jobs }} jobs ran on the project's machine, an {{ repro_tcad_quick_cpu }}, in
+{{ repro_tcad_quick_duration }}, mesh pulls from the output cache included. All
+{{ repro_tcad_quick_files }} files came out byte-identical ({repo}`results/host-tcad-quick.json`).
 
 The pull-request checks run
 {test}`tests/test_manifest.py::test_committed_results_match_the_manifest`. It fails when a file
@@ -180,7 +185,7 @@ make manifest
 ```
 
 The record of the reproduce-quick subset is written the same way. It reruns the subset's jobs
-into `tmp/tcad-quick-host-rerun` and writes {repo}`results/tcad-quick-host.json`. Write it
+into `tmp/tcad-quick-host-rerun` and writes {repo}`results/host-tcad-quick.json`. Write it
 again after a restamp or a rerun of those jobs:
 
 ```sh
@@ -1289,7 +1294,7 @@ No data changed. The evidence ran at commit `96f4b78`:
 
 The committed reference is generated on the project's own machine. On
 {{ repro_spice_host_date }} it was rerun on that machine, an {{ repro_spice_host_cpu }}, with
-{{ repro_spice_host_jobs }} jobs in {{ repro_spice_host_minutes }} minutes. All
+{{ repro_spice_host_jobs }} jobs at a time in {{ repro_spice_host_duration }}. All
 {{ repro_spice_host_files }} files came out byte-identical to the {term}`manifest`
 ({repo}`results/spice-host.json`). {py:mod}`gf180tcad.hostrecord` ran that rerun and wrote the
 record; `make reproduce` never calls it, so a reproducer's run leaves the record alone.

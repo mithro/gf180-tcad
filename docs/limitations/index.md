@@ -61,7 +61,8 @@ The design-spec requirements that are not built are listed under {ref}`limitatio
   The 2D job files lack entries the current job writes. The L = 2 µm
   {term}`sweeps <sweep>` are resumed ones. A fresh run therefore differs from them
   ({ref}`moscap2d-reproduce`). Only the calibrated 1D
-  {term}`MOS capacitor` is cross-checked on a {{ GitHub_hosted_runner }} ({ref}`cross-host-tcad`);
+  {term}`MOS capacitor` and the calibrated mesh artefacts are cross-checked on a
+  {{ GitHub_hosted_runner }} ({ref}`cross-host-tcad`);
   `make reproduce-quick` runs the same check locally ({ref}`make reproduce-quick <reproduce-quick>`).
 - **The same bytes on another computer: only on some processors.** Byte-identical results are
   guaranteed only on {term}`x86-64-v2` or newer hosts. The full reference is verified on an
