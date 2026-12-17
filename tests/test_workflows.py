@@ -124,12 +124,24 @@ def test_crosscheck_sandbox_check_waits_for_the_slice():
     assert "          sleep 3\n" not in step
     assert "; sleep 30' \\\n" in step  # the container outlives the 20 s wait
     assert "for _ in $(seq 40); do" in step and "sleep 0.5" in step
-    # the 20 s count starts once the container runs, not when sandbox-run is launched (#277)
-    wait_start = step.index("for _ in $(seq 1200); do")
-    assert wait_start < step.index("for _ in $(seq 40); do")
-    assert "grep -q '^memory.max=' \"$LOGS/sandbox-check.txt\"" in step
-    assert '[ -d "/proc/$pid" ] || break' in step
+    # the 20 s count starts once the container runs, not when sandbox-run is launched (#277):
+    # the start wait's own loop breaks on the container's first line, stops when sandbox-run
+    # exits, and sleeps between tries; it comes before the slice poll
+    start = step.index("for _ in $(seq 1200); do")
+    loop = step[start : step.index("          done\n", start)]
+    assert start < step.index("for _ in $(seq 40); do")
+    assert (
+        "if [ -f \"$LOGS/sandbox-check.txt\" ] && grep -q '^memory.max=' "
+        '"$LOGS/sandbox-check.txt"; then break; fi' in loop
+    )
+    assert '[ -d "/proc/$pid" ] || break' in loop and "sleep 0.5" in loop
+    # the wait times and each way it can end are in the log, and sandbox-run's output is printed
+    # before its exit status can stop the step
+    assert "the sandbox container started $((SECONDS - t0)) s after sandbox-run" in step
     assert "the sandbox container did not start within 600 s" in step
+    assert "sandbox-run exited after $((SECONDS - t0)) s before the container printed" in step
+    assert "slice poll ended $((SECONDS - t1)) s after the container started" in step
+    assert step.index('wait "$pid" || rc=$?') < step.index('cat "$LOGS/sandbox-check.txt"')
     assert "systemctl show gf180-tcad.slice -p ActiveState --value" in step
     assert 'compgen -G "$slice/docker-*.scope"' in step
     assert "gf180-tcad.slice is not active 20 s after the container started" in step

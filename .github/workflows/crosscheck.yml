@@ -104,15 +104,24 @@ jobs:
             sh -c 'cat /proc/self/cgroup; for f in memory.max memory.swap.max pids.max cpu.max; do echo "$f=$(cat /sys/fs/cgroup/$f)"; done; python3 -W error -c "import numpy._core._multiarray_umath as m; print(\"numpy dispatch enabled=\" + \",\".join(f for f in m.__cpu_dispatch__ if m.__cpu_features__.get(f)))"; sleep 30' \
             > "$LOGS/sandbox-check.txt" 2>&1 &
           pid=$!
-          # First wait for the container to start: sandbox-run may load the image before it, and
-          # on a slow runner that took about 90 s (#277). The container's first output line marks
-          # its start; stop early if sandbox-run exits. Bounded at 600 s (every 0.5 s).
+          t0=$SECONDS
+          # First wait for the container to start: on a slow runner docker run took about 70 s to
+          # start it (#277), so a slice poll counted from launching sandbox-run ran out first. The
+          # container's first output line marks its start (its process is then in its scope);
+          # stop early if sandbox-run exits. Bounded at 600 s (every 0.5 s).
           for _ in $(seq 1200); do
             if [ -f "$LOGS/sandbox-check.txt" ] && grep -q '^memory.max=' "$LOGS/sandbox-check.txt"; then break; fi
             [ -d "/proc/$pid" ] || break
             sleep 0.5
           done
-          grep -q '^memory.max=' "$LOGS/sandbox-check.txt" || echo "::error::the sandbox container did not start within 600 s"
+          if grep -q '^memory.max=' "$LOGS/sandbox-check.txt"; then
+            echo "the sandbox container started $((SECONDS - t0)) s after sandbox-run"
+          elif [ -d "/proc/$pid" ]; then
+            echo "::error::the sandbox container did not start within 600 s"
+          else
+            echo "::error::sandbox-run exited after $((SECONDS - t0)) s before the container printed"
+          fi
+          t1=$SECONDS
           # Then wait up to 20 s (every 0.5 s) for the slice to be active with the container scope in it
           # "gf180-tcad.slice" nests as gf180.slice/gf180-tcad.slice; ask systemd for the path
           cg=""; slice=""
@@ -124,14 +133,17 @@ jobs:
             sleep 0.5
           done
           [ "$state" = active ] || echo "::error::gf180-tcad.slice is not active 20 s after the container started (ActiveState=$state)"
+          echo "slice poll ended $((SECONDS - t1)) s after the container started (ActiveState=$state)"
           {
             echo "## host: gf180-tcad.slice while a sandbox container runs"
             systemctl show gf180-tcad.slice -p ActiveState -p MemoryMax -p MemorySwapMax -p TasksMax -p ControlGroup
             echo "slice memory.max=$(cat "$slice/memory.max") memory.swap.max=$(cat "$slice/memory.swap.max") pids.max=$(cat "$slice/pids.max")"
             find "$slice" -mindepth 1 -maxdepth 1 -type d
           } > "$LOGS/sandbox-host.txt" 2>&1 || true
-          wait "$pid"
+          rc=0
+          wait "$pid" || rc=$?
           cat "$LOGS/sandbox-check.txt" "$LOGS/sandbox-host.txt"
+          [ "$rc" = 0 ] || { echo "::error::sandbox-run exited with $rc (its output is above)"; exit 1; }
           check() { grep -q "$1" "$2" || { echo "::error::$3 (see $(basename "$2"))"; exit 1; }; }
           check '^memory.max=4294967296$' "$LOGS/sandbox-check.txt" "container memory.max is not 4 GiB"
           check '^memory.swap.max=0$' "$LOGS/sandbox-check.txt" "container may swap"
