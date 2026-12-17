@@ -11,10 +11,11 @@ missing. ``make reproduce`` and ``spice-reference`` never call it, so a reproduc
 the record alone.
 
 ``--kind tcad-quick`` does the same for the cross-checked TCAD subset that ``make
-reproduce-quick`` runs (``tests/crosscheck_tcad_subset.txt``): it runs those jobs through
-``tools/crosscheck-tcad-run`` into a scratch tree, checks them as ``make reproduce-quick`` does
-(:func:`gf180tcad.manifest.verify_subset`, ``kind="tcad"``), and writes
-``results/tcad-quick-host.json`` (:data:`TCAD_QUICK_RECORD`) only when nothing differs.
+reproduce-quick`` runs (:repo:`tests/crosscheck_tcad_subset.txt`): it runs those jobs through
+:repo:`tools/crosscheck-tcad-run` into a scratch tree, checks them as ``make reproduce-quick``
+does (:func:`gf180tcad.manifest.verify_subset`, ``kind="tcad"``), and writes
+:repo:`results/host-tcad-quick.json` (:data:`TCAD_QUICK_RECORD`) only when nothing differs. Its
+minutes include pulling the meshes the mesh artefact jobs cut from the output cache.
 
 The record holds the run's start and end (UTC), the CPU model and logical CPU count read from
 ``/proc/cpuinfo`` of the host that ran it, the concurrent jobs, the number of files compared, the
@@ -42,7 +43,7 @@ RECORD = REPO_ROOT / "results" / "spice-host.json"
 #: The manifest prefix of the SPICE reference tree.
 PREFIX = "spice/"
 # The committed record of the TCAD subset rerun (documented with :no-value:, a host path).
-TCAD_QUICK_RECORD = REPO_ROOT / "results" / "tcad-quick-host.json"
+TCAD_QUICK_RECORD = REPO_ROOT / "results" / "host-tcad-quick.json"
 #: The subset ``make reproduce-quick`` runs, as a repository path.
 TCAD_SUBSET = "tests/crosscheck_tcad_subset.txt"
 
@@ -154,6 +155,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     tcad = a.kind == "tcad-quick"
     if not tcad and a.jobs is None:
         ap.error("--kind spice needs --jobs")
+    if tcad and a.jobs is not None:
+        ap.error("--kind tcad-quick runs its jobs one at a time; --jobs is for --kind spice")
     a.scratch = a.scratch or REPO_ROOT / "tmp" / (
         "tcad-quick-host-rerun" if tcad else "spice-host-rerun"
     )

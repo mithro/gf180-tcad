@@ -158,6 +158,29 @@ def test_committed_tcad_quick_record_is_current():
     assert rec["files_compared"] == digest["files"]
 
 
-def test_tcad_quick_needs_no_jobs_and_spice_does(tmp_path):
+def test_spice_needs_jobs_and_tcad_quick_refuses_them(tmp_path):
     with pytest.raises(SystemExit):
         hostrecord.main(["--kind", "spice", "--scratch", str(tmp_path / "x")])
+    with pytest.raises(SystemExit):
+        hostrecord.main(["--kind", "tcad-quick", "--jobs", "4", "--scratch", str(tmp_path / "x")])
+
+
+def test_the_tcad_quick_rerun_tree_is_never_under_results():
+    with pytest.raises(SystemExit):
+        hostrecord.main(["--kind", "tcad-quick", "--scratch", str(ROOT / "results" / "x")])
+
+
+def test_page_durations_from_the_records():
+    """The reproduce page's wall times are the records' start to end, in minutes and seconds."""
+    from gf180tcad import reproduce_figures
+
+    subs = reproduce_figures.substitutions()
+    for key, path in (("repro_spice_host_duration", hostrecord.RECORD),
+                      ("repro_tcad_quick_duration", hostrecord.TCAD_QUICK_RECORD)):  # fmt: skip
+        rec = json.loads(path.read_text("utf-8"))
+        start, end = (rec[k] for k in ("start_utc", "end_utc"))
+        import datetime
+
+        secs = int((datetime.datetime.fromisoformat(end) - datetime.datetime.fromisoformat(start))
+                   .total_seconds())  # fmt: skip
+        assert subs[key] == f"{secs // 60} min {secs % 60} s", key
