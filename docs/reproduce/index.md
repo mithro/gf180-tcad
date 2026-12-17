@@ -744,7 +744,7 @@ It also refuses a folder whose recorded `inputs` differ from the committed input
 `--record-inputs` it writes their current digests instead. Check first that the folder was made
 from the input folders as they are committed.
 
-A restamp changes a folder's provenance file, which a host record matched. A restamp of
+A restamp changes a folder's provenance file, and a host record holds a digest of it. A restamp of
 {repo}`results/tcad/moscap1d`, {repo}`results/tcad/meshes/stable` or
 {repo}`results/tcad/calibration` therefore makes its record stale, and its test fails until the
 record is written again ({ref}`make reproduce-quick <reproduce-quick>`).

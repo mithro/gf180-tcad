@@ -36,7 +36,6 @@ import argparse
 import datetime
 import hashlib
 import json
-import shutil
 import subprocess
 import sys
 from collections.abc import Sequence
@@ -210,13 +209,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     start = _now()
     times = {}
     if calib:
-        if a.scratch.exists():  # replaced, as --help says: only an earlier calibration rerun
+        if a.scratch.exists() or a.scratch.is_symlink():
+            # Replaced, as --help says, by removing an earlier calibration rerun's own files one
+            # by one; anything else there (a mistyped path) is refused untouched.
+            if a.scratch.is_symlink() or not a.scratch.is_dir():
+                print(f"--scratch {a.scratch} is not a folder; not clearing it", file=sys.stderr)
+                return 2
+            own = {f"{d}{s}" for d in CALIBRATION_DEVICES for s in (".json", ".result.json")}
+            own.add("provenance.json")
             entries = list(a.scratch.iterdir())
-            if any(p.is_dir() or p.suffix != ".json" for p in entries):
-                print(f"--scratch {a.scratch} holds more than a calibration tree's .json files; "
+            if any(p.name not in own or p.is_symlink() or not p.is_file() for p in entries):
+                print(f"--scratch {a.scratch} holds more than a calibration tree's files; "
                       "not clearing it", file=sys.stderr)  # fmt: skip
                 return 2
-            shutil.rmtree(a.scratch)
+            for p in entries:
+                p.unlink()
         rc = 0
         for device in CALIBRATION_DEVICES:
             t0 = _now()

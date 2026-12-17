@@ -192,20 +192,48 @@ def test_the_tcad_rerun_tree_is_never_under_results(no_runs, kind):
         hostrecord.main(["--kind", kind, "--scratch", str(ROOT / "results" / "x")])
 
 
-def test_the_calibration_scratch_is_cleared_only_when_it_is_a_calibration_tree(tmp_path, no_runs):
-    """--kind calibration replaces its scratch tree only when it holds nothing but flat .json
-    files: a directory or another file there (the repository, a home directory) stops it, rc 2,
-    untouched, before any rerun starts."""
-    for name in ("sub/", "notes.txt"):
-        scratch = tmp_path / name.strip("/") / "s"
-        scratch.mkdir(parents=True)
-        (scratch / "a.json").write_text("{}")
-        if name.endswith("/"):
-            (scratch / "inner").mkdir()
-        else:
-            (scratch / name).write_text("x")
-        assert hostrecord.main(["--kind", "calibration", "--scratch", str(scratch)]) == 2
-        assert (scratch / "a.json").exists()
+@pytest.mark.parametrize("case", ["subfolder", "other file", "unrelated json", "file", "symlink"])
+def test_the_calibration_scratch_is_cleared_only_when_it_is_a_calibration_tree(
+    tmp_path, no_runs, case
+):
+    """--kind calibration clears its scratch only when it is a real folder holding nothing but a
+    calibration tree's own files (each device's .json and .result.json, and provenance.json).
+    Anything else (a subfolder, another file, an unrelated .json, a plain file, a symlink) stops
+    it, rc 2, untouched, before any rerun starts: a mistyped --scratch deletes nothing."""
+    scratch = tmp_path / "s"
+    scratch.mkdir()
+    (scratch / "nfet_05v0.json").write_text("{}")
+    target = scratch
+    if case == "subfolder":
+        (scratch / "inner").mkdir()
+    elif case == "other file":
+        (scratch / "notes.txt").write_text("x")
+    elif case == "unrelated json":
+        (scratch / "settings.json").write_text("{}")
+    elif case == "file":
+        target = scratch / "nfet_05v0.json"
+    else:
+        target = tmp_path / "link"
+        target.symlink_to(scratch)
+    assert hostrecord.main(["--kind", "calibration", "--scratch", str(target)]) == 2
+    assert (scratch / "nfet_05v0.json").exists()
+
+
+def test_the_calibration_scratch_of_an_earlier_rerun_is_cleared(tmp_path, monkeypatch, no_runs):
+    """An earlier calibration rerun's own files are removed before the first device runs."""
+    scratch = tmp_path / "s"
+    scratch.mkdir()
+    for name in ("nfet_05v0.json", "pfet_05v0.result.json", "provenance.json"):
+        (scratch / name).write_text("{}")
+    seen = []
+
+    def failing(cmd, **kwargs):
+        seen.append(sorted(p.name for p in scratch.iterdir()))
+        return subprocess.CompletedProcess(cmd, 3)
+
+    monkeypatch.setattr(hostrecord.subprocess, "run", failing)
+    assert hostrecord.main(["--kind", "calibration", "--scratch", str(scratch)]) == 3
+    assert seen == [[]]
 
 
 def test_a_failed_calibration_stops_before_the_next_device(tmp_path, monkeypatch, no_runs):
