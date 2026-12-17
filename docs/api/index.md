@@ -55,6 +55,7 @@ gf180tcad.render.manifest
 gf180tcad.reproduce_figures
 gf180tcad.results_figures
 gf180tcad.sandbox
+gf180tcad.scratchpath
 gf180tcad.specwindow
 gf180tcad.spice
 gf180tcad.spice.common

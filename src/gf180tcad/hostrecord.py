@@ -41,7 +41,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from gf180tcad import manifest, reference, treedigest
+from gf180tcad import manifest, reference, scratchpath, treedigest
 from gf180tcad.sandbox import REPO_ROOT
 
 # The committed record (documented with :no-value: on the API page: it is a host path).
@@ -202,6 +202,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                       "calibration": CALIBRATION_RECORD}[a.kind]  # fmt: skip
     if a.scratch.resolve().is_relative_to((REPO_ROOT / "results").resolve()):
         ap.error(f"--scratch {a.scratch} is under results/: the rerun must not touch the reference")
+    if why := scratchpath.unsafe(a.scratch, REPO_ROOT):
+        ap.error(f"--scratch {a.scratch} {why}")
     if dirty := _git("status", "--porcelain"):
         ap.error(f"the checkout has uncommitted changes, so the record's commit would not name the "
                  f"code that ran:\n{dirty}")  # fmt: skip
