@@ -154,7 +154,10 @@ def test_crosscheck_sandbox_check_waits_for_the_slice():
     # status does stop it, even when the limits it printed are right
     cat = step.index('cat "$LOGS/sandbox-check.txt"')
     assert step.index('wait "$pid" || rc=$?') < cat
-    rc_check = '[ "$rc" = 0 ] || { echo "::error::sandbox-run exited with $rc'
+    rc_check = (
+        '[ "$rc" = 0 ] || { echo "::error::sandbox-run exited with $rc (its output is above)"; '
+        "exit 1; }"
+    )
     assert rc_check in step and cat < step.index(rc_check)
     assert "systemctl show gf180-tcad.slice -p ActiveState --value" in step
     assert 'compgen -G "$slice/docker-*.scope"' in step
