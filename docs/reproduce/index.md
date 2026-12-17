@@ -206,7 +206,7 @@ make manifest
 ```
 
 The record of the validation reruns `make tcad-validate` into `tmp/validation-host-rerun` and
-writes {repo}`results/host-validation.json`. Write it again whenever the files or the provenance
+writes {repo}`results/host-validation.json`. Write it again whenever the files or the {term}`provenance`
 of {repo}`results/tcad/validation` change:
 
 ```sh

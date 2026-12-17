@@ -808,10 +808,10 @@ restamp, run
 
 Each `validate` also gives byte-identical files on a second run
 ({test}`tests/test_calibrate_cv.py::test_validation_reproduces_the_committed_files`). On
-{{ repro_valid_date }} both were repeated on an {{ repro_valid_cpu }}: the nfet took
-{{ repro_valid_nfet_duration }} and the pfet {{ repro_valid_pfet_duration }}, and all
+{{ repro_valid_date }} both were repeated on an {{ repro_valid_cpu }}. The nfet took
+{{ repro_valid_nfet_duration }} and the pfet {{ repro_valid_pfet_duration }}. All
 {{ repro_valid_files }} files came out byte-identical ({repo}`results/host-validation.json`).
-When the validation files or their provenance change, `--kind validation` writes that record again.
+When the validation files or their {term}`provenance` change, `--kind validation` writes that record again.
 
 Each device has two result files. The calibration file of {py:mod}`gf180tcad.tcad.calibration`,
 such as {repo}`nfet_05v0.json <results/tcad/calibration/nfet_05v0.json>`, is unchanged, so that

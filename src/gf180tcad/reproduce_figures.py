@@ -1016,7 +1016,9 @@ def substitutions(root: Path = CELL_MESH) -> dict[str, str]:
     valid = json.loads(hostrecord.VALIDATION_RECORD.read_text(encoding="utf-8"))
     return {
         "repro_valid_cpu": valid["cpu_model"],
-        "repro_valid_date": valid["devices"][hostrecord.VALIDATION_DEVICES[0]]["start_utc"][:10],
+        "repro_valid_date": valid["devices"][hostrecord.VALIDATION_DEVICES[0]]["start_utc"].split(
+            "T"
+        )[0],
         "repro_valid_files": f"{valid['files_compared']}",
         **{
             f"repro_valid_{d.split('_')[0]}_duration": _duration(t)
