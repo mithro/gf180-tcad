@@ -171,13 +171,16 @@ The check named docs builds the docs. The commands above run the same lint and a
 CI cancels the run of a superseded commit when a newer one is pushed to the same pull request.
 Runs on `main` are never cancelled.
 
-Each CI check has a time limit, which stops a hung check. A runner can take twice as long as another on
-the same suite, so a limit cannot show a twice slower suite.
+Each CI check has a time limit, which stops a hung check. A runner can take twice as long as
+another on the same suite, so a limit cannot show a twice slower suite.
 
 The daily [ci-cost workflow](.github/workflows/ci-cost.yml) looks at many runs instead. It takes
 the median time of the last 7 successful runs on `main`. It fails when that median reaches 1.6
 times the median of up to 20 runs before them. It also fails at 1.6 times the committed reference
-median, which a pull request that slows the suite on purpose raises. The check is [`tools/ci_cost.py`](tools/ci_cost.py), tested by
+median. A pull request that slows the suite on purpose raises that reference, and one that speeds
+it up lowers it.
+
+The check is [`tools/ci_cost.py`](tools/ci_cost.py), tested by
 [`tests/test_ci_cost.py`](tests/test_ci_cost.py).
 
 The [linkcheck workflow](.github/workflows/linkcheck.yml) fails a pull request when an external link answers with an error

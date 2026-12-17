@@ -11,7 +11,9 @@ compares it with the job's committed :data:`REFERENCE` median. It fails when eit
 
 The first comparison catches a sudden step. The second catches a slow drift, which moves the
 runs before along with the newest and so never shows in the first. When the suite grows on
-purpose, its pull request raises :data:`REFERENCE`, where review sees it.
+purpose, its pull request raises :data:`REFERENCE`, where review sees it; the first comparison
+then stays red until about 7 runs after the merge have replaced the slower runs in its newest
+median. When the suite gets faster, lowering :data:`REFERENCE` keeps the drift check as tight.
 
 The defaults come from the 13 such runs of 2026-12-16 and 2026-12-17 (UTC). One run of
 docs-tests took 6.6 to 11.4 min. Put in the worst order for this check, the seven slowest of those
@@ -46,11 +48,19 @@ SUITE_JOBS = ("lint-test", "docs-tests")
 #: Each suite job's median wall time in seconds over the 13 successful main runs of 2026-12-16 and
 #: 2026-12-17 UTC. A pull request that makes the suite slower on purpose raises it.
 REFERENCE = {"lint-test": 464.0, "docs-tests": 515.0}
+#: The defaults of ``check``: the newest runs, the most and the fewest runs before them, and the
+#: ratio that fails (see the module notes for where they come from).
+DEFAULTS = {"recent": 7, "baseline": 20, "min_baseline": 6, "factor": 1.6}
+#: The most runs ``fetch`` reads: one page of the GitHub API.
+MAX_RUNS = 100
 
 
 def _gh(*args: str) -> object:
-    out = subprocess.run(["gh", *args], capture_output=True, text=True, check=True).stdout
-    return json.loads(out)
+    res = subprocess.run(["gh", *args], capture_output=True, text=True, check=False)
+    if res.returncode:
+        # gh's own message (a rate limit, a missing permission) is the cause a red run needs
+        raise RuntimeError(f"gh {' '.join(args)} exited {res.returncode}: {res.stderr.strip()}")
+    return json.loads(res.stdout)
 
 
 def _seconds(job: dict) -> float:
@@ -108,22 +118,31 @@ def check(durations: dict[str, list[float]], *, recent: int, baseline: int, min_
     return lines
 
 
-def main(argv: list[str] | None = None) -> int:
+def parser() -> argparse.ArgumentParser:
+    """The command line: ``fetch`` and ``check``."""
     ap = argparse.ArgumentParser(prog="tools/ci_cost.py", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)  # fmt: skip
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("fetch", "check"):
         p = sub.add_parser(name)
         p.add_argument("--repo", help="OWNER/REPO, for the GitHub API")
-        p.add_argument("--runs", type=int, default=60, help="successful main runs to read")
+        p.add_argument("--runs", type=int, default=60,
+                       help=f"successful main runs to read, at most {MAX_RUNS}")  # fmt: skip
     sub.choices["fetch"].add_argument("--out", type=Path, required=True)
     c = sub.choices["check"]
     c.add_argument("--durations", type=Path, help="a file written by fetch, instead of the API")
-    c.add_argument("--recent", type=int, default=7)
-    c.add_argument("--baseline", type=int, default=20)
-    c.add_argument("--min-baseline", type=int, default=6)
-    c.add_argument("--factor", type=float, default=1.6)
+    c.add_argument("--recent", type=int, default=DEFAULTS["recent"])
+    c.add_argument("--baseline", type=int, default=DEFAULTS["baseline"])
+    c.add_argument("--min-baseline", type=int, default=DEFAULTS["min_baseline"])
+    c.add_argument("--factor", type=float, default=DEFAULTS["factor"])
+    return ap
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = parser()
     a = ap.parse_args(argv)
+    if not 1 <= a.runs <= MAX_RUNS:
+        ap.error(f"--runs must be 1 to {MAX_RUNS}, one page of the GitHub API")
     if a.cmd == "fetch" or a.durations is None:
         if not a.repo:
             ap.error("--repo is needed to read the GitHub API")

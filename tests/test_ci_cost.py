@@ -17,6 +17,8 @@ _loader.exec_module(ci_cost)
 #: The docs-tests wall times (s) of the 13 successful main runs of 2026-12-16 and 2026-12-17 UTC,
 #: oldest first: the runner spread the defaults are chosen against.
 MEASURED = [682, 665, 450, 664, 682, 442, 643, 511, 424, 423, 515, 397, 597]
+#: The lint-test wall times (s) of the same 13 runs.
+MEASURED_LINT = [643, 455, 383, 435, 477, 508, 449, 464, 654, 448, 582, 442, 599]
 DEFAULTS = {"recent": 7, "baseline": 20, "min_baseline": 6, "factor": 1.6}
 
 
@@ -129,6 +131,29 @@ def test_a_slow_drift_fails_against_the_reference():
 
 def test_the_reference_is_the_median_of_the_measured_runs():
     assert ci_cost.REFERENCE["docs-tests"] == sorted(MEASURED)[6]
+    assert ci_cost.REFERENCE["lint-test"] == sorted(MEASURED_LINT)[6]
+
+
+def test_the_command_line_defaults_are_the_documented_ones():
+    """7 newest runs, up to 20 before (at least 6), a ratio of 1.6: what CONTRIBUTING.md and the
+    notes state, and what the measured margins were worked out for."""
+    assert ci_cost.DEFAULTS == DEFAULTS
+    a = ci_cost.parser().parse_args(["check", "--durations", "d.json"])
+    assert {k: getattr(a, k) for k in DEFAULTS} == DEFAULTS
+
+
+def test_runs_above_one_api_page_are_refused():
+    with pytest.raises(SystemExit):
+        ci_cost.main(["check", "--repo", "o/r", "--runs", "101"])
+
+
+def test_a_gh_failure_shows_gh_s_message(monkeypatch):
+    class Done:
+        returncode, stdout, stderr = 1, "", "HTTP 403: Resource not accessible by integration\n"
+
+    monkeypatch.setattr(ci_cost.subprocess, "run", lambda *a, **k: Done())
+    with pytest.raises(RuntimeError, match="exited 1: HTTP 403: Resource not accessible"):
+        ci_cost._gh("api", "x")
     assert set(ci_cost.REFERENCE) == set(ci_cost.SUITE_JOBS)
 
 
