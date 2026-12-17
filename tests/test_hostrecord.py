@@ -89,6 +89,7 @@ def no_runs(monkeypatch, tmp_path):
 
     monkeypatch.setattr(hostrecord, "RECORD", tmp_path / "spice-host.json")
     monkeypatch.setattr(hostrecord, "TCAD_QUICK_RECORD", tmp_path / "host-tcad-quick.json")
+    monkeypatch.setattr(hostrecord, "CALIBRATION_RECORD", tmp_path / "host-calibration.json")
     monkeypatch.setattr(hostrecord, "_git", lambda *a: "" if a[0] == "status" else "c")
     monkeypatch.setattr(hostrecord.reference, "main", started)
     monkeypatch.setattr(hostrecord.subprocess, "run", started)
@@ -99,7 +100,9 @@ def test_the_rerun_tree_is_never_the_reference(no_runs):
         hostrecord.main(["--jobs", "1", "--scratch", str(ROOT / "results" / "spice")])
 
 
-@pytest.mark.parametrize("kind", [["--jobs", "1"], ["--kind", "tcad-quick"]])
+@pytest.mark.parametrize(
+    "kind", [["--jobs", "1"], ["--kind", "tcad-quick"], ["--kind", "calibration"]]
+)
 def test_a_dirty_checkout_is_refused(tmp_path, monkeypatch, no_runs, kind):
     """The record's commit must name the code that ran, so uncommitted changes stop it before
     any simulator runs (no_runs fails the test if one would start)."""
@@ -200,3 +203,55 @@ def test_page_durations_from_the_records():
         secs = int((datetime.datetime.fromisoformat(end) - datetime.datetime.fromisoformat(start))
                    .total_seconds())  # fmt: skip
         assert subs[key] == f"{secs // 60} min {secs % 60} s", key
+
+
+def _calibration_tree(tmp_path: Path) -> Path:
+    """A copy of the committed calibration tree, as ``calibrate run`` writes it."""
+    tree = tmp_path / "calibration"
+    shutil.copytree(ROOT / "results" / "tcad" / "calibration", tree)
+    return tree
+
+
+def test_calibration_record_of_the_committed_tree(tmp_path):
+    tree = _calibration_tree(tmp_path)
+    times = {d: ("s", "e") for d in hostrecord.CALIBRATION_DEVICES}
+    rec = hostrecord.calibration_record(
+        tree, against=ROOT / "results" / "MANIFEST.sha256", times=times, cpuinfo=CPUINFO,
+        commit="c",
+    )  # fmt: skip
+    assert rec["cpu_model"] == "AMD EPYC 7571" and rec["logical_cpus"] == 2
+    assert list(rec["devices"]) == list(hostrecord.CALIBRATION_DEVICES)
+    assert rec["files_compared"] == sum(1 for p in tree.rglob("*") if p.is_file())
+    assert rec["files_compared"] == rec["manifest_calibration"]["files"]
+
+
+@pytest.mark.parametrize("change", ["edit", "extra", "missing"])
+def test_no_calibration_record_when_the_tree_differs(tmp_path, change):
+    tree = _calibration_tree(tmp_path)
+    target = tree / "nfet_05v0.result.json"
+    if change == "edit":
+        target.write_bytes(target.read_bytes() + b"\n")
+    elif change == "extra":
+        (tree / "extra.json").write_bytes(b"{}\n")
+    else:
+        target.unlink()
+    with pytest.raises(ValueError):
+        hostrecord.calibration_record(
+            tree, against=ROOT / "results" / "MANIFEST.sha256",
+            times={d: ("s", "e") for d in hostrecord.CALIBRATION_DEVICES}, cpuinfo=CPUINFO,
+            commit="c",
+        )  # fmt: skip
+
+
+def test_committed_calibration_record_is_current():
+    """The committed calibration record names a CPU, both devices with a start before their end,
+    and the manifest entries of the calibration tree as they are now: a recalibration or a
+    restamp shows it as stale until it is written again with a new rerun (issue #75)."""
+    rec = json.loads(hostrecord.CALIBRATION_RECORD.read_text("utf-8"))
+    assert rec["cpu_model"] and rec["result"].startswith("byte-identical")
+    assert list(rec["devices"]) == list(hostrecord.CALIBRATION_DEVICES)
+    for d in rec["devices"].values():
+        assert d["start_utc"] < d["end_utc"]
+    digest = hostrecord.calibration_manifest_digest(ROOT / "results" / "MANIFEST.sha256")
+    assert rec["manifest_calibration"] == digest
+    assert rec["files_compared"] == digest["files"]
