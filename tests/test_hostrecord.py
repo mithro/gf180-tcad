@@ -273,6 +273,11 @@ def test_page_durations_from_the_records():
              ("repro_calib_pfet_duration", calib["pfet_05v0"]),
              ("repro_valid_nfet_duration", valid["nfet_05v0"]),
              ("repro_valid_pfet_duration", valid["pfet_05v0"])]  # fmt: skip
+    for kind in ("corners", "meshconv1d"):
+        steps = list(json.loads(hostrecord.TREE_RECORDS[kind].read_text("utf-8"))[
+            hostrecord.RERUN_TREES[kind].times_key].values())  # fmt: skip
+        cases.append((f"repro_{kind}_duration",
+                      {"start_utc": steps[0]["start_utc"], "end_utc": steps[-1]["end_utc"]}))  # fmt: skip
     for key, rec in cases:
         start, end = (rec[k] for k in ("start_utc", "end_utc"))
         import datetime
@@ -370,7 +375,8 @@ def test_a_tree_of_the_other_kind_gives_no_record(tmp_path):
 
 @pytest.mark.parametrize("kind", KINDS)
 def test_committed_calibration_record_is_current(kind):
-    """Each committed record names a CPU, every step with a start before its end, and the
+    """Each committed record names a CPU, every step with a start no later than its end (a
+    corner summary takes under a second), and the
     manifest entries of its tree as they are now: a new run or a restamp shows the record as stale
     until it is written again with a new rerun (issues #75, #249, #287)."""
     spec = hostrecord.RERUN_TREES[kind]
@@ -378,7 +384,7 @@ def test_committed_calibration_record_is_current(kind):
     assert rec["cpu_model"] and rec["result"].startswith("byte-identical")
     assert list(rec[spec.times_key]) == _labels(kind)
     for d in rec[spec.times_key].values():
-        assert d["start_utc"] < d["end_utc"]
+        assert d["start_utc"] <= d["end_utc"]
     digest = hostrecord.calibration_manifest_digest(MANIFEST, spec.prefix)
     assert rec[f"manifest_{kind}"] == digest
     assert rec["files_compared"] == digest["files"]
