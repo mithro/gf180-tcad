@@ -24,7 +24,8 @@ Afterwards ``python -m gf180tcad.manifest verify-subset OUT --kind tcad --prefix
 results/MANIFEST.sha256 --subset SUBSET`` compares the files.
 
 ``--out`` must be outside ``results/``, outside the repository or under its ``tmp/``, and absent
-or empty (``--clean`` deletes it first).
+or empty (``--clean`` deletes it first). It may also not be in any ``results`` folder, in another
+git checkout, or at the home folder or the filesystem root (gf180tcad.scratchpath.unsafe).
 Of the MOS capacitor jobs only the 1D ones are supported: a 2D job takes hours and 16 GiB
 (docs/reproduce/index.md), so it is never part of a cross-check; cutting the artefact of a
 committed 2D job takes a 4 GiB sandbox and about a minute. ``--images`` prints the pinned
@@ -38,7 +39,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from gf180tcad import manifest, meshcut
+from gf180tcad import manifest, meshcut, scratchpath
 from gf180tcad.layout import PROVENANCE_NAME
 from gf180tcad.meshcut.__main__ import IMAGE_KIND
 from gf180tcad.sandbox import REPO_ROOT
@@ -128,6 +129,8 @@ def check_out(out: Path, clean: bool) -> None:
     tmp = REPO_ROOT / "tmp"
     if resolved.is_relative_to(REPO_ROOT) and (resolved == tmp or not resolved.is_relative_to(tmp)):
         raise ValueError(f"--out {out} is inside the repository but not under tmp/")
+    if why := scratchpath.unsafe(resolved, REPO_ROOT):
+        raise ValueError(f"--out {out} {why}")
     if resolved.exists() and any(resolved.iterdir()):
         if not clean:
             raise ValueError(f"--out {out} is not empty (pass --clean to delete it first)")

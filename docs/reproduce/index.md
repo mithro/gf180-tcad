@@ -154,10 +154,13 @@ Restore the committed files with `git checkout results/`, and remove added ones 
 {repo}`tests/crosscheck_tcad_subset.txt`, as the {ref}`crosscheck-tcad job <cross-host-tcad>`
 does. The subset holds the calibrated 1D MOS capacitor jobs and the calibrated mesh artefact
 jobs, nfet and pfet. {repo}`tools/crosscheck-tcad-run` writes the jobs into
-`tmp/reproduce-quick` (`QUICK_OUT=`; a path under {repo}`results`, or inside the repository but
-outside `tmp/`, is refused). Then
+`tmp/reproduce-quick` (`QUICK_OUT=`). Then
 `python -m gf180tcad.manifest verify-subset tmp/reproduce-quick --kind tcad --prefix tcad/`
 compares them byte for byte with the manifest.
+
+The tool refuses a `QUICK_OUT` in any folder named results, the home folder or the filesystem root.
+Inside a git checkout it takes only a folder under this one's `tmp/`
+({py:func}`gf180tcad.scratchpath.unsafe`). The host records' `--scratch` follows the same rule.
 
 A TCAD subset `all` covers the `moscap1d` and `moscap2d` results folders only; a reduced mesh
 artefact job is listed on its own line. On {{ repro_tcad_quick_date }} the subset's
