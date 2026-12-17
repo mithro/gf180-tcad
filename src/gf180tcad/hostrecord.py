@@ -122,7 +122,7 @@ RERUN_TREES = {
         checked="moscap1d",
     ),
 }  # fmt: skip
-#: Each kind's committed record, by kind.
+# Each kind's committed record, by kind (documented with :no-value:, host paths).
 TREE_RECORDS = {
     "calibration": CALIBRATION_RECORD,
     "validation": VALIDATION_RECORD,
