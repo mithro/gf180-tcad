@@ -29,7 +29,7 @@ reruns ``make tcad-corners``: the eight 1D corner fits, then each device's summa
 tcad-meshconv`` and writes :repo:`results/host-meshconv1d.json`. It compares the four files
 under ``tcad/meshconv/moscap1d/``, and the tree's ``provenance.json`` without its
 ``images.moscap2d`` entry: that entry names the 2D half's image, which a 1D rerun does not know
-(issue #36, as ``tests/tcad/test_meshconv.py::test_meshconv_byte_identical`` does).
+(issue #36, as the byte-identity sandbox test in :repo:`tests/tcad/test_meshconv.py` does).
 :data:`RERUN_TREES` lists each kind's steps and files.
 
 The record holds the run's start and end (UTC), the CPU model and logical CPU count read from
