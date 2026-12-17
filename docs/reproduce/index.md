@@ -162,7 +162,7 @@ compares them byte for byte with the manifest.
 A TCAD subset `all` covers the `moscap1d` and `moscap2d` results folders only; a reduced mesh
 artefact job is listed on its own line. On {{ repro_tcad_quick_date }} the subset's
 {{ repro_tcad_quick_jobs }} jobs ran on the project's machine, an {{ repro_tcad_quick_cpu }}, in
-{{ repro_tcad_quick_duration }}, mesh pulls from the output cache included. All
+{{ repro_tcad_quick_duration }}. That time includes pulling the meshes from the output cache. All
 {{ repro_tcad_quick_files }} files came out byte-identical ({repo}`results/host-tcad-quick.json`).
 
 The pull-request checks run

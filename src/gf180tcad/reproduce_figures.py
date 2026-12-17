@@ -999,9 +999,10 @@ def substitutions(root: Path = CELL_MESH) -> dict[str, str]:
     the host record of the last SPICE reference rerun (:mod:`gf180tcad.hostrecord`):
     ``repro_spice_host_cpu``, its CPU model; ``repro_spice_host_date``, its UTC date;
     ``repro_spice_host_files``, the files it found byte-identical; ``repro_spice_host_jobs``,
-    its concurrent jobs; ``repro_spice_host_duration``, its wall time, start to end in minutes and seconds. The
-    same for the last rerun of the reproduce-quick TCAD subset (``repro_tcad_quick_*``: ``cpu``,
-    ``date``, ``files``, ``jobs`` the subset's job count, ``duration``)."""
+    its concurrent jobs; ``repro_spice_host_duration``, its wall time, start to end in minutes
+    and seconds. The same for the last rerun of the reproduce-quick TCAD subset
+    (``repro_tcad_quick_*``: ``cpu``, ``date``, ``files``, ``jobs`` the subset's job count,
+    ``duration``)."""
     from gf180tcad import hostrecord
 
     record = json.loads((root / "record.json").read_text(encoding="utf-8"))
