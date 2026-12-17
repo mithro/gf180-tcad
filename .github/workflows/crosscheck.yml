@@ -104,7 +104,16 @@ jobs:
             sh -c 'cat /proc/self/cgroup; for f in memory.max memory.swap.max pids.max cpu.max; do echo "$f=$(cat /sys/fs/cgroup/$f)"; done; python3 -W error -c "import numpy._core._multiarray_umath as m; print(\"numpy dispatch enabled=\" + \",\".join(f for f in m.__cpu_dispatch__ if m.__cpu_features__.get(f)))"; sleep 30' \
             > "$LOGS/sandbox-check.txt" 2>&1 &
           pid=$!
-          # Wait up to 20 s (every 0.5 s) for the slice to be active with the container scope in it
+          # First wait for the container to start: sandbox-run may load the image before it, and
+          # on a slow runner that took about 90 s (#277). The container's first output line marks
+          # its start; stop early if sandbox-run exits. Bounded at 600 s (every 0.5 s).
+          for _ in $(seq 1200); do
+            if [ -f "$LOGS/sandbox-check.txt" ] && grep -q '^memory.max=' "$LOGS/sandbox-check.txt"; then break; fi
+            [ -d "/proc/$pid" ] || break
+            sleep 0.5
+          done
+          grep -q '^memory.max=' "$LOGS/sandbox-check.txt" || echo "::error::the sandbox container did not start within 600 s"
+          # Then wait up to 20 s (every 0.5 s) for the slice to be active with the container scope in it
           # "gf180-tcad.slice" nests as gf180.slice/gf180-tcad.slice; ask systemd for the path
           cg=""; slice=""
           for _ in $(seq 40); do

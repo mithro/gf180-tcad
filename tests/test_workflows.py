@@ -116,13 +116,20 @@ def test_crosscheck_runs_the_sandbox_card_fidelity_test():
 
 
 def test_crosscheck_sandbox_check_waits_for_the_slice():
-    """The sandbox check polls for the slice (0.5 s, up to 20 s) instead of a fixed sleep."""
+    """The sandbox check first waits for the container to start (its first output line, up to
+    600 s, #277), then polls for the slice (0.5 s, up to 20 s) instead of a fixed sleep."""
     text = "\n".join(_lines("crosscheck.yml"))
     start = text.index("name: Sandbox check")
     step = text[start : text.index("      - name:", start + 1)]
     assert "          sleep 3\n" not in step
     assert "; sleep 30' \\\n" in step  # the container outlives the 20 s wait
     assert "for _ in $(seq 40); do" in step and "sleep 0.5" in step
+    # the 20 s count starts once the container runs, not when sandbox-run is launched (#277)
+    wait_start = step.index("for _ in $(seq 1200); do")
+    assert wait_start < step.index("for _ in $(seq 40); do")
+    assert "grep -q '^memory.max=' \"$LOGS/sandbox-check.txt\"" in step
+    assert '[ -d "/proc/$pid" ] || break' in step
+    assert "the sandbox container did not start within 600 s" in step
     assert "systemctl show gf180-tcad.slice -p ActiveState --value" in step
     assert 'compgen -G "$slice/docker-*.scope"' in step
     assert "gf180-tcad.slice is not active 20 s after the container started" in step
