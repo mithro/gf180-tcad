@@ -194,9 +194,13 @@ def test_page_durations_from_the_records():
     from gf180tcad import reproduce_figures
 
     subs = reproduce_figures.substitutions()
-    for key, path in (("repro_spice_host_duration", hostrecord.RECORD),
-                      ("repro_tcad_quick_duration", hostrecord.TCAD_QUICK_RECORD)):  # fmt: skip
-        rec = json.loads(path.read_text("utf-8"))
+    calib = json.loads(hostrecord.CALIBRATION_RECORD.read_text("utf-8"))["devices"]
+    cases = [("repro_spice_host_duration", json.loads(hostrecord.RECORD.read_text("utf-8"))),
+             ("repro_tcad_quick_duration",
+              json.loads(hostrecord.TCAD_QUICK_RECORD.read_text("utf-8"))),
+             ("repro_calib_nfet_duration", calib["nfet_05v0"]),
+             ("repro_calib_pfet_duration", calib["pfet_05v0"])]  # fmt: skip
+    for key, rec in cases:
         start, end = (rec[k] for k in ("start_utc", "end_utc"))
         import datetime
 

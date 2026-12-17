@@ -798,6 +798,13 @@ and the same for `pfet_05v0`. Each `run` is one {term}`sandbox` job of 1 CPU and
 run gives byte-identical files
 ({test}`tests/test_calibrate_cv.py::test_calibration_reproduces_the_committed_files`).
 
+On {{ repro_calib_date }} both runs were repeated on the project's machine, an
+{{ repro_calib_cpu }}. The nfet took {{ repro_calib_nfet_duration }} and the pfet
+{{ repro_calib_pfet_duration }}, and all {{ repro_calib_files }} files came out byte-identical
+({repo}`results/host-calibration.json`). To write that record again after a recalibration, run
+`uv run --locked python -m gf180tcad.hostrecord --kind calibration` on a clean checkout, then
+`make manifest`.
+
 Each device has two result files. The calibration file of {py:mod}`gf180tcad.tcad.calibration`,
 such as {repo}`nfet_05v0.json <results/tcad/calibration/nfet_05v0.json>`, is unchanged, so that
 `--params calibrated` reads it. Everything else is in the second file, such as
