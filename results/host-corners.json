@@ -1,0 +1,53 @@
+{
+  "runs": {
+    "nfet_05v0 ff": {
+      "start_utc": "2026-12-17T16:31:39Z",
+      "end_utc": "2026-12-17T16:41:47Z"
+    },
+    "nfet_05v0 ss": {
+      "start_utc": "2026-12-17T16:41:47Z",
+      "end_utc": "2026-12-17T16:54:13Z"
+    },
+    "nfet_05v0 fs": {
+      "start_utc": "2026-12-17T16:54:13Z",
+      "end_utc": "2026-12-17T17:05:03Z"
+    },
+    "nfet_05v0 sf": {
+      "start_utc": "2026-12-17T17:05:03Z",
+      "end_utc": "2026-12-17T17:16:44Z"
+    },
+    "pfet_05v0 ff": {
+      "start_utc": "2026-12-17T17:16:44Z",
+      "end_utc": "2026-12-17T17:29:18Z"
+    },
+    "pfet_05v0 ss": {
+      "start_utc": "2026-12-17T17:29:18Z",
+      "end_utc": "2026-12-17T17:41:28Z"
+    },
+    "pfet_05v0 fs": {
+      "start_utc": "2026-12-17T17:41:28Z",
+      "end_utc": "2026-12-17T18:04:45Z"
+    },
+    "pfet_05v0 sf": {
+      "start_utc": "2026-12-17T18:04:45Z",
+      "end_utc": "2026-12-17T18:19:01Z"
+    },
+    "nfet_05v0 summary": {
+      "start_utc": "2026-12-17T18:19:01Z",
+      "end_utc": "2026-12-17T18:19:01Z"
+    },
+    "pfet_05v0 summary": {
+      "start_utc": "2026-12-17T18:19:01Z",
+      "end_utc": "2026-12-17T18:19:02Z"
+    }
+  },
+  "cpu_model": "AMD EPYC 7571",
+  "logical_cpus": 8,
+  "files_compared": 11,
+  "result": "byte-identical to results/MANIFEST.sha256 (tcad/corners/)",
+  "manifest_corners": {
+    "files": 11,
+    "sha256": "0bfd9c193f01168d99cc343b16c12e815843ba02ecfb9ea34fb724cfe7a1744f"
+  },
+  "commit": "6c28dfc8348baef1362ae16853329ee238bebf13"
+}
