@@ -155,8 +155,10 @@ Restore the committed files with `git checkout results/`, and remove added ones 
 {ref}`crosscheck-tcad job <cross-host-tcad>` does: {repo}`tools/crosscheck-tcad-run` writes the jobs
 into `tmp/reproduce-quick` (`QUICK_OUT=`; a path under {repo}`results`, or inside the repository but outside `tmp/`, is refused), then
 `python -m gf180tcad.manifest verify-subset tmp/reproduce-quick --kind tcad --prefix tcad/`
-compares them byte for byte with the manifest. A TCAD subset `all` covers the `moscap1d` and `moscap2d` results folders only; a reduced mesh artefact job is listed on its own line. On 2026-10-26 it printed
-`identical: 5 files of 2 jobs in tmp/reproduce-quick match results/MANIFEST.sha256 under tcad/`.
+compares them byte for byte with the manifest. A TCAD subset `all` covers the `moscap1d` and `moscap2d` results folders only; a reduced mesh artefact job is listed on its own line.
+On {{ repro_tcad_quick_date }} its {{ repro_tcad_quick_jobs }} jobs ran on the project's machine,
+an {{ repro_tcad_quick_cpu }}, in {{ repro_tcad_quick_minutes }} minutes. All
+{{ repro_tcad_quick_files }} files came out byte-identical ({repo}`results/tcad-quick-host.json`).
 
 The pull-request checks run
 {test}`tests/test_manifest.py::test_committed_results_match_the_manifest`. It fails when a file
@@ -177,8 +179,17 @@ uv run --locked python -m gf180tcad.hostrecord --jobs 4
 make manifest
 ```
 
-The record carries the digest of the manifest's `spice/` entries, so a test fails while it
-names an older reference.
+The record of the reproduce-quick subset is written the same way. It reruns the subset's jobs
+into `tmp/tcad-quick-host-rerun` and writes {repo}`results/tcad-quick-host.json`. Write it
+again after a restamp or a rerun of those jobs:
+
+```sh
+uv run --locked python -m gf180tcad.hostrecord --kind tcad-quick
+make manifest
+```
+
+Each record carries the digest of the manifest entries it matched, so a test fails while it
+names older results.
 
 (partial-reference)=
 
@@ -1277,7 +1288,8 @@ No data changed. The evidence ran at commit `96f4b78`:
 ## The same bytes on another computer
 
 The committed reference is generated on the project's own machine. On
-{{ repro_spice_host_date }} it was rerun on that machine, an {{ repro_spice_host_cpu }}, and all
+{{ repro_spice_host_date }} it was rerun on that machine, an {{ repro_spice_host_cpu }}, with
+{{ repro_spice_host_jobs }} jobs in {{ repro_spice_host_minutes }} minutes. All
 {{ repro_spice_host_files }} files came out byte-identical to the {term}`manifest`
 ({repo}`results/spice-host.json`). {py:mod}`gf180tcad.hostrecord` ran that rerun and wrote the
 record; `make reproduce` never calls it, so a reproducer's run leaves the record alone.
