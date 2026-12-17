@@ -176,8 +176,8 @@ the same suite, so a limit cannot show a twice slower suite.
 
 The daily [ci-cost workflow](.github/workflows/ci-cost.yml) looks at many runs instead. It takes
 the median time of the last 7 successful runs on `main`. It fails when that median reaches 1.6
-times the median of up to 20 runs before them, or 1.6 times the committed reference median. A
-pull request that slows the suite on purpose raises that reference. The check is [`tools/ci_cost.py`](tools/ci_cost.py), tested by
+times the median of up to 20 runs before them. It also fails at 1.6 times the committed reference
+median, which a pull request that slows the suite on purpose raises. The check is [`tools/ci_cost.py`](tools/ci_cost.py), tested by
 [`tests/test_ci_cost.py`](tests/test_ci_cost.py).
 
 The [linkcheck workflow](.github/workflows/linkcheck.yml) fails a pull request when an external link answers with an error
