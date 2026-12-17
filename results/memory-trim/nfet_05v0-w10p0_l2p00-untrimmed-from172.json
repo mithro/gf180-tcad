@@ -1,0 +1,140 @@
+{
+ "schema": 1,
+ "device": "nfet_05v0",
+ "params": "calibrated",
+ "geometry": "w10p0_l2p00",
+ "commit": "44b24622f74039e0f4baed5ae9f4abccc4a04e96",
+ "command": "experiments/memory-trim/untrimmed.py (moscap-job --method qs, no trim, no restart)",
+ "node_count": 512591,
+ "limit_mib": 16384,
+ "exit_status": 0,
+ "first_point": 172,
+ "last_bias": {
+  "point": 201,
+  "of": 201,
+  "vg": 5.0,
+  "elapsed_s": 1977.3
+ },
+ "points": [
+  {
+   "point": 172,
+   "rss_mib": 4014
+  },
+  {
+   "point": 173,
+   "rss_mib": 4237
+  },
+  {
+   "point": 174,
+   "rss_mib": 4455
+  },
+  {
+   "point": 175,
+   "rss_mib": 4485
+  },
+  {
+   "point": 176,
+   "rss_mib": 4772
+  },
+  {
+   "point": 177,
+   "rss_mib": 5017
+  },
+  {
+   "point": 178,
+   "rss_mib": 5087
+  },
+  {
+   "point": 179,
+   "rss_mib": 5263
+  },
+  {
+   "point": 180,
+   "rss_mib": 5517
+  },
+  {
+   "point": 181,
+   "rss_mib": 5614
+  },
+  {
+   "point": 182,
+   "rss_mib": 5883
+  },
+  {
+   "point": 183,
+   "rss_mib": 6085
+  },
+  {
+   "point": 184,
+   "rss_mib": 6291
+  },
+  {
+   "point": 185,
+   "rss_mib": 6496
+  },
+  {
+   "point": 186,
+   "rss_mib": 6717
+  },
+  {
+   "point": 187,
+   "rss_mib": 6928
+  },
+  {
+   "point": 188,
+   "rss_mib": 7137
+  },
+  {
+   "point": 189,
+   "rss_mib": 7434
+  },
+  {
+   "point": 190,
+   "rss_mib": 7570
+  },
+  {
+   "point": 191,
+   "rss_mib": 7791
+  },
+  {
+   "point": 192,
+   "rss_mib": 8013
+  },
+  {
+   "point": 193,
+   "rss_mib": 8350
+  },
+  {
+   "point": 194,
+   "rss_mib": 8518
+  },
+  {
+   "point": 195,
+   "rss_mib": 8720
+  },
+  {
+   "point": 196,
+   "rss_mib": 8952
+  },
+  {
+   "point": 197,
+   "rss_mib": 9140
+  },
+  {
+   "point": 198,
+   "rss_mib": 9342
+  },
+  {
+   "point": 199,
+   "rss_mib": 9574
+  },
+  {
+   "point": 200,
+   "rss_mib": 9893
+  },
+  {
+   "point": 201,
+   "rss_mib": 10040
+  }
+ ]
+}

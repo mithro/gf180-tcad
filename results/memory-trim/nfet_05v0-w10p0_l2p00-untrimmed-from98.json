@@ -1,0 +1,316 @@
+{
+ "schema": 1,
+ "device": "nfet_05v0",
+ "params": "calibrated",
+ "geometry": "w10p0_l2p00",
+ "commit": "9c219690828cba591962d01a0eeceb50ec8f1a30",
+ "command": "experiments/memory-trim/untrimmed.py (moscap-job --method qs, no trim, no restart)",
+ "node_count": 512591,
+ "limit_mib": 16384,
+ "exit_status": 137,
+ "first_point": 98,
+ "last_bias": {
+  "point": 171,
+  "of": 201,
+  "vg": 3.5,
+  "elapsed_s": 4641.3
+ },
+ "points": [
+  {
+   "point": 98,
+   "rss_mib": 4213
+  },
+  {
+   "point": 99,
+   "rss_mib": 4459
+  },
+  {
+   "point": 100,
+   "rss_mib": 4654
+  },
+  {
+   "point": 101,
+   "rss_mib": 4901
+  },
+  {
+   "point": 102,
+   "rss_mib": 5104
+  },
+  {
+   "point": 103,
+   "rss_mib": 5298
+  },
+  {
+   "point": 104,
+   "rss_mib": 5489
+  },
+  {
+   "point": 105,
+   "rss_mib": 5694
+  },
+  {
+   "point": 106,
+   "rss_mib": 5919
+  },
+  {
+   "point": 107,
+   "rss_mib": 6044
+  },
+  {
+   "point": 108,
+   "rss_mib": 6224
+  },
+  {
+   "point": 109,
+   "rss_mib": 6459
+  },
+  {
+   "point": 110,
+   "rss_mib": 6614
+  },
+  {
+   "point": 111,
+   "rss_mib": 6800
+  },
+  {
+   "point": 112,
+   "rss_mib": 6906
+  },
+  {
+   "point": 113,
+   "rss_mib": 6714
+  },
+  {
+   "point": 114,
+   "rss_mib": 6964
+  },
+  {
+   "point": 115,
+   "rss_mib": 7114
+  },
+  {
+   "point": 116,
+   "rss_mib": 7374
+  },
+  {
+   "point": 117,
+   "rss_mib": 7560
+  },
+  {
+   "point": 118,
+   "rss_mib": 7787
+  },
+  {
+   "point": 119,
+   "rss_mib": 6881
+  },
+  {
+   "point": 120,
+   "rss_mib": 7029
+  },
+  {
+   "point": 121,
+   "rss_mib": 7206
+  },
+  {
+   "point": 122,
+   "rss_mib": 7388
+  },
+  {
+   "point": 123,
+   "rss_mib": 7571
+  },
+  {
+   "point": 124,
+   "rss_mib": 7736
+  },
+  {
+   "point": 125,
+   "rss_mib": 7909
+  },
+  {
+   "point": 126,
+   "rss_mib": 8087
+  },
+  {
+   "point": 127,
+   "rss_mib": 8332
+  },
+  {
+   "point": 128,
+   "rss_mib": 8591
+  },
+  {
+   "point": 129,
+   "rss_mib": 8684
+  },
+  {
+   "point": 130,
+   "rss_mib": 8903
+  },
+  {
+   "point": 131,
+   "rss_mib": 9084
+  },
+  {
+   "point": 132,
+   "rss_mib": 9252
+  },
+  {
+   "point": 133,
+   "rss_mib": 9429
+  },
+  {
+   "point": 134,
+   "rss_mib": 9677
+  },
+  {
+   "point": 135,
+   "rss_mib": 9821
+  },
+  {
+   "point": 136,
+   "rss_mib": 9995
+  },
+  {
+   "point": 137,
+   "rss_mib": 10169
+  },
+  {
+   "point": 138,
+   "rss_mib": 10351
+  },
+  {
+   "point": 139,
+   "rss_mib": 10518
+  },
+  {
+   "point": 140,
+   "rss_mib": 10699
+  },
+  {
+   "point": 141,
+   "rss_mib": 10915
+  },
+  {
+   "point": 142,
+   "rss_mib": 11097
+  },
+  {
+   "point": 143,
+   "rss_mib": 11276
+  },
+  {
+   "point": 144,
+   "rss_mib": 11456
+  },
+  {
+   "point": 145,
+   "rss_mib": 11636
+  },
+  {
+   "point": 146,
+   "rss_mib": 11799
+  },
+  {
+   "point": 147,
+   "rss_mib": 11971
+  },
+  {
+   "point": 148,
+   "rss_mib": 12152
+  },
+  {
+   "point": 149,
+   "rss_mib": 12329
+  },
+  {
+   "point": 150,
+   "rss_mib": 12506
+  },
+  {
+   "point": 151,
+   "rss_mib": 12685
+  },
+  {
+   "point": 152,
+   "rss_mib": 12861
+  },
+  {
+   "point": 153,
+   "rss_mib": 13038
+  },
+  {
+   "point": 154,
+   "rss_mib": 13255
+  },
+  {
+   "point": 155,
+   "rss_mib": 13420
+  },
+  {
+   "point": 156,
+   "rss_mib": 13667
+  },
+  {
+   "point": 157,
+   "rss_mib": 13727
+  },
+  {
+   "point": 158,
+   "rss_mib": 13777
+  },
+  {
+   "point": 159,
+   "rss_mib": 13942
+  },
+  {
+   "point": 160,
+   "rss_mib": 14110
+  },
+  {
+   "point": 161,
+   "rss_mib": 14284
+  },
+  {
+   "point": 162,
+   "rss_mib": 14359
+  },
+  {
+   "point": 163,
+   "rss_mib": 14532
+  },
+  {
+   "point": 164,
+   "rss_mib": 14820
+  },
+  {
+   "point": 165,
+   "rss_mib": 14964
+  },
+  {
+   "point": 166,
+   "rss_mib": 15123
+  },
+  {
+   "point": 167,
+   "rss_mib": 15286
+  },
+  {
+   "point": 168,
+   "rss_mib": 15446
+  },
+  {
+   "point": 169,
+   "rss_mib": 15631
+  },
+  {
+   "point": 170,
+   "rss_mib": 15912
+  },
+  {
+   "point": 171,
+   "rss_mib": 16121
+  }
+ ]
+}

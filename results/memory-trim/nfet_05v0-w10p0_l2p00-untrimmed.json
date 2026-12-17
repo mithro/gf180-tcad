@@ -8,6 +8,7 @@
  "node_count": 512591,
  "limit_mib": 16384,
  "exit_status": 137,
+ "first_point": 1,
  "last_bias": {
   "point": 97,
   "of": 201,
