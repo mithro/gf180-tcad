@@ -192,6 +192,22 @@ def test_the_tcad_rerun_tree_is_never_under_results(no_runs, kind):
         hostrecord.main(["--kind", kind, "--scratch", str(ROOT / "results" / "x")])
 
 
+def test_the_calibration_scratch_is_cleared_only_when_it_is_a_calibration_tree(tmp_path, no_runs):
+    """--kind calibration replaces its scratch tree only when it holds nothing but flat .json
+    files: a directory or another file there (the repository, a home directory) stops it, rc 2,
+    untouched, before any rerun starts."""
+    for name in ("sub/", "notes.txt"):
+        scratch = tmp_path / name.strip("/") / "s"
+        scratch.mkdir(parents=True)
+        (scratch / "a.json").write_text("{}")
+        if name.endswith("/"):
+            (scratch / "inner").mkdir()
+        else:
+            (scratch / name).write_text("x")
+        assert hostrecord.main(["--kind", "calibration", "--scratch", str(scratch)]) == 2
+        assert (scratch / "a.json").exists()
+
+
 def test_a_failed_calibration_stops_before_the_next_device(tmp_path, monkeypatch, no_runs):
     """The first device's failure ends the rerun: the second does not run, no record is
     written, and main returns that failure's exit status."""

@@ -210,7 +210,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     start = _now()
     times = {}
     if calib:
-        if a.scratch.exists():  # replaced, as --help says; the guard above keeps it off results/
+        if a.scratch.exists():  # replaced, as --help says: only an earlier calibration rerun
+            entries = list(a.scratch.iterdir())
+            if any(p.is_dir() or p.suffix != ".json" for p in entries):
+                print(f"--scratch {a.scratch} holds more than a calibration tree's .json files; "
+                      "not clearing it", file=sys.stderr)  # fmt: skip
+                return 2
             shutil.rmtree(a.scratch)
         rc = 0
         for device in CALIBRATION_DEVICES:
