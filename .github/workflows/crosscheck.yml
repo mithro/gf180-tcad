@@ -133,7 +133,7 @@ jobs:
             sleep 0.5
           done
           [ "$state" = active ] || echo "::error::gf180-tcad.slice is not active 20 s after the container started (ActiveState=$state)"
-          echo "slice poll ended $((SECONDS - t1)) s after the container started (ActiveState=$state)"
+          echo "slice poll ended $((SECONDS - t1)) s after the start wait (ActiveState=$state)"
           {
             echo "## host: gf180-tcad.slice while a sandbox container runs"
             systemctl show gf180-tcad.slice -p ActiveState -p MemoryMax -p MemorySwapMax -p TasksMax -p ControlGroup
