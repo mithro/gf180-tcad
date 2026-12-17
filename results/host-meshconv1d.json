@@ -1,0 +1,21 @@
+{
+  "devices": {
+    "nfet_05v0": {
+      "start_utc": "2026-12-17T20:00:46Z",
+      "end_utc": "2026-12-17T20:01:43Z"
+    },
+    "pfet_05v0": {
+      "start_utc": "2026-12-17T20:01:43Z",
+      "end_utc": "2026-12-17T20:02:43Z"
+    }
+  },
+  "cpu_model": "AMD EPYC 7571",
+  "logical_cpus": 8,
+  "files_compared": 5,
+  "result": "byte-identical to results/MANIFEST.sha256 (tcad/meshconv/moscap1d/); tcad/meshconv/provenance.json without images.moscap2d",
+  "manifest_meshconv1d": {
+    "files": 5,
+    "sha256": "d78602184561d477ef7198c22fd5d3f770a70170115cb4e13158fbe12217ec38"
+  },
+  "commit": "6d7313f381c00fd6efe03f1ea22ece42a51029aa"
+}

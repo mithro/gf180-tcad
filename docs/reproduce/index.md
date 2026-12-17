@@ -214,6 +214,18 @@ uv run --locked python -m gf180tcad.hostrecord --kind validation
 make manifest
 ```
 
+The records of the corner fits and of the 1D mesh convergence are written the same way.
+`--kind corners` reruns the eight fits and the two summaries of `make tcad-corners`, one at a
+time, and writes {repo}`results/host-corners.json`. `--kind meshconv1d` reruns the 1D half of
+`make tcad-meshconv` and writes {repo}`results/host-meshconv1d.json`. Write each again whenever
+its folder's files or provenance change:
+
+```sh
+uv run --locked python -m gf180tcad.hostrecord --kind corners
+uv run --locked python -m gf180tcad.hostrecord --kind meshconv1d
+make manifest
+```
+
 Each record carries the digest of the manifest entries it matched, so a test fails while it
 names older results.
 
@@ -550,6 +562,10 @@ The job prints the path of its progress log when it starts. The summary needs th
 files of the device and runs on the host. Both commands refuse an output folder under
 {repo}`results` other than the corners folder.
 
+On {{ repro_corners_date }} the eight fits and both summaries were repeated one after another on
+an {{ repro_corners_cpu }}. They took {{ repro_corners_duration }} in all, and all
+{{ repro_corners_files }} files came out byte-identical ({repo}`results/host-corners.json`).
+
 (tcad-provenance)=
 
 ## Provenance of the TCAD results
@@ -756,11 +772,12 @@ It also refuses a folder whose recorded `inputs` differ from the committed input
 `--record-inputs` it writes their current digests instead. Check first that the folder was made
 from the input folders as they are committed.
 
-A restamp changes a folder's provenance file, and a host record holds a digest of it. A restamp of
-{repo}`results/tcad/moscap1d`, {repo}`results/tcad/meshes/stable`,
-{repo}`results/tcad/calibration` or {repo}`results/tcad/validation` therefore makes its record
-stale, and its test fails until the record is written again
-({ref}`make reproduce-quick <reproduce-quick>`).
+A restamp changes a folder's provenance file, and a host record holds a digest of it. So a
+restamp makes the folder's record stale, and its test fails until the record is written again.
+The folders with a record are {repo}`results/tcad/moscap1d`, {repo}`results/tcad/meshes/stable`,
+{repo}`results/tcad/calibration`, {repo}`results/tcad/validation`, {repo}`results/tcad/corners`
+and {repo}`results/tcad/meshconv`
+({ref}`how to write them <reproduce-quick>`).
 
 Such an update claims that the data did not change; it does not show it. So every one is
 recorded below, with the hash the folder had before. The records before the

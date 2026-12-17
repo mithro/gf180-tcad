@@ -1005,7 +1005,9 @@ def substitutions(root: Path = CELL_MESH) -> dict[str, str]:
     (``repro_tcad_quick_*``: ``cpu``, ``date``, ``files``, ``jobs`` the subset's job count,
     ``duration``). And the last calibration rerun's (``repro_calib_*``: ``cpu``, ``date``,
     ``files``, and ``<device>_duration`` for each device, ``nfet`` and ``pfet``), and the last
-    validation rerun's the same way (``repro_valid_*``)."""
+    validation rerun's the same way (``repro_valid_*``). The corner fits' and the 1D mesh
+    convergence's (``repro_corners_*``, ``repro_meshconv1d_*``: ``cpu``, ``date``, ``files``, and
+    ``duration`` from the first step's start to the last step's end)."""
     from gf180tcad import hostrecord
 
     record = json.loads((root / "record.json").read_text(encoding="utf-8"))
@@ -1015,7 +1017,19 @@ def substitutions(root: Path = CELL_MESH) -> dict[str, str]:
     calib = json.loads(hostrecord.CALIBRATION_RECORD.read_text(encoding="utf-8"))
     first = calib["devices"][hostrecord.CALIBRATION_DEVICES[0]]
     valid = json.loads(hostrecord.VALIDATION_RECORD.read_text(encoding="utf-8"))
+    trees = {}
+    for kind in ("corners", "meshconv1d"):
+        rec = json.loads(hostrecord.TREE_RECORDS[kind].read_text(encoding="utf-8"))
+        steps = list(rec[hostrecord.RERUN_TREES[kind].times_key].values())
+        span = {"start_utc": steps[0]["start_utc"], "end_utc": steps[-1]["end_utc"]}
+        trees |= {
+            f"repro_{kind}_cpu": rec["cpu_model"],
+            f"repro_{kind}_date": span["start_utc"].split("T")[0],
+            f"repro_{kind}_files": f"{rec['files_compared']}",
+            f"repro_{kind}_duration": _duration(span),
+        }
     return {
+        **trees,
         "repro_valid_cpu": valid["cpu_model"],
         "repro_valid_date": valid["devices"][hostrecord.VALIDATION_DEVICES[0]]["start_utc"].split(
             "T"

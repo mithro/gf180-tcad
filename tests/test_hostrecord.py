@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from gf180tcad import hostrecord
+from gf180tcad import hostrecord, io
 
 ROOT = Path(__file__).resolve().parents[1]
 CPUINFO = (
@@ -92,6 +92,11 @@ def no_runs(monkeypatch, tmp_path):
     monkeypatch.setattr(hostrecord, "TCAD_QUICK_RECORD", tmp_path / "host-tcad-quick.json")
     monkeypatch.setattr(hostrecord, "CALIBRATION_RECORD", tmp_path / "host-calibration.json")
     monkeypatch.setattr(hostrecord, "VALIDATION_RECORD", tmp_path / "host-validation.json")
+    monkeypatch.setattr(
+        hostrecord,
+        "TREE_RECORDS",
+        {k: tmp_path / f"host-{k}.json" for k in hostrecord.TREE_RECORDS},
+    )
     monkeypatch.setattr(hostrecord, "_git", lambda *a: "" if a[0] == "status" else "c")
     monkeypatch.setattr(hostrecord.reference, "main", started)
     monkeypatch.setattr(hostrecord.subprocess, "run", started)
@@ -268,6 +273,11 @@ def test_page_durations_from_the_records():
              ("repro_calib_pfet_duration", calib["pfet_05v0"]),
              ("repro_valid_nfet_duration", valid["nfet_05v0"]),
              ("repro_valid_pfet_duration", valid["pfet_05v0"])]  # fmt: skip
+    for kind in ("corners", "meshconv1d"):
+        steps = list(json.loads(hostrecord.TREE_RECORDS[kind].read_text("utf-8"))[
+            hostrecord.RERUN_TREES[kind].times_key].values())  # fmt: skip
+        cases.append((f"repro_{kind}_duration",
+                      {"start_utc": steps[0]["start_utc"], "end_utc": steps[-1]["end_utc"]}))  # fmt: skip
     for key, rec in cases:
         start, end = (rec[k] for k in ("start_utc", "end_utc"))
         import datetime
@@ -278,78 +288,166 @@ def test_page_durations_from_the_records():
         assert subs[key] == want, key
 
 
+#: Each kind's committed tree, which its rerun writes again.
+SOURCE = {"calibration": "calibration", "validation": "validation", "corners": "corners",
+          "meshconv1d": "meshconv"}  # fmt: skip
+KINDS = list(hostrecord.RERUN_TREES)
+MANIFEST = ROOT / "results" / "MANIFEST.sha256"
+
+
 def _device_tree(tmp_path: Path, kind: str) -> Path:
-    """A copy of the committed calibration or validation tree, as ``calibrate run`` or
-    ``calibrate validate`` writes it."""
+    """The files a rerun of ``kind`` writes, from the committed tree; a provenance file the kind
+    compares in part (meshconv1d) as a rerun writes it, without the dropped entry."""
+    spec = hostrecord.RERUN_TREES[kind]
     tree = tmp_path / kind
-    shutil.copytree(ROOT / "results" / "tcad" / kind, tree)
+    for f in spec.files:
+        (tree / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / "results" / "tcad" / SOURCE[kind] / f, tree / f)
+    if spec.provenance:
+        obj = json.loads((tree / "provenance.json").read_text("utf-8"))
+        node = obj
+        for key in spec.provenance_drop[:-1]:
+            node = node[key]
+        del node[spec.provenance_drop[-1]]
+        io.write_json(tree / "provenance.json", obj)
     return tree
 
 
-KINDS = ["calibration", "validation"]
+def test_meshconv1d_needs_the_committed_provenance_to_match_its_manifest_entry(tmp_path):
+    """The committed provenance file the rerun's is compared with must be the one the manifest
+    names: a manifest whose entry for it differs gives no record."""
+    tree = _device_tree(tmp_path, "meshconv1d")
+    key = hostrecord.RERUN_TREES["meshconv1d"].provenance
+    lines = MANIFEST.read_text("utf-8").splitlines(keepends=True)
+    results = tmp_path / "results"
+    results.mkdir()
+    for f in (*hostrecord.RERUN_TREES["meshconv1d"].files, "provenance.json"):
+        src = ROOT / "results" / "tcad" / "meshconv" / f
+        (results / "tcad" / "meshconv" / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, results / "tcad" / "meshconv" / f)
+    bad = results / "MANIFEST.sha256"
+    bad.write_text("".join(("0" * 64 + ln[64:]) if ln.endswith(f"  {key}\n") else ln
+                           for ln in lines), "utf-8")  # fmt: skip
+    with pytest.raises(ValueError, match="manifest entry"):
+        hostrecord.calibration_record(
+            tree, against=bad, times={}, cpuinfo=CPUINFO, commit="c", kind="meshconv1d",
+        )  # fmt: skip
+
+
+def test_meshconv1d_checks_the_provenance_without_the_2d_image(tmp_path):
+    """The 1D rerun's provenance file must equal the committed one without images.moscap2d: a
+    changed generator hash, or the committed file left whole, gives no record."""
+    for change in ("generator", "whole"):
+        tree = _device_tree(tmp_path / change, "meshconv1d")
+        prov = tree / "provenance.json"
+        if change == "whole":
+            shutil.copyfile(ROOT / "results" / "tcad" / "meshconv" / "provenance.json", prov)
+        else:
+            obj = json.loads(prov.read_text("utf-8"))
+            obj["generator_sha256"] = "0" * 64
+            io.write_json(prov, obj)
+        with pytest.raises(ValueError, match="provenance"):
+            hostrecord.calibration_record(
+                tree, against=MANIFEST, times={}, cpuinfo=CPUINFO, commit="c", kind="meshconv1d",
+            )  # fmt: skip
+
+
+def _extra(kind: str) -> tuple[str, ...]:
+    p = hostrecord.RERUN_TREES[kind].provenance
+    return (p,) if p else ()
+
+
+def _labels(kind: str) -> list[str]:
+    return [label for label, _ in hostrecord.RERUN_TREES[kind].steps]
+
+
+def test_the_kinds_follow_the_makefile():
+    """Each kind's steps are its make target's commands, in their order, with --out last; the
+    corner fits are the corners module's (:data:`gf180tcad.calibrate.corners.FIT_CORNERS`)."""
+    from gf180tcad.calibrate import corners
+
+    assert hostrecord.CORNER_FITS == corners.FIT_CORNERS
+    make = (ROOT / "Makefile").read_text("utf-8")
+    assert "foreach d,nfet_05v0 pfet_05v0,$(foreach c,ff ss fs sf,corner-fit-$(d)-$(c))" in make
+    corner_fit = (
+        "corner-fit-%:\n\t$(CORNERS) run --device $(word 1,$(subst -, ,$*)) "
+        "--corner $(word 2,$(subst -, ,$*)) \\\n\t\t--out results/tcad/corners\n"
+    )
+    assert corner_fit in make
+    summaries = "".join(f"\t$(CORNERS) summary --device {d} --out results/tcad/corners\n"
+                        for d in hostrecord.CALIBRATION_DEVICES)  # fmt: skip
+    assert f"tcad-corners: $(CORNER_FITS)\n{summaries}" in make
+    for kind, target in (("calibration", "tcad-calibrate"), ("validation", "tcad-validate"),
+                         ("meshconv1d", "tcad-meshconv")):  # fmt: skip
+        body = make.split(f"\n{target}:", 1)[1].split("\n\n", 1)[0]
+        lines = [ln.strip() for ln in body.splitlines() if ln.strip()]
+        for label, args in hostrecord.RERUN_TREES[kind].steps:
+            module = args[1]
+            assert any(module.split(".")[-1].upper() in ln or module in ln for ln in lines), kind
+            tail = " ".join(args[2:])
+            assert any(tail in ln for ln in lines), (kind, tail)
 
 
 @pytest.mark.parametrize("kind", KINDS)
 def test_calibration_record_of_the_committed_tree(tmp_path, kind):
     tree = _device_tree(tmp_path, kind)
-    devices = hostrecord.DEVICE_TREES[kind][2]
-    times = {d: ("s", "e") for d in devices}
+    spec = hostrecord.RERUN_TREES[kind]
+    times = {label: ("s", "e") for label in _labels(kind)}
     rec = hostrecord.calibration_record(
-        tree, against=ROOT / "results" / "MANIFEST.sha256", times=times, cpuinfo=CPUINFO,
-        commit="c", kind=kind,
+        tree, against=MANIFEST, times=times, cpuinfo=CPUINFO, commit="c", kind=kind,
     )  # fmt: skip
     assert rec["cpu_model"] == "AMD EPYC 7571" and rec["logical_cpus"] == 2
-    assert list(rec["devices"]) == list(devices)
-    assert rec["files_compared"] == sum(1 for p in tree.rglob("*") if p.is_file())
+    assert list(rec[spec.times_key]) == _labels(kind)
+    checked = tree / spec.checked
+    count = sum(1 for p in checked.rglob("*") if p.is_file()) + bool(spec.provenance)
+    assert rec["files_compared"] == count
     assert rec["files_compared"] == rec[f"manifest_{kind}"]["files"]
-    assert rec["result"].endswith(f"(tcad/{kind}/)")
+    assert f"({spec.prefix})" in rec["result"]
 
 
 @pytest.mark.parametrize("kind", KINDS)
 @pytest.mark.parametrize("change", ["edit", "extra", "missing"])
 def test_no_calibration_record_when_the_tree_differs(tmp_path, change, kind):
     tree = _device_tree(tmp_path, kind)
-    target = tree / "nfet_05v0.json"
+    spec = hostrecord.RERUN_TREES[kind]
+    target = tree / next(f for f in spec.files if f != "provenance.json")
     if change == "edit":
         target.write_bytes(target.read_bytes() + b"\n")
     elif change == "extra":
-        (tree / "extra.json").write_bytes(b"{}\n")
+        (target.parent / "extra.json").write_bytes(b"{}\n")
     else:
         target.unlink()
     with pytest.raises(ValueError):
         hostrecord.calibration_record(
-            tree, against=ROOT / "results" / "MANIFEST.sha256",
-            times={d: ("s", "e") for d in hostrecord.DEVICE_TREES[kind][2]}, cpuinfo=CPUINFO,
-            commit="c", kind=kind,
+            tree, against=MANIFEST, times={}, cpuinfo=CPUINFO, commit="c", kind=kind,
         )  # fmt: skip
 
 
 def test_a_tree_of_the_other_kind_gives_no_record(tmp_path):
-    """The validation tree checked as the calibration (and the other way round) differs: each
-    record matches its own manifest prefix only."""
-    for kind, other in (("calibration", "validation"), ("validation", "calibration")):
-        with pytest.raises(ValueError):
-            hostrecord.calibration_record(
-                _device_tree(tmp_path / kind, other), against=ROOT / "results" / "MANIFEST.sha256",
-                times={}, cpuinfo=CPUINFO, commit="c", kind=kind,
-            )  # fmt: skip
+    """Each kind's tree checked as another kind differs: a record matches its own prefix only."""
+    for kind in KINDS:
+        for other in KINDS:
+            if other != kind:
+                with pytest.raises(ValueError):
+                    hostrecord.calibration_record(
+                        _device_tree(tmp_path / kind, other), against=MANIFEST, times={},
+                        cpuinfo=CPUINFO, commit="c", kind=kind,
+                    )  # fmt: skip
 
 
 @pytest.mark.parametrize("kind", KINDS)
 def test_committed_calibration_record_is_current(kind):
-    """The committed calibration and validation records name a CPU, both devices with a start
-    before their end, and the manifest entries of their tree as they are now: a new run or a
-    restamp shows the record as stale until it is written again with a new rerun (issues #75,
-    #249)."""
-    path = {"calibration": hostrecord.CALIBRATION_RECORD,
-            "validation": hostrecord.VALIDATION_RECORD}[kind]  # fmt: skip
-    rec = json.loads(path.read_text("utf-8"))
+    """Each committed record names a CPU, every step with a start no later than its end (a
+    corner summary takes under a second), and the
+    manifest entries of its tree as they are now: a new run or a restamp shows the record as stale
+    until it is written again with a new rerun (issues #75, #249, #287)."""
+    spec = hostrecord.RERUN_TREES[kind]
+    rec = json.loads(hostrecord.TREE_RECORDS[kind].read_text("utf-8"))
     assert rec["cpu_model"] and rec["result"].startswith("byte-identical")
-    assert list(rec["devices"]) == list(hostrecord.DEVICE_TREES[kind][2])
-    for d in rec["devices"].values():
-        assert d["start_utc"] < d["end_utc"]
-    prefix = hostrecord.DEVICE_TREES[kind][1]
-    digest = hostrecord.calibration_manifest_digest(ROOT / "results" / "MANIFEST.sha256", prefix)
+    assert list(rec[spec.times_key]) == _labels(kind)
+    for d in rec[spec.times_key].values():
+        assert d["start_utc"] <= d["end_utc"]
+    digest = hostrecord.calibration_manifest_digest(MANIFEST, spec.prefix, _extra(kind))
     assert rec[f"manifest_{kind}"] == digest
     assert rec["files_compared"] == digest["files"]
 
@@ -362,6 +460,31 @@ def test_a_validation_scratch_holding_a_calibration_tree_is_refused(tmp_path, no
     (scratch / "nfet_05v0.result.json").write_text("{}")
     assert hostrecord.main(["--kind", "validation", "--scratch", str(scratch)]) == 2
     assert (scratch / "nfet_05v0.result.json").exists()
+
+
+@pytest.mark.parametrize("stray", ["nfet_05v0/notes.txt", "pfet_05v0/inner/x.json", "x.json"])
+def test_a_corners_scratch_with_anything_else_is_refused(tmp_path, no_runs, stray):
+    """--kind corners clears a nested tree only when every file and folder is its own."""
+    scratch = _device_tree(tmp_path, "corners")
+    (scratch / stray).parent.mkdir(parents=True, exist_ok=True)
+    (scratch / stray).write_text("x")
+    assert hostrecord.main(["--kind", "corners", "--scratch", str(scratch)]) == 2
+    assert (scratch / stray).exists() and (scratch / "nfet_05v0" / "ff.json").exists()
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_an_earlier_rerun_of_the_kind_is_cleared(tmp_path, monkeypatch, no_runs, kind):
+    """An earlier rerun's own files and their folders are removed before the first step runs."""
+    scratch = _device_tree(tmp_path, kind)
+    seen = []
+
+    def failing(cmd, **kwargs):
+        seen.append(sorted(p.name for p in scratch.rglob("*")))
+        return subprocess.CompletedProcess(cmd, 3)
+
+    monkeypatch.setattr(hostrecord.subprocess, "run", failing)
+    assert hostrecord.main(["--kind", kind, "--scratch", str(scratch)]) == 3
+    assert seen == [[]]
 
 
 def test_validation_runs_calibrate_validate_per_device(tmp_path, monkeypatch, no_runs):
@@ -379,18 +502,31 @@ def test_validation_runs_calibrate_validate_per_device(tmp_path, monkeypatch, no
                                      hostrecord.VALIDATION_DEVICES]  # fmt: skip
 
 
+def test_corners_runs_every_fit_then_the_summaries(tmp_path, monkeypatch, no_runs):
+    """--kind corners runs the eight corner fits in make's order, then each device's summary."""
+    ran = []
+
+    def ok(cmd, **kwargs):
+        ran.append(cmd[cmd.index("gf180tcad.calibrate.corners") + 1 : cmd.index("--out")])
+        return subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(hostrecord.subprocess, "run", ok)
+    assert hostrecord.main(["--kind", "corners", "--scratch", str(tmp_path / "rerun")]) == 1
+    fits = [["run", "--device", d, "--corner", c] for d in ("nfet_05v0", "pfet_05v0")
+            for c in ("ff", "ss", "fs", "sf")]  # fmt: skip
+    assert ran == fits + [["summary", "--device", d] for d in ("nfet_05v0", "pfet_05v0")]
+
+
 @pytest.mark.parametrize("kind", KINDS)
 def test_a_clean_rerun_writes_the_kinds_record(tmp_path, monkeypatch, no_runs, kind):
     """End to end through main: a rerun that writes the committed files gives a record of the
-    kind's own tree (its prefix, its devices, its digest), at the kind's record path."""
-    _, prefix, devices, suffixes = hostrecord.DEVICE_TREES[kind]
-    committed = ROOT / "results" / "tcad" / kind
+    kind's own tree (its prefix, its steps, its digest), at the kind's record path."""
+    spec = hostrecord.RERUN_TREES[kind]
 
-    def rerun(cmd, **kwargs):  # stands in for the sandbox job: copies the committed files
-        out, device = Path(cmd[cmd.index("--out") + 1]), cmd[cmd.index("--device") + 1]
-        out.mkdir(parents=True, exist_ok=True)
-        for name in [f"{device}{s}" for s in suffixes] + ["provenance.json"]:
-            shutil.copyfile(committed / name, out / name)
+    def rerun(cmd, **kwargs):  # stands in for the sandbox jobs: copies the committed files
+        out = Path(cmd[cmd.index("--out") + 1])
+        if not out.exists():
+            shutil.copytree(_device_tree(tmp_path / "src", kind), out)
         return subprocess.CompletedProcess(cmd, 0)
 
     monkeypatch.setattr(hostrecord.subprocess, "run", rerun)
@@ -398,7 +534,7 @@ def test_a_clean_rerun_writes_the_kinds_record(tmp_path, monkeypatch, no_runs, k
     args = ["--kind", kind, "--scratch", str(tmp_path / "rerun"), "--out", str(out)]
     assert hostrecord.main(args) == 0
     rec = json.loads(out.read_text("utf-8"))
-    assert list(rec["devices"]) == list(devices)
-    assert rec["result"].endswith(f"({prefix})")
-    want = hostrecord.calibration_manifest_digest(ROOT / "results" / "MANIFEST.sha256", prefix)
+    assert list(rec[spec.times_key]) == _labels(kind)
+    assert f"({spec.prefix})" in rec["result"]
+    want = hostrecord.calibration_manifest_digest(MANIFEST, spec.prefix, _extra(kind))
     assert rec[f"manifest_{kind}"] == want

@@ -23,7 +23,14 @@ checks every file against its manifest entry under :data:`CALIBRATION_PREFIX` wi
 and writes :repo:`results/host-calibration.json` (:data:`CALIBRATION_RECORD`) only when nothing
 differs. ``--kind validation`` does the same for ``make tcad-validate``'s two 1D validations
 (:data:`VALIDATION_DEVICES`, :data:`VALIDATION_PREFIX`) and writes
-:repo:`results/host-validation.json` (:data:`VALIDATION_RECORD`).
+:repo:`results/host-validation.json` (:data:`VALIDATION_RECORD`). ``--kind corners`` (issue #287)
+reruns ``make tcad-corners``: the eight 1D corner fits, then each device's summary, and writes
+:repo:`results/host-corners.json`. ``--kind meshconv1d`` reruns the 1D half of ``make
+tcad-meshconv`` and writes :repo:`results/host-meshconv1d.json`. It compares the four files
+under ``tcad/meshconv/moscap1d/``, and the tree's ``provenance.json`` without its
+``images.moscap2d`` entry: that entry names the 2D half's image, which a 1D rerun does not know
+(issue #36, as the byte-identity sandbox test in :repo:`tests/tcad/test_meshconv.py` does).
+:data:`RERUN_TREES` lists each kind's steps and files.
 
 The record holds the run's start and end (UTC), the CPU model and logical CPU count read from
 ``/proc/cpuinfo`` of the host that ran it, the concurrent jobs, the number of files compared, the
@@ -41,6 +48,7 @@ import json
 import subprocess
 import sys
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 from gf180tcad import manifest, reference, scratchpath, treedigest
@@ -64,11 +72,70 @@ VALIDATION_RECORD = REPO_ROOT / "results" / "host-validation.json"
 VALIDATION_PREFIX = "tcad/validation/"
 #: The devices ``make tcad-validate`` checks, in its order.
 VALIDATION_DEVICES = ("nfet_05v0", "pfet_05v0")
-#: The per-device 1D trees with a host record: kind to the ``gf180tcad.calibrate`` subcommand,
-#: the manifest prefix, the devices in ``make``'s order, and the suffixes of each device's files.
-DEVICE_TREES = {
-    "calibration": ("run", CALIBRATION_PREFIX, CALIBRATION_DEVICES, (".json", ".result.json")),
-    "validation": ("validate", VALIDATION_PREFIX, VALIDATION_DEVICES, (".json",)),
+#: The corners ``make tcad-corners`` fits for each device, in its order (tt is the calibration).
+CORNER_FITS = ("ff", "ss", "fs", "sf")
+
+
+@dataclass(frozen=True)
+class RerunTree:
+    """A 1D tree that a host record reruns: its ``make`` steps, one after the other, each a label
+    and the ``python`` arguments before ``--out <scratch>``; the files they write, relative to the
+    scratch tree; the folder of the scratch tree (``""`` for all of it) checked against the
+    manifest entries under ``prefix``; the record's key for the step times. A tree whose
+    provenance file lies outside ``prefix`` names it as ``provenance`` (its manifest key), compared
+    with the committed one once the key path ``provenance_drop`` is taken out of both."""
+
+    prefix: str
+    steps: tuple[tuple[str, tuple[str, ...]], ...]
+    files: tuple[str, ...]
+    checked: str = ""
+    times_key: str = "devices"
+    provenance: str = ""
+    provenance_drop: tuple[str, ...] = ()
+
+
+def _per_device(subcommand: str, devices: tuple[str, ...]) -> tuple:
+    return tuple((d, ("-m", "gf180tcad.calibrate", subcommand, "--device", d)) for d in devices)
+
+
+#: The 1D trees with a host record, by kind (``--kind``).
+RERUN_TREES = {
+    "calibration": RerunTree(
+        CALIBRATION_PREFIX, _per_device("run", CALIBRATION_DEVICES),
+        (*(f"{d}{s}" for d in CALIBRATION_DEVICES for s in (".json", ".result.json")),
+         "provenance.json"),
+    ),
+    "validation": RerunTree(
+        VALIDATION_PREFIX, _per_device("validate", VALIDATION_DEVICES),
+        (*(f"{d}.json" for d in VALIDATION_DEVICES), "provenance.json"),
+    ),
+    "corners": RerunTree(
+        "tcad/corners/",
+        (*((f"{d} {c}", ("-m", "gf180tcad.calibrate.corners", "run", "--device", d, "--corner", c))
+           for d in CALIBRATION_DEVICES for c in CORNER_FITS),
+         *((f"{d} summary", ("-m", "gf180tcad.calibrate.corners", "summary", "--device", d))
+           for d in CALIBRATION_DEVICES)),
+        (*(f"{d}/{n}.json" for d in CALIBRATION_DEVICES for n in (*CORNER_FITS, "summary")),
+         "provenance.json"),
+        times_key="runs",
+    ),
+    "meshconv1d": RerunTree(
+        "tcad/meshconv/moscap1d/",
+        tuple((d, ("-m", "gf180tcad.tcad", "meshconv", "--device", d, "--dim", "1"))
+              for d in CALIBRATION_DEVICES),
+        (*(f"moscap1d/{d}/{n}.json" for d in CALIBRATION_DEVICES for n in ("report", "selected")),
+         "provenance.json"),
+        checked="moscap1d",
+        provenance="tcad/meshconv/provenance.json",
+        provenance_drop=("images", "moscap2d"),
+    ),
+}  # fmt: skip
+# Each kind's committed record, by kind (documented with :no-value:, host paths).
+TREE_RECORDS = {
+    "calibration": CALIBRATION_RECORD,
+    "validation": VALIDATION_RECORD,
+    "corners": REPO_ROOT / "results" / "host-corners.json",
+    "meshconv1d": REPO_ROOT / "results" / "host-meshconv1d.json",
 }
 #: The subset ``make reproduce-quick`` runs, as a repository path.
 TCAD_SUBSET = "tests/crosscheck_tcad_subset.txt"
@@ -158,34 +225,92 @@ def tcad_quick_record(tree: Path, *, against: Path, subset: Path, start: str, en
     }
 
 
-def calibration_manifest_digest(against: Path, prefix: str = CALIBRATION_PREFIX) -> dict:
-    """The manifest entries under ``prefix`` (:data:`CALIBRATION_PREFIX` or
-    :data:`VALIDATION_PREFIX`), ``provenance.json`` included, counted and hashed (sha256 of the
-    sorted ``<sha256>  <path>`` lines): a new run or a restamp changes it, so a stale record
-    shows."""
+def calibration_manifest_digest(against: Path, prefix: str = CALIBRATION_PREFIX,
+                                extra: tuple[str, ...] = ()) -> dict:  # fmt: skip
+    """The manifest entries under ``prefix`` (a :class:`RerunTree`'s), counted and hashed (sha256
+    of the sorted ``<sha256>  <path>`` lines): a new run or a restamp changes it, so a stale record
+    shows. The tree's ``provenance.json`` is among them when it lies under ``prefix`` or is in
+    ``extra`` (a :class:`RerunTree`'s ``provenance``)."""
     want = manifest._load(against)
-    keys = sorted(k for k in want if k.startswith(prefix))
+    keys = sorted(k for k in want if k.startswith(prefix) or k in extra)
     text = "".join(f"{want[k]}  {k}\n" for k in keys)
     return {"files": len(keys), "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest()}
 
 
 def calibration_record(tree: Path, *, against: Path, times: dict[str, tuple[str, str]],
                        cpuinfo: str, commit: str, kind: str = "calibration") -> dict:  # fmt: skip
-    """The host record of a calibration (or, with ``kind="validation"``, a validation) rerun into
-    ``tree``: as :func:`record`, with every file equal to its manifest entry under the kind's
-    prefix (:data:`DEVICE_TREES`) and none missing (:func:`check_tree`); ``times`` gives each
-    device's run, start and end (UTC)."""
-    prefix = DEVICE_TREES[kind][1]
-    files = check_tree(tree, against, prefix)
+    """The host record of a rerun of ``kind`` (:data:`RERUN_TREES`) into ``tree``: as
+    :func:`record`, with every file of the kind's checked folder equal to its manifest entry under
+    the kind's prefix and none missing (:func:`check_tree`); ``times`` gives each step's start and
+    end (UTC)."""
+    spec = RERUN_TREES[kind]
+    prefix = spec.prefix
+    checked = Path(tree) / spec.checked
+    if not checked.is_dir():
+        raise ValueError(f"{checked}: the rerun wrote no {spec.checked or 'tree'} folder")
+    files = check_tree(checked, against, prefix)
+    extra = (spec.provenance,) if spec.provenance else ()
+    if spec.provenance:
+        files += _check_provenance(Path(tree) / "provenance.json", against, spec)
     return {
-        "devices": {d: {"start_utc": s, "end_utc": e} for d, (s, e) in times.items()},
+        spec.times_key: {d: {"start_utc": s, "end_utc": e} for d, (s, e) in times.items()},
         "cpu_model": cpu_model(cpuinfo),
         "logical_cpus": sum(1 for ln in cpuinfo.splitlines() if ln.startswith("processor")),
         "files_compared": files,
-        "result": f"byte-identical to results/MANIFEST.sha256 ({prefix})",
-        f"manifest_{kind}": calibration_manifest_digest(against, prefix),
+        "result": f"byte-identical to results/MANIFEST.sha256 ({prefix})"
+        + (f"; {spec.provenance} without {'.'.join(spec.provenance_drop)}" if extra else ""),
+        f"manifest_{kind}": calibration_manifest_digest(against, prefix, extra),
         "commit": commit,
     }
+
+
+def _json_text(obj) -> str:
+    """The text :func:`gf180tcad.io.write_json` writes for ``obj`` (plain JSON values)."""
+    return json.dumps(obj, sort_keys=True, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+
+
+def _check_provenance(got: Path, against: Path, spec: RerunTree) -> int:
+    """1 when the rerun's provenance file ``got`` equals the committed one (checked against its
+    manifest entry) with ``spec.provenance_drop`` taken out; ValueError otherwise."""
+    committed = Path(against).parent / spec.provenance
+    want = manifest._load(against).get(spec.provenance)
+    if want is None or not committed.is_file() or manifest._digest(committed) != want:
+        raise ValueError(f"{committed}: missing or not its manifest entry")
+    obj = json.loads(committed.read_text("utf-8"))
+    node = obj
+    for key in spec.provenance_drop[:-1]:
+        node = node[key]
+    if node.pop(spec.provenance_drop[-1], None) is None:
+        raise ValueError(f"{committed}: no {'.'.join(spec.provenance_drop)} entry to leave out")
+    if not got.is_file() or got.read_bytes() != _json_text(obj).encode("utf-8"):
+        raise ValueError(f"{got}: differs from {committed} without "
+                         f"{'.'.join(spec.provenance_drop)}")  # fmt: skip
+    return 1
+
+
+def _not_own(scratch: Path, files: tuple[str, ...]) -> str | None:
+    """Why ``scratch`` is not an earlier rerun's tree of ``files`` (relative paths), or None: it
+    must be a real folder whose every entry is one of those files (a regular file, not a link) or
+    a folder on the way to one."""
+    if scratch.is_symlink() or not scratch.is_dir():
+        return "is not a folder"
+    dirs = {p.as_posix() for f in files for p in Path(f).parents if p != Path(".")}
+    for p in sorted(scratch.rglob("*")):
+        rel = p.relative_to(scratch).as_posix()
+        if p.is_symlink() or not (rel in files and p.is_file() or rel in dirs and p.is_dir()):
+            return f"holds {rel}, which is not one of the tree's own files"
+    return None
+
+
+def _clear(scratch: Path, files: tuple[str, ...]) -> None:
+    """Remove an earlier rerun's ``files`` from ``scratch`` one by one, then its emptied folders
+    (checked first by :func:`_not_own`)."""
+    for f in files:
+        (scratch / f).unlink(missing_ok=True)
+    for d in sorted({p for f in files for p in Path(f).parents if p != Path(".")},
+                    key=lambda p: len(p.parts), reverse=True):  # fmt: skip
+        if (scratch / d).is_dir():
+            (scratch / d).rmdir()
 
 
 def _git(*args: str) -> str:
@@ -200,25 +325,24 @@ def _now() -> str:
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m gf180tcad.hostrecord", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)  # fmt: skip
-    ap.add_argument("--kind", choices=("spice", "tcad-quick", *DEVICE_TREES), default="spice",
+    ap.add_argument("--kind", choices=("spice", "tcad-quick", *RERUN_TREES), default="spice",
                     help="spice: the whole SPICE reference; tcad-quick: the TCAD subset of "
                     "make reproduce-quick; calibration: make tcad-calibrate; validation: make "
-                    "tcad-validate")  # fmt: skip
+                    "tcad-validate; corners: make tcad-corners; meshconv1d: the 1D half of make "
+                    "tcad-meshconv")  # fmt: skip
     ap.add_argument("--jobs", type=int, help="spice: concurrent jobs of the rerun")
     ap.add_argument("--scratch", type=Path, default=None,
                     help="the rerun's tree, replaced; never under results/")  # fmt: skip
     ap.add_argument("--manifest", type=Path, default=REPO_ROOT / "results" / "MANIFEST.sha256")
     ap.add_argument("--out", type=Path, default=None)
     a = ap.parse_args(argv)
-    tcad, calib = a.kind == "tcad-quick", a.kind in DEVICE_TREES
+    tcad, calib = a.kind == "tcad-quick", a.kind in RERUN_TREES
     if a.kind == "spice" and a.jobs is None:
         ap.error("--kind spice needs --jobs")
     if a.kind != "spice" and a.jobs is not None:
         ap.error(f"--kind {a.kind} runs its jobs one at a time; --jobs is for --kind spice")
     a.scratch = a.scratch or REPO_ROOT / "tmp" / f"{a.kind}-host-rerun"
-    a.out = a.out or {"spice": RECORD, "tcad-quick": TCAD_QUICK_RECORD,
-                      "calibration": CALIBRATION_RECORD,
-                      "validation": VALIDATION_RECORD}[a.kind]  # fmt: skip
+    a.out = a.out or {"spice": RECORD, "tcad-quick": TCAD_QUICK_RECORD, **TREE_RECORDS}[a.kind]
     if a.scratch.resolve().is_relative_to((REPO_ROOT / "results").resolve()):
         ap.error(f"--scratch {a.scratch} is under results/: the rerun must not touch the reference")
     if why := scratchpath.unsafe(a.scratch, REPO_ROOT):
@@ -230,29 +354,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     start = _now()
     times = {}
     if calib:
-        command, _, devices, suffixes = DEVICE_TREES[a.kind]
+        spec = RERUN_TREES[a.kind]
         if a.scratch.exists() or a.scratch.is_symlink():
             # Replaced, as --help says, by removing an earlier rerun's own files one by one;
             # anything else there (a mistyped path, another kind's tree) is refused untouched.
-            if a.scratch.is_symlink() or not a.scratch.is_dir():
-                print(f"--scratch {a.scratch} is not a folder; not clearing it", file=sys.stderr)
+            if why := _not_own(a.scratch, spec.files):
+                print(f"--scratch {a.scratch} {why}; not clearing it", file=sys.stderr)
                 return 2
-            own = {f"{d}{s}" for d in devices for s in suffixes}
-            own.add("provenance.json")
-            entries = list(a.scratch.iterdir())
-            if any(p.name not in own or p.is_symlink() or not p.is_file() for p in entries):
-                print(f"--scratch {a.scratch} holds more than a {a.kind} tree's files; "
-                      "not clearing it", file=sys.stderr)  # fmt: skip
-                return 2
-            for p in entries:
-                p.unlink()
+            _clear(a.scratch, spec.files)
         rc = 0
-        for device in devices:
+        for label, args in spec.steps:
             t0 = _now()
-            rc = subprocess.run([sys.executable, "-m", "gf180tcad.calibrate", command, "--device",
-                                 device, "--out", str(a.scratch)], cwd=REPO_ROOT,
+            rc = subprocess.run([sys.executable, *args, "--out", str(a.scratch)], cwd=REPO_ROOT,
                                 check=False).returncode  # fmt: skip
-            times[device] = (t0, _now())
+            times[label] = (t0, _now())
             if rc:
                 break
     elif tcad:
