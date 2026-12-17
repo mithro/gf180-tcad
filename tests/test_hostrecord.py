@@ -274,7 +274,8 @@ def test_page_durations_from_the_records():
 
         secs = int((datetime.datetime.fromisoformat(end) - datetime.datetime.fromisoformat(start))
                    .total_seconds())  # fmt: skip
-        assert subs[key] == f"{secs // 60} min {secs % 60} s", key
+        want = f"{secs // 60} min {secs % 60} s" if secs >= 60 else f"{secs} s"
+        assert subs[key] == want, key
 
 
 def _device_tree(tmp_path: Path, kind: str) -> Path:

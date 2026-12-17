@@ -982,12 +982,13 @@ def cell_mesh_figure(palette: str):
 
 
 def _duration(host: dict) -> str:
-    """A host record's wall time, ``start_utc`` to ``end_utc``, as ``<m> min <s> s``."""
+    """A host record's wall time, ``start_utc`` to ``end_utc``, as ``<m> min <s> s``, or as
+    ``<s> s`` under a minute."""
     import datetime
 
     start, end = (datetime.datetime.fromisoformat(host[k]) for k in ("start_utc", "end_utc"))
     m, s = divmod(int((end - start).total_seconds()), UNITS["s_per_min"])
-    return f"{m} min {s} s"
+    return f"{m} min {s} s" if m else f"{s} s"
 
 
 def substitutions(root: Path = CELL_MESH) -> dict[str, str]:

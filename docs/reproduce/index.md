@@ -205,9 +205,9 @@ uv run --locked python -m gf180tcad.hostrecord --kind calibration
 make manifest
 ```
 
-The record of the validation reruns `make tcad-validate` into `tmp/validation-host-rerun` and
-writes {repo}`results/host-validation.json`. Write it again whenever the files or the {term}`provenance`
-of {repo}`results/tcad/validation` change:
+The record of the validation is written the same way. It reruns `make tcad-validate` into
+`tmp/validation-host-rerun` and writes {repo}`results/host-validation.json`. Write it again
+whenever the files or the {term}`provenance` of {repo}`results/tcad/validation` change:
 
 ```sh
 uv run --locked python -m gf180tcad.hostrecord --kind validation
