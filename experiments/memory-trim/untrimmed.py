@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Run the calibrated nfet L = 2 um cell's QS sweep untrimmed, in the sandbox (issue #261).
+
+    uv run --locked python experiments/memory-trim/untrimmed.py SCRATCH
+
+It runs the same ``moscap-job`` the cell's ``--method qs`` step runs (the 2D results image, 16 GiB,
+one CPU), with ``untrimmed_site/sitecustomize.py`` first on ``PYTHONPATH`` so that the job
+neither trims its heap nor restarts. Its progress log, ``SCRATCH/progress_qs.log``, records the
+resident memory after every point until the job finishes or the sandbox stops it. The stop
+is reported with its exit status, not raised: 137 is a kill, at the memory limit when the last
+logged reading is next to it. The record is then written by
+``untrimmed_record.py``. Run it on a clean checkout and nothing else beside it.
+"""
+
+import subprocess
+import sys
+from pathlib import Path
+
+from gf180tcad import sandbox
+from gf180tcad.tcad import image_ref
+from gf180tcad.tcad.__main__ import JOB_CPUS, JOB_MEM_2D, job_image
+
+DEVICE, PARAMS, GID = "nfet_05v0", "calibrated", "w10p0_l2p00"
+SITE = "/work/src/experiments/memory-trim/untrimmed_site"
+
+
+def command() -> list[str]:
+    """The sandboxed command: the cell's ``moscap-job --method qs`` with the site first on
+    ``PYTHONPATH`` (``/work/src/src`` is what sandbox-run puts there)."""
+    return [
+        "env", "GF180TCAD_UNTRIMMED=1", f"PYTHONPATH={SITE}:/work/src/src",
+        "python3", "-m", "gf180tcad.tcad", "moscap-job", "--device", DEVICE, "--dim", "2",
+        "--params", PARAMS, "--out", "/work/out", "--geometry", GID, "--method", "qs",
+    ]  # fmt: skip
+
+
+def main(scratch: Path) -> int:
+    head = subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True,
+                          check=True).stdout  # fmt: skip
+    if head:
+        print(f"the checkout has uncommitted changes:\n{head}", file=sys.stderr)
+        return 2
+    scratch.mkdir(parents=True, exist_ok=True)
+    print(f"progress in {scratch / 'progress_qs.log'}", flush=True)
+    try:
+        res = sandbox.run(command(), out_dir=scratch, image=image_ref(job_image(2, None)),
+                          mem=JOB_MEM_2D, cpus=JOB_CPUS)  # fmt: skip
+        print(f"the sweep finished (rc {res.returncode})")
+    except sandbox.SandboxError as e:
+        print(
+            f"the sandbox stopped the job (rc {e.result.returncode}); 137 is a kill, at the "
+            "memory limit when the last logged rss is next to it"
+        )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(Path(sys.argv[1])))

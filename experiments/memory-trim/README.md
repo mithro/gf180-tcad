@@ -9,9 +9,17 @@ L = 2 µm cell with the heap trimmed after every point
 and the write-up, with the figure of the record, is the L = 2 µm section of
 [`docs/limitations/moscap2d.md`](../../docs/limitations/moscap2d.md).
 
+It also records the same cell run without the trim or the self-restart
+([issue #261](https://github.com/mithro/gf180-tcad/issues/261)), until the sandbox stopped it at
+its memory limit. That record is
+[`results/memory-trim/nfet_05v0-w10p0_l2p00-untrimmed.json`](../../results/memory-trim/nfet_05v0-w10p0_l2p00-untrimmed.json).
+
 | File | What it is |
 |---|---|
 | [`record.py`](record.py) | Writes the record from the per-point readings and the job directory, and copies the job's curve beside it. |
+| [`untrimmed.py`](untrimmed.py) | Runs the cell's QS steps in the sandbox with no trim and no restart. |
+| [`untrimmed_site/sitecustomize.py`](untrimmed_site/sitecustomize.py) | Turns the trim and the restart off in the sandboxed job when [`untrimmed.py`](untrimmed.py) asks. |
+| [`untrimmed_record.py`](untrimmed_record.py) | Writes the untrimmed record from the run's progress log. |
 
 ## Rebuild the record
 
@@ -45,3 +53,19 @@ included. The committed record ran at the commit it names.
 - The readings file holds one `<point> <rss MiB> <freed MiB>` line per point. A point the job
   logged as `rss unavailable` or `trim unavailable` stops [`record.py`](record.py) with that
   line's number: that run has no reading to record.
+
+## Rebuild the untrimmed record
+
+On a clean checkout, with no other sandbox job running:
+
+```sh
+uv run --locked python experiments/memory-trim/untrimmed.py ~/.cache/gf180-tcad/untrimmed
+uv run --locked python experiments/memory-trim/untrimmed_record.py \
+    ~/.cache/gf180-tcad/untrimmed/progress_qs.log "$(git rev-parse HEAD)" 137 \
+    results/memory-trim/nfet_05v0-w10p0_l2p00-untrimmed.json
+make manifest
+```
+
+[`untrimmed.py`](untrimmed.py) prints the exit status the sandbox gave the job. Pass that status
+as the third argument. 137 is a kill: at the memory limit when the log's last reading is next
+to it. The committed run reached point 97 after 8,506 s.
