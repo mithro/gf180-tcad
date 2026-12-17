@@ -824,8 +824,8 @@ def _memory_trim_substitutions(roots: Roots) -> dict[str, str]:
     (:func:`memory_untrimmed`): its points (``lim_untrimmed_points``), the resident memory
     after its first and last (``lim_untrimmed_rss_first``, ``lim_untrimmed_rss_last``, MiB) and
     its growth per point (``lim_untrimmed_growth``, MiB, :func:`memory_growth`), and the gate
-    bias of its last point (``lim_untrimmed_last_vg``, V). The same for each segment of
-    :func:`memory_untrimmed_segments`, numbered from 0 (``lim_untrimmed<n>_first``, ``_last``,
+    bias of its last point (``lim_untrimmed_last_vg``, V). The same for each resumed segment of
+    :func:`memory_untrimmed_segments`, numbered from 1 (``lim_untrimmed<n>_first``, ``_last``,
     ``_rss_first``, ``_rss_last``, ``_growth``, ``_last_vg``)."""
     rec = memory_trim(roots)
     raw = memory_untrimmed(roots)
@@ -846,6 +846,7 @@ def _memory_trim_substitutions(roots: Roots) -> dict[str, str]:
         **{
             f"lim_untrimmed{n}_{k}": v
             for n, seg in enumerate(memory_untrimmed_segments(roots))
+            if n  # the first run's numbers are the lim_untrimmed_* above
             for k, v in (
                 ("first", f"{seg['first_point']}"),
                 ("last", f"{seg['points'][-1]['point']}"),
