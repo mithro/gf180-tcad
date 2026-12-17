@@ -79,22 +79,24 @@ def test_committed_record_names_the_cpu():
 @pytest.fixture
 def no_runs(monkeypatch, tmp_path):
     """A clean checkout, and both ways a rerun starts (``reference.main`` for SPICE,
-    ``subprocess.run`` of crosscheck-tcad-run for TCAD) recorded instead of run: a guard test
-    then fails on the guard, never by starting a simulator (review of #276). Both records point
-    under ``tmp_path``, so a regressed guard cannot rewrite a committed record either."""
-    ran = []
+    ``subprocess.run`` of crosscheck-tcad-run for TCAD) replaced by an assertion that names the
+    rerun: a regressed guard fails its test there, with that message, and never starts a
+    simulator (review of #276). Both records point under ``tmp_path``, so a regressed guard
+    cannot rewrite a committed record either."""
+
+    def started(*a, **k):
+        raise AssertionError(f"a guard let a rerun start: {a}")
+
     monkeypatch.setattr(hostrecord, "RECORD", tmp_path / "spice-host.json")
     monkeypatch.setattr(hostrecord, "TCAD_QUICK_RECORD", tmp_path / "host-tcad-quick.json")
     monkeypatch.setattr(hostrecord, "_git", lambda *a: "" if a[0] == "status" else "c")
-    monkeypatch.setattr(hostrecord.reference, "main", lambda argv: ran.append(argv) or 0)
-    monkeypatch.setattr(hostrecord.subprocess, "run", lambda *a, **k: ran.append(a) or 0)
-    return ran
+    monkeypatch.setattr(hostrecord.reference, "main", started)
+    monkeypatch.setattr(hostrecord.subprocess, "run", started)
 
 
 def test_the_rerun_tree_is_never_the_reference(no_runs):
     with pytest.raises(SystemExit):
         hostrecord.main(["--jobs", "1", "--scratch", str(ROOT / "results" / "spice")])
-    assert not no_runs
 
 
 def test_a_dirty_checkout_is_refused(tmp_path, monkeypatch):
@@ -179,13 +181,11 @@ def test_spice_needs_jobs_and_tcad_quick_refuses_them(tmp_path, no_runs):
         hostrecord.main(["--kind", "spice", "--scratch", str(tmp_path / "x")])
     with pytest.raises(SystemExit):
         hostrecord.main(["--kind", "tcad-quick", "--jobs", "4", "--scratch", str(tmp_path / "x")])
-    assert not no_runs
 
 
 def test_the_tcad_quick_rerun_tree_is_never_under_results(no_runs):
     with pytest.raises(SystemExit):
         hostrecord.main(["--kind", "tcad-quick", "--scratch", str(ROOT / "results" / "x")])
-    assert not no_runs
 
 
 def test_page_durations_from_the_records():
