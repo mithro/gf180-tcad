@@ -1,0 +1,407 @@
+{
+ "schema": 1,
+ "device": "nfet_05v0",
+ "params": "calibrated",
+ "geometry": "w10p0_l2p00",
+ "commit": "96bd0a2fd2929674736dea19c9f57118b828c5bd",
+ "command": "experiments/memory-trim/untrimmed.py (moscap-job --method qs, no trim, no restart)",
+ "node_count": 512591,
+ "limit_mib": 16384,
+ "exit_status": 137,
+ "last_bias": {
+  "point": 97,
+  "of": 201,
+  "vg": -0.2,
+  "elapsed_s": 8506.3
+ },
+ "points": [
+  {
+   "point": 1,
+   "rss_mib": 7572
+  },
+  {
+   "point": 2,
+   "rss_mib": 6752
+  },
+  {
+   "point": 3,
+   "rss_mib": 6896
+  },
+  {
+   "point": 4,
+   "rss_mib": 7083
+  },
+  {
+   "point": 5,
+   "rss_mib": 7290
+  },
+  {
+   "point": 6,
+   "rss_mib": 7460
+  },
+  {
+   "point": 7,
+   "rss_mib": 7722
+  },
+  {
+   "point": 8,
+   "rss_mib": 7848
+  },
+  {
+   "point": 9,
+   "rss_mib": 8030
+  },
+  {
+   "point": 10,
+   "rss_mib": 8122
+  },
+  {
+   "point": 11,
+   "rss_mib": 8301
+  },
+  {
+   "point": 12,
+   "rss_mib": 8588
+  },
+  {
+   "point": 13,
+   "rss_mib": 8757
+  },
+  {
+   "point": 14,
+   "rss_mib": 9004
+  },
+  {
+   "point": 15,
+   "rss_mib": 9196
+  },
+  {
+   "point": 16,
+   "rss_mib": 9332
+  },
+  {
+   "point": 17,
+   "rss_mib": 9539
+  },
+  {
+   "point": 18,
+   "rss_mib": 9751
+  },
+  {
+   "point": 19,
+   "rss_mib": 9911
+  },
+  {
+   "point": 20,
+   "rss_mib": 9920
+  },
+  {
+   "point": 21,
+   "rss_mib": 9961
+  },
+  {
+   "point": 22,
+   "rss_mib": 9829
+  },
+  {
+   "point": 23,
+   "rss_mib": 10114
+  },
+  {
+   "point": 24,
+   "rss_mib": 10259
+  },
+  {
+   "point": 25,
+   "rss_mib": 10434
+  },
+  {
+   "point": 26,
+   "rss_mib": 10721
+  },
+  {
+   "point": 27,
+   "rss_mib": 10903
+  },
+  {
+   "point": 28,
+   "rss_mib": 11069
+  },
+  {
+   "point": 29,
+   "rss_mib": 11184
+  },
+  {
+   "point": 30,
+   "rss_mib": 9972
+  },
+  {
+   "point": 31,
+   "rss_mib": 10154
+  },
+  {
+   "point": 32,
+   "rss_mib": 10320
+  },
+  {
+   "point": 33,
+   "rss_mib": 10323
+  },
+  {
+   "point": 34,
+   "rss_mib": 10377
+  },
+  {
+   "point": 35,
+   "rss_mib": 10046
+  },
+  {
+   "point": 36,
+   "rss_mib": 10302
+  },
+  {
+   "point": 37,
+   "rss_mib": 10475
+  },
+  {
+   "point": 38,
+   "rss_mib": 10647
+  },
+  {
+   "point": 39,
+   "rss_mib": 10902
+  },
+  {
+   "point": 40,
+   "rss_mib": 11035
+  },
+  {
+   "point": 41,
+   "rss_mib": 11199
+  },
+  {
+   "point": 42,
+   "rss_mib": 11433
+  },
+  {
+   "point": 43,
+   "rss_mib": 11564
+  },
+  {
+   "point": 44,
+   "rss_mib": 11725
+  },
+  {
+   "point": 45,
+   "rss_mib": 11824
+  },
+  {
+   "point": 46,
+   "rss_mib": 12010
+  },
+  {
+   "point": 47,
+   "rss_mib": 12146
+  },
+  {
+   "point": 48,
+   "rss_mib": 12161
+  },
+  {
+   "point": 49,
+   "rss_mib": 11197
+  },
+  {
+   "point": 50,
+   "rss_mib": 11368
+  },
+  {
+   "point": 51,
+   "rss_mib": 11535
+  },
+  {
+   "point": 52,
+   "rss_mib": 11782
+  },
+  {
+   "point": 53,
+   "rss_mib": 12035
+  },
+  {
+   "point": 54,
+   "rss_mib": 12165
+  },
+  {
+   "point": 55,
+   "rss_mib": 12412
+  },
+  {
+   "point": 56,
+   "rss_mib": 12547
+  },
+  {
+   "point": 57,
+   "rss_mib": 12716
+  },
+  {
+   "point": 58,
+   "rss_mib": 12869
+  },
+  {
+   "point": 59,
+   "rss_mib": 13039
+  },
+  {
+   "point": 60,
+   "rss_mib": 13287
+  },
+  {
+   "point": 61,
+   "rss_mib": 13329
+  },
+  {
+   "point": 62,
+   "rss_mib": 13493
+  },
+  {
+   "point": 63,
+   "rss_mib": 13670
+  },
+  {
+   "point": 64,
+   "rss_mib": 13823
+  },
+  {
+   "point": 65,
+   "rss_mib": 14054
+  },
+  {
+   "point": 66,
+   "rss_mib": 14101
+  },
+  {
+   "point": 67,
+   "rss_mib": 14257
+  },
+  {
+   "point": 68,
+   "rss_mib": 14406
+  },
+  {
+   "point": 69,
+   "rss_mib": 14572
+  },
+  {
+   "point": 70,
+   "rss_mib": 14730
+  },
+  {
+   "point": 71,
+   "rss_mib": 14957
+  },
+  {
+   "point": 72,
+   "rss_mib": 15076
+  },
+  {
+   "point": 73,
+   "rss_mib": 15238
+  },
+  {
+   "point": 74,
+   "rss_mib": 15476
+  },
+  {
+   "point": 75,
+   "rss_mib": 15441
+  },
+  {
+   "point": 76,
+   "rss_mib": 14730
+  },
+  {
+   "point": 77,
+   "rss_mib": 14970
+  },
+  {
+   "point": 78,
+   "rss_mib": 15023
+  },
+  {
+   "point": 79,
+   "rss_mib": 15014
+  },
+  {
+   "point": 80,
+   "rss_mib": 15014
+  },
+  {
+   "point": 81,
+   "rss_mib": 15190
+  },
+  {
+   "point": 82,
+   "rss_mib": 15372
+  },
+  {
+   "point": 83,
+   "rss_mib": 15516
+  },
+  {
+   "point": 84,
+   "rss_mib": 15686
+  },
+  {
+   "point": 85,
+   "rss_mib": 15372
+  },
+  {
+   "point": 86,
+   "rss_mib": 15452
+  },
+  {
+   "point": 87,
+   "rss_mib": 15611
+  },
+  {
+   "point": 88,
+   "rss_mib": 15648
+  },
+  {
+   "point": 89,
+   "rss_mib": 15452
+  },
+  {
+   "point": 90,
+   "rss_mib": 15523
+  },
+  {
+   "point": 91,
+   "rss_mib": 15605
+  },
+  {
+   "point": 92,
+   "rss_mib": 15612
+  },
+  {
+   "point": 93,
+   "rss_mib": 15686
+  },
+  {
+   "point": 94,
+   "rss_mib": 15846
+  },
+  {
+   "point": 95,
+   "rss_mib": 15999
+  },
+  {
+   "point": 96,
+   "rss_mib": 16158
+  },
+  {
+   "point": 97,
+   "rss_mib": 16237
+  }
+ ]
+}
