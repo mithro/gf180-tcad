@@ -743,7 +743,7 @@ UNTRIMMED = (
 
 def test_untrimmed_segments_cover_the_sweep():
     """The segments join point after point from 1 to the sweep's last; every segment built the
-    committed cell's mesh and ran untrimmed; each but the last was stopped at the limit (exit
+    committed cell's mesh and counts the same sweep; each but the last was stopped at the limit (exit
     137, its last reading within 1 GiB of it); the last finished (exit 0); the figure code reads
     the same records in the same order."""
     meta = _json("tcad", "moscap2d", "nfet_05v0", "calibrated", "w10p0_l2p00", "cv.meta.json")
@@ -759,6 +759,7 @@ def test_untrimmed_segments_cover_the_sweep():
         pts = [p["point"] for p in seg["points"]]
         assert pts == list(range(seg["first_point"], seg["first_point"] + len(pts)))
         assert seg["last_bias"]["point"] == pts[-1]
+        assert seg["last_bias"]["of"] == segs[0]["last_bias"]["of"]
     for seg in segs[:-1]:
         assert seg["exit_status"] == 137 and seg["last_bias"]["point"] < seg["last_bias"]["of"]
         assert seg["limit_mib"] - seg["points"][-1]["rss_mib"] < lf.STYLE["mib_per_gib"]

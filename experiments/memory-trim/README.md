@@ -73,9 +73,9 @@ to it. The committed run reached point 97 after 8,506 s.
 ## Rebuild the later segments
 
 A run that the limit stopped keeps its saved points in its scratch directory. Copy that
-directory and run [`untrimmed.py`](untrimmed.py) on the copy: the job resumes at the next point
-in a fresh process. Record that segment with its first point as the fifth argument of
-[`untrimmed_record.py`](untrimmed_record.py):
+directory and run the same runner on the copy: the job resumes at the next point in a fresh
+process. Record that segment with the same record script, giving its first point as the fifth
+argument:
 
 ```sh
 cp -a ~/.cache/gf180-tcad/untrimmed ~/.cache/gf180-tcad/untrimmed-from98
@@ -86,6 +86,6 @@ uv run --locked python experiments/memory-trim/untrimmed_record.py \
 make manifest
 ```
 
-Repeat from that copy for the next segment, with its own first point and exit status. The
-committed segments start at points 98 and 172. The second stopped at the limit, and the third
-finished the sweep (exit 0).
+Repeat from that copy for the next segment, with its own first point and exit status. The two
+committed resumed segments start at points 98 and 172. The one from 98 stopped at the limit
+(exit 137). The one from 172 finished all the points (exit 0).

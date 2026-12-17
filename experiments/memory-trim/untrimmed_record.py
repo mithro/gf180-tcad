@@ -30,6 +30,8 @@ _RESUMED = re.compile(r"resumed: points 0\.\.(\d+) kept")
 
 def record(log: str, commit: str, rc: int, first: int = 1) -> dict:
     lines = log.splitlines()
+    if first == 1 and any(_RESUMED.search(ln) for ln in lines):
+        raise ValueError("the log has a resume: give FIRST to record one segment")
     if first > 1:
         resumes = [i for i, ln in enumerate(lines) if _RESUMED.search(ln)]
         if not resumes or int(_RESUMED.search(lines[resumes[-1]])[1]) != first - 2:

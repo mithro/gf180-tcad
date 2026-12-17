@@ -392,7 +392,8 @@ its first point and {{ lim_untrimmed_rss_last }} MiB after point {{ lim_untrimme
 {repo}`results/memory-trim/nfet_05v0-w10p0_l2p00-untrimmed.json`, run by
 {repo}`experiments/memory-trim/untrimmed.py`.
 
-The sweep then resumed from its saved state in a fresh process. It held
+The sweep then resumed from its saved state in a fresh process. A fresh process starts with a
+fresh heap, so each process's memory is its own and its levels do not carry over. It held
 {{ lim_untrimmed1_rss_first }} MiB after point {{ lim_untrimmed1_first }}, and
 {{ lim_untrimmed1_rss_last }} MiB after point {{ lim_untrimmed1_last }}
 ({{ lim_untrimmed1_last_vg }} V). The limit stopped it again there. Over those points the fitted
@@ -403,8 +404,9 @@ A second resume finished the sweep. It held {{ lim_untrimmed2_rss_first }} MiB a
 {{ lim_untrimmed2_last }} ({{ lim_untrimmed2_last_vg }} V). Its line rises
 {{ lim_untrimmed2_growth }} MiB per point.
 
-The growth per point rises with the gate bias. The earlier untrimmed attempts above were killed sooner over the
-first points (issue #281). The records of the two resumes are
+Each later process's line rises faster than the one before. The cause is open: the earlier
+untrimmed attempts above grew faster than this run over the same first points (issue #281). The
+records of the two resumes are
 {repo}`results/memory-trim/nfet_05v0-w10p0_l2p00-untrimmed-from98.json` and
 {repo}`results/memory-trim/nfet_05v0-w10p0_l2p00-untrimmed-from172.json`.
 
