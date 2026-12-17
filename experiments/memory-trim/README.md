@@ -69,3 +69,23 @@ make manifest
 [`untrimmed.py`](untrimmed.py) prints the exit status the sandbox gave the job. Pass that status
 as the third argument. 137 is a kill: at the memory limit when the log's last reading is next
 to it. The committed run reached point 97 after 8,506 s.
+
+## Rebuild the later segments
+
+A run that the limit stopped keeps its saved points in its scratch directory. Copy that
+directory and run the same runner on the copy: the job resumes at the next point in a fresh
+process. Record that segment with the same record script, giving its first point as the fifth
+argument:
+
+```sh
+cp -a ~/.cache/gf180-tcad/untrimmed ~/.cache/gf180-tcad/untrimmed-from98
+uv run --locked python experiments/memory-trim/untrimmed.py ~/.cache/gf180-tcad/untrimmed-from98
+uv run --locked python experiments/memory-trim/untrimmed_record.py \
+    ~/.cache/gf180-tcad/untrimmed-from98/progress_qs.log "$(git rev-parse HEAD)" 137 \
+    results/memory-trim/nfet_05v0-w10p0_l2p00-untrimmed-from98.json 98
+make manifest
+```
+
+Repeat from that copy for the next segment, with its own first point and exit status. The two
+committed resumed segments start at points 98 and 172. The one from 98 stopped at the limit
+(exit 137). The one from 172 finished all the points (exit 0).

@@ -767,6 +767,16 @@ def memory_untrimmed(roots: Roots = DEFAULT_ROOTS) -> dict:
     return json.loads((memory_trim_root(roots) / name).read_text("utf-8"))
 
 
+def memory_untrimmed_segments(roots: Roots = DEFAULT_ROOTS) -> list[dict]:
+    """Every record of the untrimmed sweep (issue #281), in point order: the first run
+    (:func:`memory_untrimmed`), then each resumed segment, which ran on from the saved state in a
+    fresh process (``first_point``) until the limit stopped it or the sweep finished."""
+    root = memory_trim_root(roots)
+    recs = [json.loads(p.read_text("utf-8"))
+            for p in root.glob(f"{MEMORY_TRIM_DEVICE}-{MEMORY_TRIM_GID}-untrimmed*.json")]  # fmt: skip
+    return sorted(recs, key=lambda r: r["first_point"])
+
+
 def memory_growth(rec: dict) -> float:
     """The least-squares slope of a record's resident memory against the point (MiB/point)."""
     x = [p["point"] for p in rec["points"]]
@@ -775,9 +785,10 @@ def memory_growth(rec: dict) -> float:
 
 def memory_trim_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
     """The resident memory after each QS point, with the heap trim (:func:`memory_trim`) and
-    without it (:func:`memory_untrimmed`), what the trim freed, and the container's memory
-    limit, against the point: trimmed, the memory stays flat far below the limit; untrimmed, it
-    grows every point until the sandbox stops the job at the limit."""
+    without it (:func:`memory_untrimmed_segments`, one line per process), what the trim freed,
+    and the container's memory limit, against the point: trimmed, the memory stays flat far
+    below the limit; untrimmed, it grows every point until the sandbox stops the process at the
+    limit, and the next process resumes lower."""
     pal = ef.PALETTES[palette]
     lw = ef.STYLE["line_width"]
     rec = memory_trim(roots)
@@ -790,10 +801,11 @@ def memory_trim_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
                 label="resident memory after the trim", gid="rss")  # fmt: skip
         ax.plot(x, [p["trim_freed_mib"] / gib for p in rec["points"]], color=pal["muted"], lw=lw,
                 label="freed by the trim", gid="trim freed")  # fmt: skip
-        raw = memory_untrimmed(roots)
-        ax.plot([p["point"] for p in raw["points"]], [p["rss_mib"] / gib for p in raw["points"]],
-                color=pal["hole"], lw=lw, label="resident memory without the trim",
-                gid="rss untrimmed")  # fmt: skip
+        for n, raw in enumerate(memory_untrimmed_segments(roots)):
+            ax.plot([p["point"] for p in raw["points"]],
+                    [p["rss_mib"] / gib for p in raw["points"]], color=pal["hole"], lw=lw,
+                    label=None if n else "resident memory without the trim (one line per process)",
+                    gid=f"rss untrimmed {n}")  # fmt: skip
         ax.axhline(rec["limit_mib"] / gib, color=pal["text"], lw=ef.STYLE["edge_width"], ls="--",
                    label="container memory limit", gid="limit")  # fmt: skip
         ax.set_xlabel("QS bias point")
@@ -812,7 +824,9 @@ def _memory_trim_substitutions(roots: Roots) -> dict[str, str]:
     (:func:`memory_untrimmed`): its points (``lim_untrimmed_points``), the resident memory
     after its first and last (``lim_untrimmed_rss_first``, ``lim_untrimmed_rss_last``, MiB) and
     its growth per point (``lim_untrimmed_growth``, MiB, :func:`memory_growth`), and the gate
-    bias of its last point (``lim_untrimmed_last_vg``, V)."""
+    bias of its last point (``lim_untrimmed_last_vg``, V). The same for each resumed segment of
+    :func:`memory_untrimmed_segments`, numbered from 1 (``lim_untrimmed<n>_first``, ``_last``,
+    ``_rss_first``, ``_rss_last``, ``_growth``, ``_last_vg``)."""
     rec = memory_trim(roots)
     raw = memory_untrimmed(roots)
     rss = [p["rss_mib"] for p in rec["points"]]
@@ -829,6 +843,19 @@ def _memory_trim_substitutions(roots: Roots) -> dict[str, str]:
         "lim_untrimmed_rss_last": f"{raw['points'][-1]['rss_mib']}",
         "lim_untrimmed_growth": f"{round(memory_growth(raw))}",
         "lim_untrimmed_last_vg": f"{raw['last_bias']['vg']}".replace("-", "−"),
+        **{
+            f"lim_untrimmed{n}_{k}": v
+            for n, seg in enumerate(memory_untrimmed_segments(roots))
+            if n  # the first run's numbers are the lim_untrimmed_* above
+            for k, v in (
+                ("first", f"{seg['first_point']}"),
+                ("last", f"{seg['points'][-1]['point']}"),
+                ("rss_first", f"{seg['points'][0]['rss_mib']}"),
+                ("rss_last", f"{seg['points'][-1]['rss_mib']}"),
+                ("growth", f"{round(memory_growth(seg))}"),
+                ("last_vg", f"{seg['last_bias']['vg']}".replace("-", "−")),
+            )
+        },
     }
 
 
