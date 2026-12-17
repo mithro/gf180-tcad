@@ -10,31 +10,28 @@ reach committed results or someone's files. :func:`unsafe` refuses a path that:
 - lies in a git checkout, unless it is under this checkout's ``tmp/`` (and not ``tmp/`` itself,
   which holds other sessions' files).
 
+A checkout is found by its ``.git`` entry (a folder, or the file of a worktree or a submodule)
+in the path or a parent, not by asking git, so a checkout git cannot read (a worktree whose admin
+folder was pruned, one owned by another user) is still refused. A clone or submodule inside this
+checkout is its own checkout and is refused too.
+
 A path outside every checkout, such as one under ``~/.cache`` or a CI runner's temporary
-folder, passes.
+folder, passes. A checkout that itself lies under a folder named ``results`` refuses every
+path.
 """
 
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
-
-# Bound at import: tests that stub subprocess.run to catch a rerun starting must not catch this
-# module's git query.
-_run = subprocess.run
 
 
 def _work_tree(path: Path) -> Path | None:
-    """The top of the git checkout that holds ``path`` (or its nearest existing parent), or None
-    when it is in none."""
-    probe = path
-    while not probe.exists():
-        probe = probe.parent
-    if not probe.is_dir():
-        probe = probe.parent
-    res = _run(["git", "-C", str(probe), "rev-parse", "--show-toplevel"],
-               capture_output=True, text=True, check=False)  # fmt: skip
-    return Path(res.stdout.strip()).resolve() if res.returncode == 0 else None
+    """The nearest of ``path`` and its parents that holds a ``.git`` entry, or None."""
+    for top in (path, *path.parents):
+        git = top / ".git"
+        if git.exists() or git.is_symlink():
+            return top
+    return None
 
 
 def unsafe(path: Path, repo_root: Path) -> str | None:

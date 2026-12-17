@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import importlib.machinery
 import importlib.util
+import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -37,6 +39,26 @@ def test_outside_every_checkout_is_allowed(tmp_path):
 def test_another_checkout_is_refused(tmp_path, where):
     other = _checkout(tmp_path / "other")
     assert scratchpath.unsafe(other / where, ROOT)
+
+
+def test_a_checkout_git_cannot_read_is_refused(tmp_path):
+    """A worktree whose admin folder was pruned: git fails on it, the guard still refuses."""
+    stale = tmp_path / "stale"
+    (stale / "src").mkdir(parents=True)
+    (stale / ".git").write_text("gitdir: /nonexistent/.git/worktrees/x\n")
+    assert "git checkout" in scratchpath.unsafe(stale / "src", ROOT)
+    assert scratchpath.unsafe(stale / "absent" / "deeper", ROOT)
+
+
+def test_a_clone_inside_this_checkouts_tmp_is_refused(tmp_path):
+    """A separate checkout kept under this checkout's tmp/ is not this checkout's scratch."""
+    clone = Path(tempfile.mkdtemp(prefix="scratchpath-clone-", dir=ROOT / "tmp"))
+    try:
+        _checkout(clone)
+        assert scratchpath.unsafe(clone / "src", ROOT)
+        assert scratchpath.unsafe(clone / "tmp" / "x", ROOT)
+    finally:
+        shutil.rmtree(clone)
 
 
 def test_a_results_folder_anywhere_is_refused(tmp_path):
