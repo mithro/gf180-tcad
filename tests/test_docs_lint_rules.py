@@ -1414,8 +1414,8 @@ def test_an_html_attribute_value_is_a_mention(tmp_path):
     ],
 )
 def test_the_pairing_strips_exactly_the_quotations(text, stripped):
-    """#239: the paired quotes of a paragraph, checked on their own (the linter falls back to
-    per-line stripping where the pairing would hide more, which would hide a pairing bug)."""
+    """#239: the paired quotes of a paragraph, checked on their own (the linter also reads the
+    paragraph per line and reports what either reading finds, which would hide a pairing bug)."""
     assert _lint_module()._paired_quotes_stripped(text) == stripped
 
 
