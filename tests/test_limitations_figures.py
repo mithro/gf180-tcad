@@ -50,6 +50,7 @@ FIGURES = [
     "roundoff",
     "memory-trim",
     "memory-repeats",
+    "precision-timing",
     "sd-profile",
     "mesh-grading",
     "meshconv-1d",
@@ -819,6 +820,17 @@ def test_the_repeats_ran_the_same_points_with_one_switch_apart():
     assert len(lf.memory_repeats()["same"]["points"]) == 45
 
 
+def check_precision_timing(fig):
+    """Each timing run's seconds per timed point against the point."""
+    d = Drawn(fig)
+    (ax,) = fig.axes
+    for rec in lf.precision_timing():
+        first = len(rec["vg"]) - len(rec["point_seconds"]) + 1
+        d.line(f"seconds {rec['mode']} {rec['run']}", list(range(first, len(rec["vg"]) + 1)),
+               rec["point_seconds"], ax)  # fmt: skip
+    d.done()
+
+
 def check_sd_profile(fig):
     d = Drawn(fig)
     top, bottom = fig.axes
@@ -1346,6 +1358,7 @@ CHECKS = {
     "roundoff": (lf.roundoff_figure, check_roundoff),
     "memory-trim": (lf.memory_trim_figure, check_memory_trim),
     "memory-repeats": (lf.memory_repeats_figure, check_memory_repeats),
+    "precision-timing": (lf.precision_timing_figure, check_precision_timing),
     "sd-profile": (lf.sd_profile_figure, check_sd_profile),
     "mesh-grading": (lf.mesh_grading_figure, check_mesh_grading),
     "meshconv-1d": (lf.meshconv_1d_figure, check_meshconv_1d),
@@ -1639,3 +1652,43 @@ def test_each_long_cell_record_is_at_the_mesh_its_name_says():
             assert rec.get("mesh_spec", dataclasses.asdict(MeshSpec.DEFAULT_2D)) == (
                 dataclasses.asdict(MeshSpec.DEFAULT_2D)
             )
+
+
+def test_the_precision_timing_compares_the_same_points():
+    """#78 item 1: every run timed the same cell's same QS points through the job path at one
+    commit, an ancestor whose experiment code is unchanged now; each precision ran as often;
+    the page's substitutions are the pooled medians and the largest Cgg difference."""
+    import statistics
+    import subprocess
+
+    recs = lf.precision_timing()
+    commit = {r["commit"] for r in recs}
+    assert len(commit) == 1
+    (commit,) = commit
+    git = ["git", "-C", str(REPO_ROOT)]
+    ancestor = subprocess.run([*git, "merge-base", "--is-ancestor", commit, "HEAD"], check=False)
+    assert ancestor.returncode == 0
+    changed = subprocess.run([*git, "diff", "--name-only", commit, "HEAD", "--",
+                              "experiments/precision-timing/*.py", "src/gf180tcad/tcad"],
+                             capture_output=True, text=True, check=True).stdout  # fmt: skip
+    assert changed == "", changed
+    modes = sorted({r["mode"] for r in recs})
+    assert modes == ["double", "extended"]
+    assert sorted((r["mode"], r["run"]) for r in recs) == [
+        (m, n) for m in modes for n in range(1, len(recs) // len(modes) + 1)
+    ]
+    for key in ("device", "geometry", "params", "calibration_sha256", "points", "vg", "path"):
+        assert len({json.dumps(r[key]) for r in recs}) == 1, key
+    for rec in recs:
+        assert rec["path"] == "simulate with state_dir (as a 2D job)"
+        assert len(rec["vg"]) == rec["points"] == len(rec["elapsed_seconds"])
+        assert rec["point_seconds"] == [b - a for a, b in zip(rec["elapsed_seconds"],
+                                                              rec["elapsed_seconds"][1:])]  # fmt: skip
+    subs = lf.substitutions()
+    digits = lf.STYLE["timing_digits"]
+    for mode in modes:
+        pooled = [s for r in recs if r["mode"] == mode for s in r["point_seconds"]]
+        assert subs[f"lim_prec_{mode}_s"] == f"{statistics.median(pooled):.{digits}f}"
+    base = recs[0]["c_per_area_ff_um2"]
+    diff = max(abs(a - b) / abs(b) for r in recs for a, b in zip(r["c_per_area_ff_um2"], base))
+    assert subs["lim_prec_diff"] == lf._sci(diff)

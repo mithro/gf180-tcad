@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import statistics
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -133,6 +134,8 @@ STYLE = {
     "split_dlc_digits": 0,
     "split_check_digits": 4,
     "split_line_digits": 3,
+    # The decimals of a QS point's median seconds in the precision timing (#78).
+    "timing_digits": 1,
     # The decimals of a level's largest change (%) the mesh-convergence page prints.
     "meshconv_change_digits": 3,
     # The plugin record: bar width (V) of the region ranges.
@@ -1905,6 +1908,62 @@ def _long_cell_substitutions(roots: Roots) -> dict[str, str]:
     return out
 
 
+def precision_timing(roots: Roots = DEFAULT_ROOTS) -> list[dict]:
+    """The committed timing runs of the first QS points of one 2D cell in double and in extended
+    precision (experiments/precision-timing, issue #78), in the order they ran."""
+    root = Path(roots.spice).parent / "precision-timing"
+    recs = [json.loads(p.read_text("utf-8")) for p in root.glob("*.json")]
+    if not recs:
+        raise FileNotFoundError(f"no precision-timing records in {root}")
+    return sorted(recs, key=lambda r: (r["run"], r["mode"]))
+
+
+def _precision_substitutions(roots: Roots) -> dict[str, str]:
+    """The precision timing's numbers (:func:`precision_timing`): per mode the median seconds of
+    every timed QS point of its runs (``lim_prec_<mode>_s``), the runs per mode
+    (``lim_prec_runs``), the points a run times (``lim_prec_points``) and the last point
+    (``lim_prec_last``), and the largest relative difference of Cgg per area from the first run
+    over every run (``lim_prec_diff``)."""
+    recs = precision_timing(roots)
+    digits = STYLE["timing_digits"]
+    modes = sorted({r["mode"] for r in recs})
+    seconds = {m: [s for r in recs if r["mode"] == m for s in r["point_seconds"]] for m in modes}
+    base = recs[0]["c_per_area_ff_um2"]
+    diff = max(abs(a - b) / abs(b)
+               for r in recs for a, b in zip(r["c_per_area_ff_um2"], base, strict=True))  # fmt: skip
+    return {
+        **{f"lim_prec_{m}_s": f"{statistics.median(v):.{digits}f}" for m, v in seconds.items()},
+        "lim_prec_runs": f"{len(recs) // len(modes)}",
+        "lim_prec_points": f"{len(recs[0]['point_seconds'])}",
+        "lim_prec_last": f"{recs[0]['points']}",
+        "lim_prec_diff": _sci(diff),
+    }
+
+
+def precision_timing_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
+    """The seconds of each timed QS point of each run of :func:`precision_timing`, against the
+    point, one line per run: the double-precision runs below the extended ones."""
+    pal = ef.PALETTES[palette]
+    lw = ef.STYLE["line_width"]
+    colours = {"double": pal["highlight"], "extended": pal["muted"]}
+    with matplotlib.rc_context(ef.palette_rc(palette)):
+        fig = _figure(ef.STYLE["size_in"])
+        ax = fig.subplots()
+        for rec in precision_timing(roots):
+            first = len(rec["vg"]) - len(rec["point_seconds"]) + 1
+            x = list(range(first, len(rec["vg"]) + 1))
+            ax.plot(x, rec["point_seconds"], color=colours[rec["mode"]], lw=lw, marker="o",
+                    ls="-" if rec["run"] == 1 else "--",
+                    label=f"{rec['mode']} precision, run {rec['run']}",
+                    gid=f"seconds {rec['mode']} {rec['run']}")  # fmt: skip
+        ax.set_xlabel("QS bias point")
+        ax.set_ylabel("time per point (s)")
+        ax.set_ylim(bottom=0)
+        ax.grid(True)
+        fig.legend(loc="outside lower center", ncols=1, frameon=False)
+        return fig
+
+
 def _meshconv_fitted_substitutions(roots: Roots) -> dict[str, str]:
     """The fitted-bias mesh-convergence numbers of the mesh-convergence page, per device
     (``<dev>`` is ``nfet`` or ``pfet``): ``lim_mcfit_<dev>_change_<i>`` the largest change of
@@ -2009,6 +2068,7 @@ def substitutions(roots: Roots = DEFAULT_ROOTS) -> dict[str, str]:
         **_meshconv_fitted_substitutions(roots),
         **_cell_substitutions(roots),
         **_long_cell_substitutions(roots),
+        **_precision_substitutions(roots),
         **_memory_trim_substitutions(roots),
         **_two_d_validation_substitutions(roots),
         **_edge_split_substitutions(roots),
@@ -3173,6 +3233,7 @@ FIGURES: dict[str, Callable[[str, Roots], bytes]] = {
     "roundoff": _svg_of(roundoff_figure),
     "memory-trim": _svg_of(memory_trim_figure),
     "memory-repeats": _svg_of(memory_repeats_figure),
+    "precision-timing": _svg_of(precision_timing_figure),
     "sd-profile": _svg_of(sd_profile_figure),
     "mesh-grading": _svg_of(mesh_grading_figure),
     "meshconv-1d": _svg_of(meshconv_1d_figure),
