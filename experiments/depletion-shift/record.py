@@ -13,11 +13,11 @@ import sys
 from pathlib import Path
 
 from gf180tcad.calibrate import cv as calcv
-from gf180tcad.tcad import moscap2d
+from gf180tcad.tcad import moscap2d, process
 from gf180tcad.tcad.__main__ import geometry_of
 
-#: The keys variant.py adds to moscap2d.to_dict's data.
-EXTRA = ("variant", "gid", "with_bias", "with_sd", "poly_bias_nm", "calibration_sha256",
+#: The keys variant.py adds to moscap2d.to_dict's data (its with_sd is the C-V's own field).
+EXTRA = ("variant", "gid", "with_bias", "poly_bias_nm", "calibration_sha256",
          "edge_fit", "elapsed_s")  # fmt: skip
 
 
@@ -27,7 +27,7 @@ def crossings(device: str, gid: str, result: dict) -> dict:
     geometry = geometry_of(device, gid)
     target = calcv.load_target(device, geometry)
     total = [c * cv.w_um for c in cv.cgg_ff_per_um]
-    polarity = 1 if cv.polarity == "n" else -1
+    polarity = 1 if process.load(device).polarity == "n" else -1
     comp, _ = calcv.compare(target, cv.vg, total, polarity)
     m = comp["metrics"]
     return {
