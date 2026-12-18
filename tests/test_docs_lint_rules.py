@@ -1417,3 +1417,17 @@ def test_the_pairing_strips_exactly_the_quotations(text, stripped):
     """#239: the paired quotes of a paragraph, checked on their own (the linter falls back to
     per-line stripping where the pairing would hide more, which would hide a pairing bug)."""
     assert _lint_module()._paired_quotes_stripped(text) == stripped
+
+
+def test_the_paragraph_warning_counts_the_per_line_split(tmp_path):
+    """The paragraph-length warning reads the per-line split, as upstream: a quotation that
+    wraps across lines and holds sentence ends splits into more sentences per line than paired."""
+    text = 'He said "Stop. Wait.\nGo. Now." Then he left. It rained. We ran. It ended.\n'
+    lint = _lint_module()
+    paired, per_line = lint._quote_strippings(text.splitlines())
+    split = re.compile(r"(?<=[.!?])\s+(?=[A-Z\"'(“])")
+    assert len(split.split(paired.strip())) <= 5 < len(split.split(per_line.strip()))
+    path = tmp_path / "page.md"
+    path.write_text(f"# T\n\n{text}", encoding="utf-8")
+    out = _run("--no-front-matter", str(path)).stdout
+    assert any("paragraph of" in ln and "sentences" in ln for ln in out.splitlines())

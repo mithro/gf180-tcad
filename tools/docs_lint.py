@@ -8,9 +8,10 @@
 # Local additions: the block between "--- LOCAL" and "--- end LOCAL" and the lines marked
 # "# LOCAL" (the --rules option: the house rules FIGURE, EQUATION and FILELINK of gf180-tcad
 # spec §10.3; {table} directives read as tables; fences, directives and pipe tables indented
-# under a list item; links, code and quotes stripped over the joined paragraph, so one that
-# wraps across lines is a mention (quotes are paired over the lines, outside code, and also
-# stripped per line; a sentence over the cap in either is reported); fence indents count from
+# under a list item; links and code stripped over the joined paragraph, so one that wraps
+# across lines is a mention; quotes paired over the lines, outside code, and also stripped per
+# line, and a sentence over the cap in either reading is reported, so a wrapped quotation hides
+# no prose (the per-line reading still counts its words); fence indents count from
 # the holding list item's content column, a close is a run of the opener's character at least
 # as long and under that column plus 4, an unclosed fence ends with its list item or the page
 # and is warned about, and a backtick fence opener holds no backtick after its mark; for the
@@ -405,10 +406,11 @@ class Page:
         def flush():
             if not para:
                 return
-            # LOCAL (gf180-tcad): quotes, links and code spans are stripped over the joined
-            # paragraph, so one that wraps across lines is a mention. The quotes both paired over
-            # the lines and per line (as upstream): a sentence over the cap in either is reported
-            # once, so the pairing adds findings and hides none (#239).
+            # LOCAL (gf180-tcad): links and code spans are stripped over the joined paragraph,
+            # so one that wraps across lines is a mention. Quotes are read both paired over the
+            # lines and per line (as upstream): a sentence over the cap in either is reported, so
+            # a wrapped quotation hides no prose; the per-line reading still counts its words, and
+            # a sentence holding one can be reported by both readings (#239).
             seen = set()  # LOCAL
             for variant in _quote_strippings(para):  # LOCAL
                 joined = _links_and_code_stripped(variant)  # LOCAL
@@ -418,7 +420,7 @@ class Page:
                 for x in sents:  # LOCAL (indented)
                     if words(x) > 25 and (words(x), x[:60]) not in seen:  # LOCAL
                         seen.add((words(x), x[:60]))  # LOCAL
-                        self.fail(start, f"sentence of {words(x)} words: {x[:60]}…")
+                        self.fail(start, f"sentence of {words(x)} words: {x[:60]}…")  # LOCAL
             if len(sents) > 5 and not LIST_ITEM.match(para[0]):  # LOCAL: the per-line count
                 self.warn(start, f"paragraph of {len(sents)} sentences (3 to 5 wanted)")
 
