@@ -9,11 +9,14 @@ comparison (:func:`gf180tcad.calibrate.cv.compare`) on the target's grid, its C-
 ``cgg_total_ff``, so the crossings can be computed again from the record) and its pins.
 """
 
+import hashlib
 import json
+import subprocess
 import sys
 from pathlib import Path
 
 from gf180tcad.calibrate import cv as calcv
+from gf180tcad.sandbox import REPO_ROOT
 from gf180tcad.tcad import moscap2d, process
 from gf180tcad.tcad.__main__ import geometry_of
 
@@ -41,6 +44,26 @@ def crossings(device: str, gid: str, result: dict) -> dict:
     }
 
 
+def _at(commit: str, path: str) -> bytes:
+    """The bytes of ``path`` at ``commit``."""
+    return subprocess.run(["git", "show", f"{commit}:{path}"], cwd=REPO_ROOT, check=True,
+                          capture_output=True).stdout  # fmt: skip
+
+
+def pins_at(commit: str) -> dict:
+    """What a run at ``commit`` used, read from git: the plugin commit, variant.py's sha256 and
+    the 2D writer's generator_sha256 (the committed moscap2d provenance)."""
+    tree = subprocess.run(["git", "ls-tree", commit, "third_party/gplugins"], cwd=REPO_ROOT,
+                          check=True, capture_output=True, text=True).stdout.split()  # fmt: skip
+    prov = json.loads(_at(commit, "results/tcad/moscap2d/provenance.json"))
+    variant = _at(commit, "experiments/depletion-shift/variant.py")
+    return {
+        "gplugins_commit": tree[2],
+        "variant_py_sha256": hashlib.sha256(variant).hexdigest(),
+        "generator_sha256": prov["generator_sha256"],
+    }
+
+
 def main(workdir: Path, device: str, gid: str, out: Path) -> int:
     variants = {}
     for run in sorted((workdir / device / gid).iterdir()):
@@ -54,7 +77,9 @@ def main(workdir: Path, device: str, gid: str, out: Path) -> int:
             "points": len(result["vg"]),
             "vg": result["vg"],
             "cgg_total_ff": [c * result["w_um"] for c in result["cgg_ff_per_um"]],
-            "pins": pins,
+            "pins": {**pins, **pins_at(pins["commit"])},
+            "calibration_sha256": result["calibration_sha256"],
+            "edge_fit": result["edge_fit"],
         }
     if not variants:
         print(f"no finished variant under {workdir / device / gid}", file=sys.stderr)
