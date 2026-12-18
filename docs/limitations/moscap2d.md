@@ -1009,13 +1009,14 @@ depletion check.
 The doping also changes the curve's minimum. Without the bias, the least Cgg is
 {{ lim_dshift_bare_c_min }} fF without the doping and {{ lim_dshift_nobias_c_min }} fF with it. The
 committed cell's is {{ lim_dshift_committed_c_min }} fF and SPICE's {{ lim_dshift_spice_c_min }} fF.
-The depletion crossing is where the curve passes halfway between its minimum and its value at
-u = −5 V, so a change of the minimum moves the crossing. This study does not separate that
+
+The depletion crossing lies halfway between the curve's minimum and its value at u = −5 V. A
+change of the minimum therefore moves the crossing. This study does not separate that
 from a change of the curve's slope.
 
 The source/drain profile is a modelled Gaussian ({ref}`moscap2d-sd`). This study does not
 separate its peak, its depth and its reach under the gate. The other 2D cells are not swept
-([issue #108](https://github.com/mithro/gf180-tcad/issues/108)).
+(issue #108).
 
 (moscap2d-l10)=
 
