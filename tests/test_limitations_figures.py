@@ -886,6 +886,7 @@ def check_depletion_shift(fig):
     target = calcv.load_target(device, lf._geometry(device, gid))
     d.line("cgg spice", *shown(target.tt.vg, target.tt.cgg_ff), ax)
     rec = lf.depletion_shift()["variants"]
+    d.vline("crossing spice", rec["committed"]["spice_u_dep_v"], ax)
     for key, name in lf.DSHIFT_VARIANTS.items():
         d.line(f"cgg {key}", *shown(rec[name]["vg"], rec[name]["cgg_total_ff"]), ax)
         d.vline(f"crossing {key}", rec[name]["u_dep_v"], ax)

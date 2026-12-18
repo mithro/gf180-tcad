@@ -143,6 +143,7 @@ STYLE = {
     # u (V) its figure shows around the depletion crossings.
     "dshift_digits": 1,
     "dshift_u_digits": 3,
+    "dshift_c_digits": 1,
     "dshift_u_v": (-1.5, 1.0),
     # The decimals of a level's largest change (%) the mesh-convergence page prints.
     "meshconv_change_digits": 3,
@@ -1991,7 +1992,8 @@ def _dshift_substitutions(roots: Roots) -> dict[str, str]:
     """The depletion-shift numbers (:func:`depletion_shift`): per variant (``<v>`` a key of
     :data:`DSHIFT_VARIANTS`) the depletion and inversion crossing shifts from SPICE TT
     (``lim_dshift_<v>_dep_mv``, ``lim_dshift_<v>_inv_mv``) and its crossing
-    (``lim_dshift_<v>_u_dep``, V); the SPICE crossing (``lim_dshift_spice_u_dep``), the crossing
+    (``lim_dshift_<v>_u_dep``, V) and the least Cgg of its curve (``lim_dshift_<v>_c_min``, fF,
+    and ``lim_dshift_spice_c_min`` for SPICE TT); the SPICE crossing (``lim_dshift_spice_u_dep``), the crossing
     check's tolerance (``lim_dshift_tol_mv``), the fitted
     poly length bias (``lim_dshift_bias_nm``) and the source/drain's shift with and without the
     bias (``lim_dshift_sd_mv``, ``lim_dshift_sd_nobias_mv``) and the bias's with and without the
@@ -2000,12 +2002,16 @@ def _dshift_substitutions(roots: Roots) -> dict[str, str]:
     digits = STYLE["dshift_digits"]
     mv = UNITS["mv_per_v"]
     u_digits = STYLE["dshift_u_digits"]
-    out = {}
+    c_digits = STYLE["dshift_c_digits"]
+    device, gid = DSHIFT_CELL
+    spice = calcv.load_target(device, _geometry(device, gid), roots.spice).tt.cgg_ff
+    out = {"lim_dshift_spice_c_min": f"{min(spice):.{c_digits}f}"}
     for key, name in DSHIFT_VARIANTS.items():
         v = rec[name]
         out[f"lim_dshift_{key}_dep_mv"] = f"{v['dv_dep_v'] * mv:+.{digits}f}"
         out[f"lim_dshift_{key}_inv_mv"] = f"{v['dv_inv_v'] * mv:+.{digits}f}"
         out[f"lim_dshift_{key}_u_dep"] = f"{v['u_dep_v']:.{u_digits}f}"
+        out[f"lim_dshift_{key}_c_min"] = f"{min(v['cgg_total_ff']):.{c_digits}f}"
     dep = {k: rec[n]["u_dep_v"] for k, n in DSHIFT_VARIANTS.items()}
     out["lim_dshift_spice_u_dep"] = f"{rec['committed']['spice_u_dep_v']:.{u_digits}f}"
     out["lim_dshift_bias_nm"] = f"{rec['committed']['poly_bias_nm']:g}"
@@ -2039,6 +2045,8 @@ def depletion_shift_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
         keep = [i for i, x in enumerate(u) if lo <= x <= hi]
         ax.plot([u[i] for i in keep], [target.tt.cgg_ff[i] for i in keep], color=pal["text"],
                 lw=lw, ls=":", label="SPICE TT", gid="cgg spice")  # fmt: skip
+        ax.axvline(rec["committed"]["spice_u_dep_v"], color=pal["text"], lw=lw / 2, ls=":",
+                   gid="crossing spice")  # fmt: skip
         for key, name in DSHIFT_VARIANTS.items():
             v = rec[name]
             colour, ls = look[key]
