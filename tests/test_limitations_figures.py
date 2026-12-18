@@ -49,6 +49,7 @@ FIGURES = [
     "twod-metrics",
     "roundoff",
     "memory-trim",
+    "memory-repeats",
     "sd-profile",
     "mesh-grading",
     "meshconv-1d",
@@ -781,6 +782,43 @@ def test_untrimmed_record_ran_to_the_limit():
     assert lf.memory_growth(raw) > 0
 
 
+REPEATS = {
+    "on": "nfet_05v0-w10p0_l2p00-repeat-thp-on.json",
+    "off": "nfet_05v0-w10p0_l2p00-repeat-thp-off.json",
+}
+
+
+def check_memory_repeats(fig):
+    """The first points of the first untrimmed run and of the two repeats, in GiB, and the
+    container limit."""
+    d = Drawn(fig)
+    (ax,) = fig.axes
+    gib = lf.STYLE["mib_per_gib"]
+    reps = {k: _json("memory-trim", n) for k, n in REPEATS.items()}
+    last = reps["on"]["points"][-1]["point"]
+    reps["same"] = {"points": _json("memory-trim", UNTRIMMED[0])["points"][:last]}
+    for k, rec in reps.items():
+        d.line(f"rss {k}", [p["point"] for p in rec["points"]],
+               [p["rss_mib"] / gib for p in rec["points"]], ax)  # fmt: skip
+    d.hline("limit", reps["on"]["limit_mib"] / gib, ax)
+    d.done()
+
+
+def test_the_repeats_ran_the_same_points_with_one_switch_apart():
+    """Both repeats (issue #281) ran at one commit, built the committed cell's mesh, logged points
+    1 to 45 untrimmed and stopped there by --stop-after (exit 0); only the second turned huge
+    pages off. The first run's first points are what the figure compares them with."""
+    meta = _json("tcad", "moscap2d", "nfet_05v0", "calibrated", "w10p0_l2p00", "cv.meta.json")
+    on, off = (_json("memory-trim", REPEATS[k]) for k in ("on", "off"))
+    assert on["commit"] == off["commit"]
+    for rec in (on, off):
+        assert rec["node_count"] == meta["node_count"] and rec["exit_status"] == 0
+        assert [p["point"] for p in rec["points"]] == list(range(1, 46))
+        assert rec["command"].endswith("--stop-after 45")
+    assert "--no-thp" in off["command"] and "--no-thp" not in on["command"]
+    assert len(lf.memory_repeats()["same"]["points"]) == 45
+
+
 def check_sd_profile(fig):
     d = Drawn(fig)
     top, bottom = fig.axes
@@ -1307,6 +1345,7 @@ CHECKS = {
     "twod-metrics": (lf.two_d_metrics_figure, check_two_d_metrics),
     "roundoff": (lf.roundoff_figure, check_roundoff),
     "memory-trim": (lf.memory_trim_figure, check_memory_trim),
+    "memory-repeats": (lf.memory_repeats_figure, check_memory_repeats),
     "sd-profile": (lf.sd_profile_figure, check_sd_profile),
     "mesh-grading": (lf.mesh_grading_figure, check_mesh_grading),
     "meshconv-1d": (lf.meshconv_1d_figure, check_meshconv_1d),

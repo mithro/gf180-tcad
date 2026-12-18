@@ -777,6 +777,27 @@ def memory_untrimmed_segments(roots: Roots = DEFAULT_ROOTS) -> list[dict]:
     return sorted(recs, key=lambda r: r["first_point"])
 
 
+#: The repeats of the untrimmed sweep's first points (issue #281), by key: the record's name
+#: suffix and its label. ``same`` is the first run's first points (:func:`memory_untrimmed`).
+MEMORY_REPEATS = {
+    "same": ("untrimmed", "December run, huge pages on"),
+    "on": ("repeat-thp-on", "repeat, huge pages on"),
+    "off": ("repeat-thp-off", "repeat, huge pages off"),
+}
+
+
+def memory_repeats(roots: Roots = DEFAULT_ROOTS) -> dict[str, dict]:
+    """The untrimmed runs of the same cell over its first points (issue #281), by the keys of
+    :data:`MEMORY_REPEATS`: the first run cut to the repeats' points, and the two repeats run to
+    the same last point (``untrimmed.py --stop-after``), one with transparent huge pages off."""
+    root = memory_trim_root(roots)
+    recs = {k: json.loads((root / f"{MEMORY_TRIM_DEVICE}-{MEMORY_TRIM_GID}-{name}.json")
+                          .read_text("utf-8")) for k, (name, _) in MEMORY_REPEATS.items()}  # fmt: skip
+    last = recs["on"]["points"][-1]["point"]
+    recs["same"] = {**recs["same"], "points": recs["same"]["points"][:last]}
+    return recs
+
+
 def memory_growth(rec: dict) -> float:
     """The least-squares slope of a record's resident memory against the point (MiB/point)."""
     x = [p["point"] for p in rec["points"]]
@@ -816,6 +837,31 @@ def memory_trim_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
         return fig
 
 
+def memory_repeats_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
+    """The resident memory after each of the first QS points of the untrimmed runs of
+    :func:`memory_repeats`, one line per run, and the container limit: the same code and settings
+    grow at different rates, and huge pages off changes the rate little."""
+    pal = ef.PALETTES[palette]
+    lw = ef.STYLE["line_width"]
+    gib = STYLE["mib_per_gib"]
+    recs = memory_repeats(roots)
+    colours = {"same": pal["hole"], "on": pal["highlight"], "off": pal["muted"]}
+    with matplotlib.rc_context(ef.palette_rc(palette)):
+        fig = _figure(ef.STYLE["size_in"])
+        ax = fig.subplots()
+        for k, rec in recs.items():
+            ax.plot([p["point"] for p in rec["points"]], [p["rss_mib"] / gib for p in rec["points"]],
+                    color=colours[k], lw=lw, label=MEMORY_REPEATS[k][1], gid=f"rss {k}")  # fmt: skip
+        ax.axhline(recs["on"]["limit_mib"] / gib, color=pal["text"], lw=ef.STYLE["edge_width"],
+                   ls="--", label="container memory limit", gid="limit")  # fmt: skip
+        ax.set_xlabel("QS bias point")
+        ax.set_ylabel("resident memory without the trim (GiB)")
+        ax.set_ylim(bottom=0)
+        ax.grid(True)
+        fig.legend(loc="outside lower center", ncols=1, frameon=False)
+        return fig
+
+
 def _memory_trim_substitutions(roots: Roots) -> dict[str, str]:
     """The trimmed rerun's numbers (:func:`memory_trim`): ``lim_trim_points``, the resident
     memory's least and greatest (``lim_trim_rss_min``, ``lim_trim_rss_max``, MiB), the mean freed
@@ -826,7 +872,10 @@ def _memory_trim_substitutions(roots: Roots) -> dict[str, str]:
     its growth per point (``lim_untrimmed_growth``, MiB, :func:`memory_growth`), and the gate
     bias of its last point (``lim_untrimmed_last_vg``, V). The same for each resumed segment of
     :func:`memory_untrimmed_segments`, numbered from 1 (``lim_untrimmed<n>_first``, ``_last``,
-    ``_rss_first``, ``_rss_last``, ``_growth``, ``_last_vg``)."""
+    ``_rss_first``, ``_rss_last``, ``_growth``, ``_last_vg``). The repeats of
+    :func:`memory_repeats`, by key: the last point (``lim_repeat_points``), and per run the
+    memory after the first and last point, its highest and the growth per point
+    (``lim_repeat_<key>_first``, ``_last``, ``_peak``, ``_growth``, MiB)."""
     rec = memory_trim(roots)
     raw = memory_untrimmed(roots)
     rss = [p["rss_mib"] for p in rec["points"]]
@@ -843,6 +892,17 @@ def _memory_trim_substitutions(roots: Roots) -> dict[str, str]:
         "lim_untrimmed_rss_last": f"{raw['points'][-1]['rss_mib']}",
         "lim_untrimmed_growth": f"{round(memory_growth(raw))}",
         "lim_untrimmed_last_vg": f"{raw['last_bias']['vg']}".replace("-", "−"),
+        "lim_repeat_points": f"{memory_repeats(roots)['on']['points'][-1]['point']}",
+        **{
+            f"lim_repeat_{k}_{name}": v
+            for k, rep in memory_repeats(roots).items()
+            for name, v in (
+                ("first", f"{rep['points'][0]['rss_mib']}"),
+                ("last", f"{rep['points'][-1]['rss_mib']}"),
+                ("peak", f"{max(p['rss_mib'] for p in rep['points'])}"),
+                ("growth", f"{round(memory_growth(rep))}"),
+            )
+        },
         **{
             f"lim_untrimmed{n}_{k}": v
             for n, seg in enumerate(memory_untrimmed_segments(roots))
@@ -3085,6 +3145,7 @@ FIGURES: dict[str, Callable[[str, Roots], bytes]] = {
     "twod-metrics": _svg_of(two_d_metrics_figure),
     "roundoff": _svg_of(roundoff_figure),
     "memory-trim": _svg_of(memory_trim_figure),
+    "memory-repeats": _svg_of(memory_repeats_figure),
     "sd-profile": _svg_of(sd_profile_figure),
     "mesh-grading": _svg_of(mesh_grading_figure),
     "meshconv-1d": _svg_of(meshconv_1d_figure),

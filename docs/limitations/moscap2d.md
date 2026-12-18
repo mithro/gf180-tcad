@@ -404,9 +404,7 @@ A second resume finished the sweep. It held {{ lim_untrimmed2_rss_first }} MiB a
 {{ lim_untrimmed2_last }} ({{ lim_untrimmed2_last_vg }} V). Its line rises
 {{ lim_untrimmed2_growth }} MiB per point.
 
-Each later process's line rises faster than the one before. The cause is open: the earlier
-untrimmed attempts above grew faster than this run over the same first points (issue #281). The
-records of the two resumes are
+Each later process's line rises faster than the one before. The records of the two resumes are
 {repo}`results/memory-trim/nfet_05v0-w10p0_l2p00-untrimmed-from98.json` and
 {repo}`results/memory-trim/nfet_05v0-w10p0_l2p00-untrimmed-from172.json`.
 
@@ -429,6 +427,50 @@ The calibrated nfet L = 2 µm cell's QS sweep: the resident memory after each po
 heap trim and without it, and what the trim freed, against the point. The dashed line is the
 16 GiB container limit. The untrimmed sweep ran in three processes: the sandbox stopped the
 first two at the limit, and each next one resumed from the saved points.
+```
+
+The growth rate also differs between runs of the same points. The first earlier attempt above
+reached the 16 GiB limit after point 44. This December run held {{ lim_repeat_same_last }} MiB
+after point {{ lim_repeat_points }}.
+
+Two repeats of points 1 to
+{{ lim_repeat_points }} ran one after the other on the same host (issue #281). The second turned off
+transparent huge pages for the job. {numref}`tab-moscap2d-repeat-rss` sets the three runs
+side by side.
+
+~~~{table} The untrimmed runs over the same first points, one run per row. Huge pages were on in all but the last.
+:name: tab-moscap2d-repeat-rss
+
+| Run | After point 1 (MiB) | After point {{ lim_repeat_points }} (MiB) | Highest (MiB) | Growth (MiB per point) |
+|---|---:|---:|---:|---:|
+| December run | {{ lim_repeat_same_first }} | {{ lim_repeat_same_last }} | {{ lim_repeat_same_peak }} | {{ lim_repeat_same_growth }} |
+| Repeat | {{ lim_repeat_on_first }} | {{ lim_repeat_on_last }} | {{ lim_repeat_on_peak }} | {{ lim_repeat_on_growth }} |
+| Repeat, pages off | {{ lim_repeat_off_first }} | {{ lim_repeat_off_last }} | {{ lim_repeat_off_peak }} | {{ lim_repeat_off_growth }} |
+~~~
+
+Growth is the slope of a {term}`least-squares fit` over the points. With the same code and
+settings, the two runs with huge pages on grew at different rates. Turning huge pages off changed
+the rate by less than those two runs differ. These runs do not show what sets the rate.
+
+{numref}`fig-moscap2d-memory-repeats` draws the three runs. The repeats' records are
+{repo}`results/memory-trim/nfet_05v0-w10p0_l2p00-repeat-thp-on.json` and
+{repo}`results/memory-trim/nfet_05v0-w10p0_l2p00-repeat-thp-off.json`.
+
+```{figure} /_generated/limitations/memory-repeats-light.svg
+:name: fig-moscap2d-memory-repeats
+:figclass: only-light
+:alt: Line chart of resident memory in GiB against the QS bias point, points 1 to 45, with three lines. The December run, with huge pages on, dips to about 6.6 GiB at point 2 and rises to about 11.5 GiB, with one drop of about 1.2 GiB at point 30. The repeat with huge pages on climbs to about 8.9 GiB, falls to about 5.6 GiB at point 11, and ends near 8.7 GiB after drops of about 0.5 to 0.7 GiB. The repeat with huge pages off moves between about 6.8 and 9.0 GiB with drops of about 0.5 to 1.6 GiB, and ends near 8.5 GiB. A dashed line marks the container limit at sixteen GiB.
+
+The calibrated nfet L = 2 µm cell's QS sweep without the heap trim, over its first points: the
+resident memory after each point in three runs of the same code, and the 16 GiB container limit.
+```
+
+```{figure} /_generated/limitations/memory-repeats-dark.svg
+:figclass: only-dark
+:alt: Line chart of resident memory in GiB against the QS bias point, points 1 to 45, with three lines. The December run, with huge pages on, dips to about 6.6 GiB at point 2 and rises to about 11.5 GiB, with one drop of about 1.2 GiB at point 30. The repeat with huge pages on climbs to about 8.9 GiB, falls to about 5.6 GiB at point 11, and ends near 8.7 GiB after drops of about 0.5 to 0.7 GiB. The repeat with huge pages off moves between about 6.8 and 9.0 GiB with drops of about 0.5 to 1.6 GiB, and ends near 8.5 GiB. A dashed line marks the container limit at sixteen GiB.
+
+The calibrated nfet L = 2 µm cell's QS sweep without the heap trim, over its first points: the
+resident memory after each point in three runs of the same code, and the 16 GiB container limit.
 ```
 
 The start L = 2 µm cells have {{ lim_cell_nfet_start_w10p0_l2p00_nodes }} nodes (nfet) and
