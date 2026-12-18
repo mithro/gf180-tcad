@@ -1094,6 +1094,30 @@ def test_a_lone_quote_does_not_hide_the_next_lines(tmp_path):
     assert len(_sentence_fails(tmp_path, page)) == 1
 
 
+def test_a_quotation_wrapped_across_lines_hides_no_prose(tmp_path):
+    """#239: the quotation is a mention, and the prose after it on the next line is counted: per
+    line, its closing quote would pair with the next quote and hide the words between."""
+    page = """
+        # T
+
+        The guide says "the operator checks the vacuum
+        before every run" and the wafer is held on the chuck by a vacuum that the operator checks with a gauge on the side of the tool "always".
+        """
+    fails = _sentence_fails(tmp_path, page)
+    assert len(fails) == 1 and "sentence of 29 words" in fails[0]
+
+
+def test_curly_quotes_that_do_not_balance_are_stripped_per_line(tmp_path):
+    """An opening curly quote with no close leaves the next lines counted."""
+    page = """
+        # T
+
+        The label reads “Vacuum on.
+        The wafer is held on the chuck by a vacuum that the operator checks before every run with a gauge on the side of the tool.
+        """
+    assert len(_sentence_fails(tmp_path, page)) == 1
+
+
 def _run_page(tmp_path, text: str) -> str:
     page = tmp_path / "page.md"
     page.write_text(text.replace("LONG", LONG), encoding="utf-8")
