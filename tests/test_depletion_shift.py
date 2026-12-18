@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The depletion-shift record of issue #108 (experiments/depletion-shift/): which variants it
+holds, what its runs used, its crossings computed again from its curves, and its ``committed``
+variant against the committed calibrated 2D cell."""
+
+import importlib.util
+import json
+import math
+import subprocess
+import sys
+
+import pytest
+
+from gf180tcad import io
+from gf180tcad.calibrate import cv as calcv
+from gf180tcad.devices import DEVICES
+from gf180tcad.sandbox import REPO_ROOT
+from gf180tcad.tcad import calibration, calibration_file, edgefit
+from gf180tcad.tcad.__main__ import geometry_of
+
+HERE = REPO_ROOT / "experiments" / "depletion-shift"
+ROOT = REPO_ROOT / "results" / "depletion-shift"
+CELLS = [("nfet_05v0", "w10p0_l0p60")]
+
+
+def _module(name: str):
+    spec = importlib.util.spec_from_file_location(f"depletion_shift_{name}", HERE / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _record(device: str, gid: str) -> dict:
+    return json.loads((ROOT / f"{device}-{gid}.json").read_text("utf-8"))
+
+
+def _at(commit: str, path: str) -> bytes:
+    return subprocess.run(["git", "show", f"{commit}:{path}"], cwd=REPO_ROOT, check=True,
+                          capture_output=True).stdout  # fmt: skip
+
+
+def test_records_are_the_listed_cells():
+    assert sorted(p.name for p in ROOT.glob("*.json")) == sorted(f"{d}-{g}.json" for d, g in CELLS)
+
+
+@pytest.mark.parametrize(("device", "gid"), CELLS)
+def test_record_holds_every_variant(device, gid):
+    rec = _record(device, gid)
+    assert (rec["device"], rec["gid"]) == (device, gid)
+    variants = _module("variant").VARIANTS
+    assert sorted(rec["variants"]) == sorted(variants)
+    for name, v in rec["variants"].items():
+        assert (v["with_bias"], v["with_sd"]) == variants[name], name
+        assert v["pins"]["variant"] == name
+
+
+@pytest.mark.parametrize(("device", "gid"), CELLS)
+def test_record_pins_what_the_runs_used(device, gid):
+    """Each run's commit is on this branch's history, and at it the image, the plugin commit,
+    variant.py and the 2D writer's generator_sha256 are the record's. The calibration and the
+    poly length bias fit are today's: a new calibration or fit makes the record stale."""
+    record = _module("record")
+    fit = edgefit.read(device)
+    for name, v in _record(device, gid)["variants"].items():
+        commit = v["pins"]["commit"]
+        subprocess.run(["git", "merge-base", "--is-ancestor", commit, "HEAD"], cwd=REPO_ROOT,
+                       check=True)  # fmt: skip
+        assert v["pins"]["image"] == _at(commit, "docker/TCAD_IMAGE").decode("utf-8").strip()
+        assert {k: v["pins"][k] for k in record.pins_at(commit)} == record.pins_at(commit), name
+        assert v["calibration_sha256"] == calibration.sha256_file(calibration_file(device))
+        if v["with_bias"]:
+            assert v["edge_fit"] == {"poly_bias_nm": fit["poly_bias_nm"],
+                                     "sha256": edgefit.sha256(device)}  # fmt: skip
+            assert v["poly_bias_nm"] == fit["poly_bias_nm"]
+        else:
+            assert v["edge_fit"] is None and v["poly_bias_nm"] == 0.0, name
+
+
+@pytest.mark.parametrize(("device", "gid"), CELLS)
+def test_crossings_come_from_the_curves(device, gid):
+    """The validation's comparison of each recorded curve gives the recorded crossings."""
+    target = calcv.load_target(device, geometry_of(device, gid))
+    polarity = DEVICES[device].polarity
+    for name, v in _record(device, gid)["variants"].items():
+        assert v["points"] == len(v["vg"]) == len(v["cgg_total_ff"]) == len(target.tt.vg)
+        comp, _ = calcv.compare(target, v["vg"], v["cgg_total_ff"], polarity)
+        assert comp["metrics"]["dv_dep_v"] == v["dv_dep_v"], name
+        assert comp["metrics"]["dv_inv_v"] == v["dv_inv_v"], name
+        assert comp["tcad_crossings"]["u_dep"] == v["u_dep_v"], name
+        assert comp["spice_regions"]["u_dep"] == v["spice_u_dep_v"], name
+
+
+@pytest.mark.parametrize(("device", "gid"), CELLS)
+def test_committed_variant_is_the_committed_cell(device, gid):
+    """The ``committed`` variant reproduces the committed calibrated 2D cell's Cgg, so the
+    other variants differ from the cell only by what they remove."""
+    v = _record(device, gid)["variants"]["committed"]
+    cols, _ = io.read_csv(
+        REPO_ROOT / "results" / "tcad" / "moscap2d" / device / "calibrated" / gid / "cv.csv"
+    )
+    assert list(cols["vg"]) == v["vg"]
+    for vg, got, want in zip(v["vg"], v["cgg_total_ff"], cols["cgg_total"], strict=True):
+        assert math.isclose(got, want, rel_tol=1e-9), (vg, got, want)
+
+
+@pytest.mark.sandbox
+@pytest.mark.parametrize(("device", "gid"), CELLS)
+def test_rerun_reproduces_the_record(device, gid, tmp_path):
+    """A rerun of the ``nosd+nobias`` variant in the sandbox, on today's code, gives the
+    record's curve exactly (under two hours, one 16 GiB job). It is the evidence of every
+    restamp that the record is still what today's code computes."""
+    work = tmp_path / "work"
+    r = subprocess.run([sys.executable, str(HERE / "run.py"), str(work), device, gid,
+                        "nosd+nobias"], cwd=REPO_ROOT, check=False)  # fmt: skip
+    assert r.returncode == 0
+    got = json.loads((work / device / gid / "nosd+nobias" / "result.json").read_bytes())
+    want = _record(device, gid)["variants"]["nosd+nobias"]
+    assert got["vg"] == want["vg"]
+    assert [c * got["w_um"] for c in got["cgg_ff_per_um"]] == want["cgg_total_ff"]
