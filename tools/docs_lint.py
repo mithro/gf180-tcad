@@ -9,12 +9,13 @@
 # "# LOCAL" (the --rules option: the house rules FIGURE, EQUATION and FILELINK of gf180-tcad
 # spec §10.3; {table} directives read as tables; fences, directives and pipe tables indented
 # under a list item; links, code and quotes stripped over the joined paragraph, so one that
-# wraps across lines is a mention (a quote pairs only with a closing quote at a word's end, not
-# inside code or after a digit, so a lone or inch-mark quote hides nothing); fence indents count from the holding list item's content
-# column, a close is a run of the opener's character at least as long and under that column
-# plus 4, an unclosed fence ends with its list item or the page and is warned about, and a
-# backtick fence opener holds no backtick after its mark; for the sentence count a MyST role is
-# its text ({term}) or one word, a substitution is one word, and bold markers are dropped).
+# wraps across lines is a mention (a quote pairs only with one that closes, outside code, and
+# never so as to hide more than per-line stripping would); fence indents count from the holding
+# list item's content column, a close is a run of the opener's character at least as long and
+# under that column plus 4, an unclosed fence ends with its list item or the page and is warned
+# about, and a backtick fence opener holds no backtick after its mark; for the sentence count a
+# MyST role is its text ({term}) or one word, a substitution is one word, and bold markers are
+# dropped).
 # Everything else is the upstream file unchanged. Update by copying the new upstream file
 # below this header, changing the commit and sha256, and carrying the LOCAL parts over.
 """Check Markdown documentation pages against the writing-docs rules.
@@ -79,31 +80,65 @@ def mentions_stripped(line):
 
 # --- LOCAL (gf180-tcad): mentions_stripped in two halves, for the sentence count, with
 # roles, substitutions and bold (#229)
+def _line_quotes_stripped(line):
+    line = re.sub(r"\"[^\"]*\"", " X ", line)
+    return re.sub(r"“[^”]*”", " X ", line)
+
+
 def _paired_quotes_stripped(text):
     # #239: each quotation of the joined paragraph, wrapped across lines or not, becomes one
-    # word; only a quote that opens (at a word's start, or after = as in an HTML attribute) and
-    # one that closes (at a word's end) pair, and only outside code spans. A quote after a digit (an inch mark), one with space on
-    # both sides, or one never closed is left in place, so it can hide no prose.
-    spans, opened, code = [], {}, False
-    for i, c in enumerate(text):
+    # word. A quote opens after a character that is not a letter or digit, closes after one that
+    # is not a space (after a digit only while a quote of its kind is open), and pairs only with
+    # its own kind, outside code spans (a run of backticks that a run as long closes). The
+    # characters of each pair are masked, then masked runs become one word each, so nested
+    # quotations cannot shift the text.
+    mask, opened, code = [False] * len(text), {}, 0
+    i = 0
+    while i < len(text):
+        c = text[i]
         if c == "`":
-            code = not code
+            n = len(text[i:]) - len(text[i:].lstrip("`"))
+            if code == n:
+                code = 0
+            elif not code and re.search(r"(?<!`)`{%d}(?!`)" % n, text[i + n :]):
+                code = n  # a run opens code only when a run as long closes it, as in Markdown
+            i += n
             continue
-        if code or c not in "\"“”":
-            continue
-        before = text[i - 1] if i else " "
-        after = text[i + 1] if i + 1 < len(text) else " "
-        kind = "“" if c in "“”" else '"'
-        opens = (c == "“" or (c == '"' and not after.isspace() and (before.isspace() or before in "([=")))
-        closes = (c == "”" or (c == '"' and not before.isspace() and not before.isdigit()
-                               and (after.isspace() or after in ".,;:!?)]>/")))
-        if closes and kind in opened:
-            spans.append((opened.pop(kind), i))
-        elif opens:
-            opened[kind] = i
-    for start, end in sorted(spans, reverse=True):
-        text = text[:start] + " X " + text[end + 1:]
-    return text
+        if not code and c in "\"“”":
+            before = text[i - 1] if i else " "
+            after = text[i + 1] if i + 1 < len(text) else " "
+            kind = "“" if c in "“”" else '"'
+            opens = c == "“" or (c == '"' and not after.isspace() and not before.isalnum())
+            closes = c == "”" or (
+                c == '"' and not before.isspace()
+                and (not before.isdigit() or kind in opened)
+                and (after.isspace() or after in ".,;:!?)]>/*_'”")
+            )  # fmt: skip
+            if closes and kind in opened:
+                for k in range(opened.pop(kind), i + 1):
+                    mask[k] = True
+            elif opens:
+                opened[kind] = i
+        i += 1
+    out, k = [], 0
+    while k < len(text):
+        if mask[k]:
+            while k < len(text) and mask[k]:
+                k += 1
+            out.append(" X ")
+        else:
+            out.append(text[k])
+            k += 1
+    return "".join(out)
+
+
+def _quotes_stripped_hiding_least(lines):
+    # #239: the paired quotes of the joined paragraph, or each line's quotes on their own (as
+    # upstream), whichever leaves more words, so the pairing never hides prose that the per-line
+    # stripping counts.
+    paired = _paired_quotes_stripped(" ".join(line.strip() for line in lines))
+    per_line = " ".join(_line_quotes_stripped(line).strip() for line in lines)
+    return paired if words(paired) >= words(per_line) else per_line
 
 
 def _role_text(m):
@@ -372,8 +407,8 @@ class Page:
                 return
             # LOCAL (gf180-tcad): quotes, links and code spans are stripped over the joined
             # paragraph, so one that wraps across lines is a mention; a quote pairs only with a
-            # closing one, so a lone " (an inch mark, a typo) hides no prose (#239).
-            joined = _paired_quotes_stripped(" ".join(l.strip() for l in para))  # LOCAL
+            # closing one, and never so as to hide more than per-line stripping would (#239).
+            joined = _quotes_stripped_hiding_least(para)  # LOCAL
             joined = _links_and_code_stripped(joined)  # LOCAL
             joined = re.sub(r"^\s*(\d+[.)]|[-*+])\s+", "", joined)
             sents = [x for x in re.split(r"(?<=[.!?])\s+(?=[A-Z\"'(“])", joined.strip()) if x.strip()]

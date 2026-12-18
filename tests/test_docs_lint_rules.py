@@ -1113,6 +1113,14 @@ LONG_LINE = (
 )
 
 
+def _long_line_counted(tmp_path, first: str, last: str) -> bool:
+    """Whether the long sentence between ``first`` and ``last`` is flagged."""
+    path = tmp_path / "page.md"
+    path.write_text(f"# T\n\n{first}\n{LONG_LINE}\n{last}\n", encoding="utf-8")
+    out = _run("--no-front-matter", str(path)).stdout
+    return any("FAIL sentence" in ln for ln in out.splitlines())
+
+
 @pytest.mark.parametrize(
     "first, last",
     [
@@ -1124,16 +1132,51 @@ LONG_LINE = (
         ('The guide says "always.', 'It takes an 8" wafer.'),  # an inch mark closes nothing
         ('Type ` "quoted` here.', 'It ends" there.'),  # an opener inside code opens nothing
         ("The label reads “Vacuum on.", 'It ends" there.'),  # curly and straight never pair
+        ('The chuck takes a 6" wafer.', 'It ends" there.'),  # an inch mark opens nothing
+        ('Set the value to "5" first.', 'It is marked—"stop".'),  # a quotation ending in a digit
+        ('The label "5" is set.', 'The guide says—"always".'),  # … closes, so pairs no later quote
+        ('He said "the label reads “Vacuum on” in red"', "and then"),  # nested quotations
+        ('He said "a “b" and', "the wafer ” end."),  # interleaved kinds
+        ('Type ``a`b`` and "x.', 'It ends" there.'),  # a backtick inside a double-backtick span
     ],
 )
 def test_quotes_that_do_not_pair_hide_no_prose(tmp_path, first, last):
-    """#239 review of #291: a quote that is not one end of a quotation hides nothing between
-    the lines, so the long sentence in the middle is still counted."""
-    page = f"# T\n\n{first}\n{LONG_LINE}\n{last}\n"
+    """#239, reviews of #291: whatever the quotes around it, the long sentence in the middle is
+    still flagged, as the per-line stripping flags it."""
+    assert _long_line_counted(tmp_path, first, last), (first, last)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ['He wrote **"Vacuum on"** on the label.', 'She typed `"`, then "Gas on".'],
+)
+def test_a_quotation_in_bold_or_after_code_is_one_word(tmp_path, text):
+    """A quotation inside bold, or after a code span holding a quote, is one word."""
     path = tmp_path / "page.md"
-    path.write_text(page, encoding="utf-8")
+    path.write_text(f"# T\n\n{text}\n", encoding="utf-8")
     out = _run("--no-front-matter", str(path)).stdout
-    assert [ln for ln in out.splitlines() if "FAIL sentence" in ln] != [], (first, last)
+    assert not any("FAIL sentence" in ln for ln in out.splitlines())
+
+
+def test_the_paired_quotes_never_hide_more_than_per_line_stripping():
+    """The pairing keeps every word that per-line stripping keeps, on each probe of the reviews."""
+    lint = _lint_module()
+    probes = [
+        ['He said "the label reads “Vacuum on and gas flowing” in red" and the wafer is held.'],
+        ['He said "a “b" and the wafer ” end.'],
+        ['Set the value to "5" and', LONG_LINE, 'marked—"stop".'],
+        ['The chuck takes a 6" wafer.', LONG_LINE, 'It ends" there.'],
+    ]
+    for lines in probes:
+        per_line = " ".join(lint._line_quotes_stripped(ln).strip() for ln in lines)
+        assert lint.words(lint._quotes_stripped_hiding_least(lines)) >= lint.words(per_line)
+
+
+def _lint_module():
+    spec = importlib.util.spec_from_file_location("docs_lint_239", ROOT / "tools" / "docs_lint.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 
 def _run_page(tmp_path, text: str) -> str:
@@ -1350,3 +1393,21 @@ def test_an_html_attribute_value_is_a_mention(tmp_path):
         </picture>
         """
     assert _sentence_fails(tmp_path, page) == []
+
+
+@pytest.mark.parametrize(
+    "text, stripped",
+    [
+        ('a 6" b c" d', 'a 6" b c" d'),  # neither an inch mark nor a word-end quote opens
+        ('set "5" and "x" now', "set  X  and  X  now"),  # a digit closes an open quotation
+        ('it is "a`" and "b"', "it is  X  and  X "),  # a backtick inside a quotation is text
+        ('type ``a`b`` and "x" now', "type ``a`b`` and  X  now"),  # a run closes a run as long
+        ('type ``a` "q" `b`` and "x"', 'type ``a` "q" `b`` and  X '),  # quotes in code stay
+        ('he wrote **"Vacuum on"** here', "he wrote ** X ** here"),  # a closer before bold
+        ('He said "a “b” c" end', "He said  X  end"),  # nested: one word
+    ],
+)
+def test_the_pairing_strips_exactly_the_quotations(text, stripped):
+    """#239: the paired quotes of a paragraph, checked on their own (the linter falls back to
+    per-line stripping where the pairing would hide more, which would hide a pairing bug)."""
+    assert _lint_module()._paired_quotes_stripped(text) == stripped
