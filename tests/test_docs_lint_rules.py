@@ -1158,18 +1158,23 @@ def test_a_quotation_in_bold_or_after_code_is_one_word(tmp_path, text):
     assert not any("FAIL sentence" in ln for ln in out.splitlines())
 
 
-def test_the_paired_quotes_never_hide_more_than_per_line_stripping():
-    """The pairing keeps every word that per-line stripping keeps, on each probe of the reviews."""
-    lint = _lint_module()
-    probes = [
-        ['He said "the label reads “Vacuum on and gas flowing” in red" and the wafer is held.'],
-        ['He said "a “b" and the wafer ” end.'],
-        ['Set the value to "5" and', LONG_LINE, 'marked—"stop".'],
-        ['The chuck takes a 6" wafer.', LONG_LINE, 'It ends" there.'],
-    ]
-    for lines in probes:
-        per_line = " ".join(lint._line_quotes_stripped(ln).strip() for ln in lines)
-        assert lint.words(lint._quotes_stripped_hiding_least(lines)) >= lint.words(per_line)
+@pytest.mark.parametrize("third", ['A 6" wafer.', 'It ends" there.'])
+def test_a_sentence_hidden_by_the_pairing_is_still_flagged(tmp_path, third):
+    """Re-review of #291: a typo opener that the pairing closes far away hides a sentence, while
+    two inch marks on a later line make per-line stripping keep fewer words in total. The
+    sentence is still reported, because each stripping is checked on its own."""
+    marks = 'Use a 5" chuck. ' + "It is fine. " * 9 + 'It is an 8" chuck.'
+    path = tmp_path / "page.md"
+    path.write_text(f'# T\n\nThe "typo label.\n{LONG_LINE}\n{third}\n{marks}\n', encoding="utf-8")
+    out = _run("--no-front-matter", str(path)).stdout
+    assert any("FAIL sentence of 26 words: The wafer is held" in ln for ln in out.splitlines())
+
+
+def test_a_sentence_over_the_cap_in_both_strippings_is_reported_once(tmp_path):
+    path = tmp_path / "page.md"
+    path.write_text(f"# T\n\n{LONG_LINE}\n", encoding="utf-8")
+    out = _run("--no-front-matter", str(path)).stdout
+    assert sum("FAIL sentence" in ln for ln in out.splitlines()) == 1
 
 
 def _lint_module():
@@ -1405,6 +1410,7 @@ def test_an_html_attribute_value_is_a_mention(tmp_path):
         ('type ``a` "q" `b`` and "x"', 'type ``a` "q" `b`` and  X '),  # quotes in code stay
         ('he wrote **"Vacuum on"** here', "he wrote ** X ** here"),  # a closer before bold
         ('He said "a “b” c" end', "He said  X  end"),  # nested: one word
+        ('he said "a and "b" end', 'he said "a and  X  end'),  # only a closing quote pairs
     ],
 )
 def test_the_pairing_strips_exactly_the_quotations(text, stripped):
