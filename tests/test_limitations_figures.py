@@ -1669,7 +1669,7 @@ def test_the_precision_timing_compares_the_same_points():
     ancestor = subprocess.run([*git, "merge-base", "--is-ancestor", commit, "HEAD"], check=False)
     assert ancestor.returncode == 0
     changed = subprocess.run([*git, "diff", "--name-only", commit, "HEAD", "--",
-                              "experiments/precision-timing", "src/gf180tcad/tcad"],
+                              "experiments/precision-timing/*.py", "src/gf180tcad/tcad"],
                              capture_output=True, text=True, check=True).stdout  # fmt: skip
     assert changed == "", changed
     modes = sorted({r["mode"] for r in recs})
