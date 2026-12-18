@@ -55,6 +55,9 @@ def main(scratch: Path, no_thp: bool = False, stop_after: int = 0) -> int:
         print(f"the sweep finished (rc {res.returncode})")
     except sandbox.SandboxError as e:
         res = e.result
+        if res is None:  # no job ran (sandbox.SandboxNotConfined): nothing to keep
+            print(f"the sandbox ran no job: {e}")
+            return 1
         print(
             f"the sandbox stopped the job (rc {res.returncode}); 137 is a kill, at the "
             "memory limit when the last logged rss is next to it"

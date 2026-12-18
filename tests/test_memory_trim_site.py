@@ -94,3 +94,57 @@ def test_the_record_names_the_switches_and_checks_the_stop():
     assert r["command"].endswith(" --no-thp --stop-after 2")
     with pytest.raises(ValueError, match="does not end at point 3"):
         rec.record(log, "c", 0, stop_after=3)
+
+
+def test_the_thp_check_needs_the_line_to_read_0():
+    site = _site()
+    assert site.thp_off_line("Name:\tx\nTHP_enabled:\t0\n") == "THP_enabled:\t0"
+    with pytest.raises(ValueError, match="still on"):
+        site.thp_off_line("THP_enabled:\t1\n")
+    with pytest.raises(ValueError, match="no THP_enabled line"):
+        site.thp_off_line("Name:\tx\n")
+
+
+@pytest.mark.parametrize("value", ["0", "-3", "4.5", "x", ""])
+def test_a_stop_point_must_be_a_whole_number_of_1_or_more(value):
+    with pytest.raises(ValueError, match="GF180TCAD_STOP_AFTER"):
+        _site().stop_point(value)
+
+
+def test_a_stop_point_unset_is_0_and_a_number_is_kept():
+    assert _site().stop_point(None) == 0 and _site().stop_point("45") == 45
+
+
+def test_a_stop_point_that_is_not_a_number_ends_the_job(tmp_path):
+    res = _run(tmp_path, "print('job ran')\n", GF180TCAD_UNTRIMMED="1", GF180TCAD_STOP_AFTER="x")
+    assert res.returncode == 1 and "job ran" not in res.stdout
+    assert "must be a whole number" in res.stderr
+
+
+def _site():
+    """sitecustomize imported with no switch set, so it changes nothing."""
+    import importlib.util
+
+    for name in ("GF180TCAD_NO_THP", "GF180TCAD_UNTRIMMED", "GF180TCAD_STOP_AFTER"):
+        assert name not in os.environ
+    spec = importlib.util.spec_from_file_location("memory_trim_site", SITE / "sitecustomize.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_the_runner_reports_a_sandbox_that_ran_no_job(tmp_path, monkeypatch, capsys):
+    """SandboxNotConfined carries no result: the runner says so, rc 1, and keeps no output."""
+    from gf180tcad import sandbox
+
+    runner = _module("untrimmed")
+
+    def refused(*a, **k):
+        raise sandbox.SandboxNotConfined("not confined")
+
+    monkeypatch.setattr(runner.sandbox, "run", refused)
+    monkeypatch.setattr(runner.subprocess, "run",
+                        lambda *a, **k: subprocess.CompletedProcess(a, 0, "", ""))  # fmt: skip
+    assert runner.main(tmp_path / "s") == 1
+    assert "ran no job: not confined" in capsys.readouterr().out
+    assert not (tmp_path / "s" / "job-output.log").exists()

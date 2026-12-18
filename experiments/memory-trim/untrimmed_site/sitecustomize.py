@@ -34,23 +34,49 @@ def _fail(why: str) -> None:
     os._exit(1)
 
 
+def thp_off_line(status: str) -> str:
+    """The ``THP_enabled`` line of a ``/proc/<pid>/status`` text when it reads 0 (huge pages
+    off); ValueError when the line is missing or reads anything else."""
+    lines = [ln.strip() for ln in status.splitlines() if ln.startswith("THP_enabled")]
+    if not lines:
+        raise ValueError("no THP_enabled line in /proc/self/status")
+    if lines[0].split() != ["THP_enabled:", "0"]:
+        raise ValueError(f"huge pages still on after prctl: {lines[0]}")
+    return lines[0]
+
+
+def stop_point(value: str | None) -> int:
+    """``GF180TCAD_STOP_AFTER`` as a point number: 0 when unset; ValueError unless it is a whole
+    number of 1 or more."""
+    if value is None:
+        return 0
+    try:
+        stop = int(value)
+    except ValueError:
+        raise ValueError(f"GF180TCAD_STOP_AFTER must be a whole number, not {value!r}") from None
+    if stop < 1:
+        raise ValueError(f"GF180TCAD_STOP_AFTER must be 1 or more, not {stop}")
+    return stop
+
+
 if os.environ.get("GF180TCAD_NO_THP") == "1":
     if ctypes.CDLL(None, use_errno=True).prctl(PR_SET_THP_DISABLE, 1, 0, 0, 0) != 0:
         _fail(f"prctl(PR_SET_THP_DISABLE) failed, errno {ctypes.get_errno()}")
-    with open("/proc/self/status", encoding="ascii") as f:
-        thp = next(ln.strip() for ln in f if ln.startswith("THP_enabled"))
-    if thp.split() != ["THP_enabled:", "0"]:
-        _fail(f"huge pages still on after prctl: {thp}")
-    print(thp, file=sys.stderr)
+    try:
+        with open("/proc/self/status", encoding="ascii") as f:
+            print(thp_off_line(f.read()), file=sys.stderr)
+    except (OSError, ValueError) as e:
+        _fail(str(e))
 
 if os.environ.get("GF180TCAD_UNTRIMMED") == "1":
     from gf180tcad.tcad import jobmem
 
     jobmem._malloc_trim = lambda: None
     jobmem.BUDGET_FRACTION = jobmem.GROWTH_FRACTION = float("inf")
-    stop = int(os.environ.get("GF180TCAD_STOP_AFTER", "0"))
-    if "GF180TCAD_STOP_AFTER" in os.environ and stop < 1:
-        _fail(f"GF180TCAD_STOP_AFTER must be 1 or more, not {stop}")
+    try:
+        stop = stop_point(os.environ.get("GF180TCAD_STOP_AFTER"))
+    except ValueError as e:
+        _fail(str(e))
     if stop:
         _after_point = jobmem.after_point
 
