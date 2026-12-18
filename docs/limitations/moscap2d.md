@@ -433,13 +433,18 @@ The growth rate also differs between runs of the same points. The earlier untrim
 above reached the 16 GiB limit after point 44. This run held {{ lim_repeat_same_last }} MiB after
 point {{ lim_repeat_points }}. Two repeats of points 1 to
 {{ lim_repeat_points }} ran one after the other on the same host (issue #281). The second turned off
-transparent huge pages for the job.
+transparent huge pages for the job. {numref}`tab-moscap2d-memory-repeats` sets the three runs
+side by side.
+
+~~~{table} The untrimmed runs over the same first points: the resident memory, one run per row.
+:name: tab-moscap2d-memory-repeats
 
 | Run | After point 1 (MiB) | After point {{ lim_repeat_points }} (MiB) | Growth (MiB per point) |
 |---|---:|---:|---:|
 | This run, huge pages on | {{ lim_repeat_same_first }} | {{ lim_repeat_same_last }} | {{ lim_repeat_same_growth }} |
 | Repeat, huge pages on | {{ lim_repeat_on_first }} | {{ lim_repeat_on_last }} | {{ lim_repeat_on_growth }} |
 | Repeat, huge pages off | {{ lim_repeat_off_first }} | {{ lim_repeat_off_last }} | {{ lim_repeat_off_growth }} |
+~~~
 
 Growth is the slope of a {term}`least-squares fit` over the points. With the same code and
 settings, the two runs with huge pages on grew at different rates. Turning huge pages off changed
