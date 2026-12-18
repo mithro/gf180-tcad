@@ -239,13 +239,10 @@ The mesh size of both kinds of refinement is in {numref}`Figure %s of Mesh conve
 
 ## Two solver findings of the 2D sweep
 
-- **Double precision and its fallback.** The QS {term}`sweep` runs in double precision. In extended precision the result is the same within the QS noise; the plugin retries a
+- **Double precision and its fallback.** The QS {term}`sweep` runs in double precision
+  ({ref}`moscap2d-precision` measures what that saves). The plugin retries a
   solve that fails in double precision in extended precision at the same {term}`tolerances <tolerance>`
-  (`precision_fallback`), and the 2D results record every such point (`extended_fallback`).
-- **The time per point in each precision.** On the nfet W 10 / L 0.6 µm cell, a QS point took a
-  median {{ lim_prec_double_s }} s in double precision ({repo}`results/precision-timing`). In
-  extended precision it took {{ lim_prec_extended_s }} s, over the same {{ lim_prec_points }}
-  points. Their Cgg per area agreed within {{ lim_prec_diff }}.
+  (`precision_fallback`). The 2D results record every such point (`extended_fallback`).
 - **A relative criterion that is unreachable at a potential near 0 V.** {{ DEVSIM }}'s relative error is
   |update| / (|ψ| + 1e-10 V) per node, summed over the equations and regions of the device
   ([`src/Equation/Equation.cc`](https://github.com/devsim/devsim/blob/c83824c7a84e3154b690e4d59966a136fb00296f/src/Equation/Equation.cc),
@@ -292,6 +289,37 @@ study accepted at round-off, at their smallest |psi| and their update. The dashe
 acceptance bound ({repo}`report <results/tcad/meshconv/moscap2d/nfet_05v0/report.json>`).
 ```
 
+
+(moscap2d-precision)=
+
+## The time of a QS point in each precision
+
+The timing runs QS points 1 to {{ lim_prec_last }} of the nfet W 10 / L 0.6 µm cell. It takes the
+path a 2D job takes ({repo}`experiments/precision-timing`). Each precision ran
+{{ lim_prec_runs }} times, alternating, on one host with one CPU. Point 1 also counts meshing and
+the equilibrium solve, so each run times the {{ lim_prec_points }} points after it.
+
+The median timed point took {{ lim_prec_double_s }} s in double precision and
+{{ lim_prec_extended_s }} s in extended precision ({numref}`fig-moscap2d-precision-timing`). The
+Cgg per area of every run agrees with the first within {{ lim_prec_diff }}, relative. The records
+are {repo}`results/precision-timing`.
+
+```{figure} /_generated/limitations/precision-timing-light.svg
+:name: fig-moscap2d-precision-timing
+:figclass: only-light
+:alt: Line chart of the time per QS point in seconds against the bias point, from point 2 to point 10. Two lines, one per double-precision run, lie flat at about 25 seconds. Two lines, one per extended-precision run, lie flat at about 39 seconds.
+
+The nfet W 10 / L 0.6 µm cell's QS points 2 to 10: the time each point took, in each timing run.
+Solid: the first run of each precision; dashed: the second.
+```
+
+```{figure} /_generated/limitations/precision-timing-dark.svg
+:figclass: only-dark
+:alt: Line chart of the time per QS point in seconds against the bias point, from point 2 to point 10. Two lines, one per double-precision run, lie flat at about 25 seconds. Two lines, one per extended-precision run, lie flat at about 39 seconds.
+
+The nfet W 10 / L 0.6 µm cell's QS points 2 to 10: the time each point took, in each timing run.
+Solid: the first run of each precision; dashed: the second.
+```
 
 (moscap2d-sd)=
 
