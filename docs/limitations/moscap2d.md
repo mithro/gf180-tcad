@@ -977,14 +977,14 @@ has neither their doping nor their contacts.
 :figclass: only-light
 :alt: Five capacitance curves against gate bias. The two cells with a source and drain and the dotted SPICE curve have a shallow minimum; the two cells without them dip much lower. A vertical line and a dot mark each curve's depletion crossing: those of the cells with a source and drain lie left of SPICE's, the others right of it.
 
-Cgg of the {term}`nfet_05v0` W10/L0.6 cell against u in each variant, and of SPICE TT (dotted). Coloured: with the source and drain; grey: without. Solid: with the fitted poly length bias; dashed: without. Each vertical line is that curve's depletion crossing.
+Cgg of the {term}`nfet_05v0` W10/L0.6 cell against u in each variant, and of SPICE TT (dotted). Coloured: with the source and drain; grey: without. Solid: with the fitted poly length bias; dashed: without. Each vertical line marks that curve's depletion crossing, and each dot its midpoint level.
 ```
 
 ```{figure} /_generated/limitations/depletion-shift-dark.svg
 :figclass: only-dark
 :alt: Five capacitance curves against gate bias. The two cells with a source and drain and the dotted SPICE curve have a shallow minimum; the two cells without them dip much lower. A vertical line and a dot mark each curve's depletion crossing: those of the cells with a source and drain lie left of SPICE's, the others right of it.
 
-Cgg of the {term}`nfet_05v0` W10/L0.6 cell against u in each variant, and of SPICE TT (dotted). Coloured: with the source and drain; grey: without. Solid: with the fitted poly length bias; dashed: without. Each vertical line is that curve's depletion crossing.
+Cgg of the {term}`nfet_05v0` W10/L0.6 cell against u in each variant, and of SPICE TT (dotted). Coloured: with the source and drain; grey: without. Solid: with the fitted poly length bias; dashed: without. Each vertical line marks that curve's depletion crossing, and each dot its midpoint level.
 ```
 
 {numref}`tab-moscap2d-dshift` gives each variant's crossing shifts from SPICE TT. The

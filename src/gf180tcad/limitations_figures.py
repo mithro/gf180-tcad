@@ -143,6 +143,8 @@ STYLE = {
     # u (V) its figure shows around the depletion crossings.
     "dshift_digits": 1,
     "dshift_c_digits": 1,
+    # The z-order of its midpoint dots, above the curves.
+    "dshift_dot_zorder": 3,
     "dshift_u_v": (-1.5, 1.0),
     # The decimals of a level's largest change (%) the mesh-convergence page prints.
     "meshconv_change_digits": 3,
@@ -1990,7 +1992,8 @@ def depletion_shift(roots: Roots = DEFAULT_ROOTS) -> dict:
 def _dshift_substitutions(roots: Roots) -> dict[str, str]:
     """The depletion-shift numbers (:func:`depletion_shift`): per variant (``<v>`` a key of
     :data:`DSHIFT_VARIANTS`) the depletion and inversion crossing shifts from SPICE TT
-    (``lim_dshift_<v>_dep_mv``, ``lim_dshift_<v>_inv_mv``) and the least Cgg of its curve (``lim_dshift_<v>_c_min``, fF, and ``lim_dshift_spice_c_min``
+    (``lim_dshift_<v>_dep_mv``, ``lim_dshift_<v>_inv_mv``) and the least Cgg of its curve
+    (``lim_dshift_<v>_c_min``, fF; ``lim_dshift_spice_c_min``
     for SPICE TT); the crossing check's tolerance (``lim_dshift_tol_mv``), the fitted
     poly length bias (``lim_dshift_bias_nm``) and the source/drain's shift with and without the
     bias (``lim_dshift_sd_mv``, ``lim_dshift_sd_nobias_mv``) and the bias's with and without the
@@ -2041,6 +2044,9 @@ def depletion_shift_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
                 lw=lw, ls=":", label="SPICE TT", gid="cgg spice")  # fmt: skip
         ax.axvline(rec["committed"]["spice_u_dep_v"], color=pal["text"], lw=lw / 2, ls=":",
                    gid="crossing spice")  # fmt: skip
+        c = target.tt.cgg_ff if pol > 0 else target.tt.cgg_ff[::-1]
+        ax.scatter([rec["committed"]["spice_u_dep_v"]], [(min(c) + c[0]) / 2], color=pal["text"],
+                   zorder=STYLE["dshift_dot_zorder"], gid="midpoint spice")  # fmt: skip
         for key, name in DSHIFT_VARIANTS.items():
             v = rec[name]
             colour, ls = look[key]
@@ -2050,8 +2056,8 @@ def depletion_shift_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
                     lw=lw, ls=ls, label=labels[key], gid=f"cgg {key}")  # fmt: skip
             ax.axvline(v["u_dep_v"], color=colour, lw=lw / 2, ls=ls, gid=f"crossing {key}")
             c = v["cgg_total_ff"]
-            ax.scatter([v["u_dep_v"]], [(min(c) + c[0]) / 2], color=colour, zorder=3,
-                       gid=f"midpoint {key}")  # fmt: skip
+            ax.scatter([v["u_dep_v"]], [(min(c) + c[0]) / 2], color=colour,
+                       zorder=STYLE["dshift_dot_zorder"], gid=f"midpoint {key}")  # fmt: skip
         ax.set_xlabel("u = polarity × Vg (V)")
         ax.set_ylabel("Cgg (fF)")
         ax.grid(True)

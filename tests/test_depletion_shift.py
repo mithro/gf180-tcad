@@ -123,6 +123,15 @@ def test_bias_raises_the_accumulation_cgg(device, gid):
 
 
 @pytest.mark.parametrize(("device", "gid"), CELLS)
+def test_source_and_drain_raise_the_least_cgg(device, gid):
+    """At equal bias, the variant with the source and drain has the larger least Cgg, so two
+    variants' curves relabelled across the source/drain fail."""
+    rec = _record(device, gid)["variants"]
+    for with_sd, without in (("committed", "nosd"), ("nobias", "nosd+nobias")):
+        assert min(rec[with_sd]["cgg_total_ff"]) > min(rec[without]["cgg_total_ff"])
+
+
+@pytest.mark.parametrize(("device", "gid"), CELLS)
 def test_crossings_come_from_the_curves(device, gid):
     """The validation's comparison of each recorded curve gives the recorded crossings."""
     target = calcv.load_target(device, geometry_of(device, gid))
