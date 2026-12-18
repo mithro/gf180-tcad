@@ -1991,7 +1991,8 @@ def _dshift_substitutions(roots: Roots) -> dict[str, str]:
     """The depletion-shift numbers (:func:`depletion_shift`): per variant (``<v>`` a key of
     :data:`DSHIFT_VARIANTS`) the depletion and inversion crossing shifts from SPICE TT
     (``lim_dshift_<v>_dep_mv``, ``lim_dshift_<v>_inv_mv``) and its crossing
-    (``lim_dshift_<v>_u_dep``, V); the SPICE crossing (``lim_dshift_spice_u_dep``), the fitted
+    (``lim_dshift_<v>_u_dep``, V); the SPICE crossing (``lim_dshift_spice_u_dep``), the crossing
+    check's tolerance (``lim_dshift_tol_mv``), the fitted
     poly length bias (``lim_dshift_bias_nm``) and the source/drain's shift with and without the
     bias (``lim_dshift_sd_mv``, ``lim_dshift_sd_nobias_mv``) and the bias's with and without the
     source/drain (``lim_dshift_bias_mv``, ``lim_dshift_bias_nosd_mv``)."""
@@ -2008,6 +2009,7 @@ def _dshift_substitutions(roots: Roots) -> dict[str, str]:
     dep = {k: rec[n]["u_dep_v"] for k, n in DSHIFT_VARIANTS.items()}
     out["lim_dshift_spice_u_dep"] = f"{rec['committed']['spice_u_dep_v']:.{u_digits}f}"
     out["lim_dshift_bias_nm"] = f"{rec['committed']['poly_bias_nm']:g}"
+    out["lim_dshift_tol_mv"] = f"{calcv.DV_TOL_V * mv:g}"
     out["lim_dshift_sd_mv"] = f"{(dep['committed'] - dep['nosd']) * mv:+.{digits}f}"
     out["lim_dshift_sd_nobias_mv"] = f"{(dep['nobias'] - dep['bare']) * mv:+.{digits}f}"
     out["lim_dshift_bias_mv"] = f"{(dep['committed'] - dep['nobias']) * mv:+.{digits}f}"

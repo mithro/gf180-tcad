@@ -22,6 +22,7 @@ there.
   ({ref}`mismatch analysis <cv-agreement-mismatch>`).
 - **2D validation: {term}`Disagree` at {{ lim_v2d_disagree_count }} cells,** {{ lim_v2d_disagree_cells }}.
   All {{ lim_v2d_disagree_count }} fail on the 2D-only depletion shift ([issue #108](https://github.com/mithro/gf180-tcad/issues/108)).
+  At nfet W10/L0.6 the source/drain doping carries that shift ({ref}`moscap2d-depletion-shift`).
   A fitted poly length bias supplies the edge capacitance ({ref}`moscap2d-edge`, [issue #189](https://github.com/mithro/gf180-tcad/issues/189)).
   The L = 2 µm AC solve and the L = 10 µm equilibrium solve fail
   ([issue #59](https://github.com/mithro/gf180-tcad/issues/59), [issue #58](https://github.com/mithro/gf180-tcad/issues/58);

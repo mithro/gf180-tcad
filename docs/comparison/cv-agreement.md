@@ -588,7 +588,8 @@ Its 2D checks are in {numref}`tab-cv-2d-pfet-l2`.
 
 At W10/L0.7 and W10/L1 the 2D depletion crossing lies below the 1D one at the same values. {numref}`tab-cv-2d-crossings` gives them. That 2D-only
 shift shrinks with L. But the SPICE pfet edge moves faster with L than the 2D crossing, and the corner
-envelope narrows ([issue #108](https://github.com/mithro/gf180-tcad/issues/108)).
+envelope narrows ([issue #108](https://github.com/mithro/gf180-tcad/issues/108)). At nfet
+W10/L0.6 the source/drain doping carries the shift ({ref}`moscap2d-depletion-shift`).
 
 At pfet W10/L1 the 2D crossing lies inside the corner envelope, near its ff end. The 1D crossing
 there is at SPICE's, so the whole shift is one that only the 2D cell has.
