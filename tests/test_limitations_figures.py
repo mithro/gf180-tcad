@@ -1620,3 +1620,22 @@ def test_the_long_cell_counts_follow_from_their_regions():
         assert subs[f"{key}_nodes"] == f"{rec['node_count']:,}"
     for device in ("nfet_05v0", "pfet_05v0"):
         assert recs[device, "selected"]["node_count"] > recs[device, "default"]["node_count"]
+
+
+def test_each_long_cell_record_is_at_the_mesh_its_name_says():
+    """Review of #293: a record's mesh name and spec are its file's, and the selected records
+    are at the mesh the 2D jobs use now (a new mesh-convergence selection makes them stale)."""
+    import dataclasses
+
+    from gf180tcad.tcad import meshconv
+    from gf180tcad.tcad.mesh import MeshSpec
+
+    for (device, mesh), rec in lf.long_cell_unknowns().items():
+        if mesh == "selected":
+            assert rec["mesh"] == "meshconv.selected_spec(device, 2)"
+            assert rec["mesh_spec"] == dataclasses.asdict(meshconv.selected_spec(device, 2))
+        else:
+            assert rec["mesh"] == "MeshSpec.DEFAULT_2D"
+            assert rec.get("mesh_spec", dataclasses.asdict(MeshSpec.DEFAULT_2D)) == (
+                dataclasses.asdict(MeshSpec.DEFAULT_2D)
+            )

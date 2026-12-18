@@ -14,9 +14,10 @@ This directory counts the nodes and unknowns of each device's W 10 / L 10 µm ce
 ## Rebuild the records
 
 On a clean checkout, with no other sandbox job running, run each device's job one after the
-other:
+other. The second command counts the cell as a 2D job builds it:
 
 ```sh
 uv run --locked python experiments/long-cell-unknowns/run.py ~/.cache/gf180-tcad/long-cell-unknowns
+uv run --locked python experiments/long-cell-unknowns/run.py ~/.cache/gf180-tcad/long-cell-unknowns selected
 make manifest
 ```
