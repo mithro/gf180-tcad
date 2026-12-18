@@ -2050,8 +2050,8 @@ def depletion_shift_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
                     lw=lw, ls=ls, label=labels[key], gid=f"cgg {key}")  # fmt: skip
             ax.axvline(v["u_dep_v"], color=colour, lw=lw / 2, ls=ls, gid=f"crossing {key}")
             c = v["cgg_total_ff"]
-            ax.plot([v["u_dep_v"]], [(min(c) + c[0]) / 2], color=colour, marker="o", ls="none",
-                    gid=f"midpoint {key}")  # fmt: skip
+            ax.scatter([v["u_dep_v"]], [(min(c) + c[0]) / 2], color=colour, zorder=3,
+                       gid=f"midpoint {key}")  # fmt: skip
         ax.set_xlabel("u = polarity × Vg (V)")
         ax.set_ylabel("Cgg (fF)")
         ax.grid(True)
