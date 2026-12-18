@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Write one cell's record from its variants' runs (issue #108).
+
+    uv run --locked python experiments/depletion-shift/record.py WORKDIR DEVICE GID OUT.json
+
+For every variant of ``WORKDIR/DEVICE/GID`` with a ``result.json``, the record holds its depletion
+and inversion crossings and their shifts from the SPICE TT curve, computed by the validation's own
+comparison (:func:`gf180tcad.calibrate.cv.compare`) on the target's grid, with its pins.
+"""
+
+import json
+import sys
+from pathlib import Path
+
+from gf180tcad.calibrate import cv as calcv
+from gf180tcad.tcad import moscap2d
+from gf180tcad.tcad.__main__ import geometry_of
+
+#: The keys variant.py adds to moscap2d.to_dict's data.
+EXTRA = ("variant", "gid", "with_bias", "with_sd", "poly_bias_nm", "calibration_sha256",
+         "edge_fit", "elapsed_s")  # fmt: skip
+
+
+def crossings(device: str, gid: str, result: dict) -> dict:
+    """The crossings and their shifts of one variant's ``result`` against the SPICE TT curve."""
+    cv = moscap2d.from_dict({k: v for k, v in result.items() if k not in EXTRA})
+    geometry = geometry_of(device, gid)
+    target = calcv.load_target(device, geometry)
+    total = [c * cv.w_um for c in cv.cgg_ff_per_um]
+    polarity = 1 if cv.polarity == "n" else -1
+    comp, _ = calcv.compare(target, cv.vg, total, polarity)
+    m = comp["metrics"]
+    return {
+        "u_dep_v": comp["tcad_crossings"]["u_dep"],
+        "u_inv_v": comp["tcad_crossings"]["u_inv"],
+        "dv_dep_v": m["dv_dep_v"],
+        "dv_inv_v": m["dv_inv_v"],
+        "spice_u_dep_v": comp["spice_regions"]["u_dep"],
+        "spice_u_inv_v": comp["spice_regions"]["u_inv"],
+    }
+
+
+def main(workdir: Path, device: str, gid: str, out: Path) -> int:
+    variants = {}
+    for run in sorted((workdir / device / gid).iterdir()):
+        if not (run / "result.json").is_file():
+            continue
+        result = json.loads((run / "result.json").read_text("utf-8"))
+        pins = json.loads((run / "pins.json").read_text("utf-8"))
+        variants[run.name] = {
+            **crossings(device, gid, result),
+            **{k: result[k] for k in ("with_bias", "with_sd", "poly_bias_nm", "elapsed_s")},
+            "points": len(result["vg"]),
+            "pins": pins,
+        }
+    if not variants:
+        print(f"no finished variant under {workdir / device / gid}", file=sys.stderr)
+        return 1
+    record = {"device": device, "gid": gid, "variants": variants}
+    out.write_text(json.dumps(record, indent=1, sort_keys=True) + "\n", "utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(Path(sys.argv[1]), sys.argv[2], sys.argv[3], Path(sys.argv[4])))
