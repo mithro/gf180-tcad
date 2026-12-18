@@ -1879,6 +1879,32 @@ def _cell_substitutions(roots: Roots) -> dict[str, str]:
     return out
 
 
+#: The meshes of the long-cell counts: the record's name suffix, by mesh.
+LONG_CELL_MESHES = {"default": "", "selected": "-selected"}
+
+
+def long_cell_unknowns(roots: Roots = DEFAULT_ROOTS) -> dict[tuple[str, str], dict]:
+    """The committed counts of the W 10 / L 10 um cell, by device and mesh
+    (experiments/long-cell-unknowns, issues #78 and #58): ``default`` at ``MeshSpec.DEFAULT_2D``,
+    ``selected`` at the mesh a 2D job uses; its nodes and its Poisson and drift-diffusion unknowns,
+    counted from the meshed device without solving."""
+    root = Path(roots.spice).parent / "long-cell-unknowns"
+    return {(d, m): json.loads((root / f"{d}{s}.json").read_text("utf-8"))
+            for d in _DEVICES for m, s in LONG_CELL_MESHES.items()}  # fmt: skip
+
+
+def _long_cell_substitutions(roots: Roots) -> dict[str, str]:
+    """The L = 10 um cell's counts (:func:`long_cell_unknowns`) for the moscap2d page:
+    ``lim_long_<dev>_<mesh>_nodes``, ``_poisson`` and ``_dd``."""
+    out = {}
+    for (device, mesh), rec in long_cell_unknowns(roots).items():
+        key = f"lim_long_{_SHORT[device]}_{mesh}"
+        out[f"{key}_nodes"] = f"{rec['node_count']:,}"
+        out[f"{key}_poisson"] = f"{rec['poisson_unknowns']:,}"
+        out[f"{key}_dd"] = f"{rec['drift_diffusion_unknowns']:,}"
+    return out
+
+
 def _meshconv_fitted_substitutions(roots: Roots) -> dict[str, str]:
     """The fitted-bias mesh-convergence numbers of the mesh-convergence page, per device
     (``<dev>`` is ``nfet`` or ``pfet``): ``lim_mcfit_<dev>_change_<i>`` the largest change of
@@ -1982,6 +2008,7 @@ def substitutions(roots: Roots = DEFAULT_ROOTS) -> dict[str, str]:
         **_abrupt_substitutions(roots),
         **_meshconv_fitted_substitutions(roots),
         **_cell_substitutions(roots),
+        **_long_cell_substitutions(roots),
         **_memory_trim_substitutions(roots),
         **_two_d_validation_substitutions(roots),
         **_edge_split_substitutions(roots),

@@ -1593,3 +1593,30 @@ def test_abrupt_junction_numbers_are_the_record():
     # the drop is substituted, never typed (review of #227)
     assert "stays at {{ lim_abrupt_drop }} V" in page
     assert not re.search(r"stays at \d", page)
+
+
+def test_the_long_cell_counts_follow_from_their_regions():
+    """The L = 10 um cell's committed counts (experiments/long-cell-unknowns, #78): Poisson has
+    one unknown per node of every silicon and oxide region, drift-diffusion two more per silicon
+    node; each record is of the committed calibration; the page's substitutions are its numbers."""
+    from gf180tcad.tcad.__main__ import load_params
+
+    subs = lf.substitutions()
+    recs = lf.long_cell_unknowns()
+    assert {m for _, m in recs} == {"default", "selected"}
+    for (device, mesh), rec in recs.items():
+        regions = rec["regions"].values()
+        silicon = sum(r["nodes"] for r in regions if r["class"] == "silicon")
+        poisson = sum(r["nodes"] for r in regions if r["class"] in ("silicon", "oxide"))
+        assert rec["poisson_unknowns"] == poisson
+        assert rec["drift_diffusion_unknowns"] == poisson + 2 * silicon
+        assert rec["geometry"] == {"w_um": 10.0, "l_um": 10.0} and rec["with_sd"] is True
+        assert rec["device"] == device and len(rec["commit"]) == 40
+        assert rec["calibration_sha256"] == load_params(device, "calibrated")[1]
+        short = {"nfet_05v0": "nfet", "pfet_05v0": "pfet"}[device]
+        key = f"lim_long_{short}_{mesh}"
+        assert subs[f"{key}_dd"] == f"{rec['drift_diffusion_unknowns']:,}"
+        assert subs[f"{key}_poisson"] == f"{rec['poisson_unknowns']:,}"
+        assert subs[f"{key}_nodes"] == f"{rec['node_count']:,}"
+    for device in ("nfet_05v0", "pfet_05v0"):
+        assert recs[device, "selected"]["node_count"] > recs[device, "default"]["node_count"]

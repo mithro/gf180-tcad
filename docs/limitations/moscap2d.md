@@ -931,11 +931,26 @@ tolerance, and Σ|wᵢ| times it is most of the bound.
 
 ## The 2D cell at L = 10 µm: the equilibrium solve fails
 
-The L = 10 µm cell has no 2D result. At `DEFAULT_2D` it has 2.0 million {term}`drift-diffusion`
-unknowns ([issue #58](https://github.com/mithro/gf180-tcad/issues/58)). The equilibrium
-drift-diffusion solve that sets up every 2D device fails on it. It fails inside {{ DEVSIM }}'s direct solver
-({term}`UMFPACK` 5.1: "umfpack numeric failed"). The first, Poisson-only step of the solve,
-0.86 million unknowns, still solves.
+The L = 10 µm cell has no 2D result. {numref}`tab-moscap2d-long-cell` gives its size as a 2D
+job builds it, and at `DEFAULT_2D`, where the 2D mesh-convergence study starts. The counts come
+from the built cell without solving ({repo}`results/long-cell-unknowns`). The nodes
+include the electrodes, which carry no unknowns. The {term}`drift-diffusion` unknowns add
+{term}`electrons <electron>` and {term}`holes <hole>` in the silicon to the Poisson unknowns.
+
+~~~{table} The L = 10 µm cell, one device and mesh per row; job: as a 2D job builds it.
+:name: tab-moscap2d-long-cell
+
+| Cell | Nodes | Poisson unknowns | Drift-diffusion unknowns |
+|---|---:|---:|---:|
+| nfet, job | {{ lim_long_nfet_selected_nodes }} | {{ lim_long_nfet_selected_poisson }} | {{ lim_long_nfet_selected_dd }} |
+| pfet, job | {{ lim_long_pfet_selected_nodes }} | {{ lim_long_pfet_selected_poisson }} | {{ lim_long_pfet_selected_dd }} |
+| nfet, `DEFAULT_2D` | {{ lim_long_nfet_default_nodes }} | {{ lim_long_nfet_default_poisson }} | {{ lim_long_nfet_default_dd }} |
+| pfet, `DEFAULT_2D` | {{ lim_long_pfet_default_nodes }} | {{ lim_long_pfet_default_poisson }} | {{ lim_long_pfet_default_dd }} |
+~~~
+
+The equilibrium drift-diffusion solve that sets up every 2D device fails on the cell
+([issue #58](https://github.com/mithro/gf180-tcad/issues/58)). It fails inside {{ DEVSIM }}'s
+direct solver ({term}`UMFPACK` 5.1: "umfpack numeric failed").
 
 This is an open correctness
 problem, tracked in the same issue. Its long-channel
