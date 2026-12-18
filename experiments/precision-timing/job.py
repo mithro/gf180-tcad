@@ -14,7 +14,8 @@ the device is in extended precision in both.
 
 Each point's time is the step between the elapsed times of its progress line and the one
 before; the first point is left out, as its line also counts meshing and the equilibrium solve.
-It writes ``OUT_DIR/record.json`` with the raw elapsed times, the meshing time, each point's
+It writes ``OUT_DIR/record.json`` with the raw elapsed times, ``meshed_seconds`` (the time to
+the job's ``meshed`` line, which comes after meshing and the equilibrium solve), each point's
 seconds and Cgg per area, the image and the CPU.
 """
 

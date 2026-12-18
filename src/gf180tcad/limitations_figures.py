@@ -136,6 +136,9 @@ STYLE = {
     "split_line_digits": 3,
     # The decimals of a QS point's median seconds in the precision timing (#78).
     "timing_digits": 1,
+    # The largest spread of the median point time between two runs of one precision, as a
+    # fraction, that the precision timing's test accepts (#78; the runs differ by under 1 %).
+    "timing_run_spread": 0.1,
     # The decimals of a level's largest change (%) the mesh-convergence page prints.
     "meshconv_change_digits": 3,
     # The plugin record: bar width (V) of the region ranges.
