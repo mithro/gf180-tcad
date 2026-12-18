@@ -1,0 +1,58 @@
+{
+ "calibration_sha256": "b83b221e3927cd9d7fca07f8a2a48784f8fc00d11ecdf644f5ee2ad290e9f2c9",
+ "commit": "835c494cd4e88f786b3858bded081eba9e0b048e",
+ "device": "nfet_05v0",
+ "drift_diffusion_unknowns": 3923167,
+ "edge_fit": true,
+ "geometry": {
+  "l_um": 10.0,
+  "w_um": 10.0
+ },
+ "mesh": "meshconv.selected_spec(device, 2)",
+ "mesh_spec": {
+  "grading": 1.1414213562373094,
+  "h_ox_nm": 0.7071067811865476,
+  "h_poly_nm": 0.3535533905932738,
+  "h_si_bulk_nm": 70.71067811865476,
+  "h_si_surface_nm": 0.3535533905932738
+ },
+ "node_count": 2114015,
+ "params": "calibrated",
+ "poisson_unknowns": 1684835,
+ "regions": {
+  "body": {
+   "class": "silicon",
+   "nodes": 581518
+  },
+  "body_contact": {
+   "class": null,
+   "nodes": 278325
+  },
+  "drain_contact": {
+   "class": null,
+   "nodes": 5649
+  },
+  "gate_contact": {
+   "class": null,
+   "nodes": 257565
+  },
+  "gate_poly": {
+   "class": "silicon",
+   "nodes": 537648
+  },
+  "ild": {
+   "class": "oxide",
+   "nodes": 20903
+  },
+  "oxide": {
+   "class": "oxide",
+   "nodes": 544766
+  },
+  "source_contact": {
+   "class": null,
+   "nodes": 5625
+  }
+ },
+ "schema": 1,
+ "with_sd": true
+}

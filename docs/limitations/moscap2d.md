@@ -931,16 +931,26 @@ tolerance, and Σ|wᵢ| times it is most of the bound.
 
 ## The 2D cell at L = 10 µm: the equilibrium solve fails
 
-The L = 10 µm cell has no 2D result. At `DEFAULT_2D` the nfet cell has
-{{ lim_long_nfet_nodes }} nodes, {{ lim_long_nfet_poisson }} Poisson unknowns and
-{{ lim_long_nfet_dd }} {term}`drift-diffusion` unknowns. The pfet cell has
-{{ lim_long_pfet_nodes }}, {{ lim_long_pfet_poisson }} and {{ lim_long_pfet_dd }}
-({repo}`results/long-cell-unknowns`, counted from the meshed cell without solving).
+The L = 10 µm cell has no 2D result. {numref}`tab-moscap2d-long-cell` gives its size as a 2D
+job builds it, and at `DEFAULT_2D`, where the 2D mesh-convergence study starts. The counts come
+from the built cell without solving ({repo}`results/long-cell-unknowns`). The nodes
+include the electrodes, which carry no unknowns. The {term}`drift-diffusion` unknowns add
+electrons and holes in the silicon to the Poisson unknowns.
+
+~~~{table} The L = 10 µm cell, one device and mesh per row.
+:name: tab-moscap2d-long-cell
+
+| Cell | Nodes | Poisson unknowns | Drift-diffusion unknowns |
+|---|---:|---:|---:|
+| nfet, as a job builds it | {{ lim_long_nfet_selected_nodes }} | {{ lim_long_nfet_selected_poisson }} | {{ lim_long_nfet_selected_dd }} |
+| pfet, as a job builds it | {{ lim_long_pfet_selected_nodes }} | {{ lim_long_pfet_selected_poisson }} | {{ lim_long_pfet_selected_dd }} |
+| nfet, `DEFAULT_2D` | {{ lim_long_nfet_default_nodes }} | {{ lim_long_nfet_default_poisson }} | {{ lim_long_nfet_default_dd }} |
+| pfet, `DEFAULT_2D` | {{ lim_long_pfet_default_nodes }} | {{ lim_long_pfet_default_poisson }} | {{ lim_long_pfet_default_dd }} |
+~~~
 
 The equilibrium drift-diffusion solve that sets up every 2D device fails on the cell
 ([issue #58](https://github.com/mithro/gf180-tcad/issues/58)). It fails inside {{ DEVSIM }}'s
-direct solver ({term}`UMFPACK` 5.1: "umfpack numeric failed"). The first, Poisson-only step of
-the solve still solves.
+direct solver ({term}`UMFPACK` 5.1: "umfpack numeric failed").
 
 This is an open correctness
 problem, tracked in the same issue. Its long-channel
