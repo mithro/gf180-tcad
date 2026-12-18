@@ -1094,6 +1094,96 @@ def test_a_lone_quote_does_not_hide_the_next_lines(tmp_path):
     assert len(_sentence_fails(tmp_path, page)) == 1
 
 
+def test_a_quotation_wrapped_across_lines_hides_no_prose(tmp_path):
+    """#239: the quotation is a mention, and the prose after it on the next line is counted: per
+    line, its closing quote would pair with the next quote and hide the words between."""
+    page = """
+        # T
+
+        The guide says "the operator checks the vacuum
+        before every run" and the wafer is held on the chuck by a vacuum that the operator checks with a gauge on the side of the tool "always".
+        """
+    fails = _sentence_fails(tmp_path, page)
+    assert len(fails) == 1 and "sentence of 29 words" in fails[0]
+
+
+LONG_LINE = (
+    "The wafer is held on the chuck by a vacuum that the operator checks before every run with a "
+    "gauge on the side of the tool."
+)
+
+
+def _long_line_counted(tmp_path, first: str, last: str) -> bool:
+    """Whether the long sentence between ``first`` and ``last`` is flagged."""
+    path = tmp_path / "page.md"
+    path.write_text(f"# T\n\n{first}\n{LONG_LINE}\n{last}\n", encoding="utf-8")
+    out = _run("--no-front-matter", str(path)).stdout
+    return any("FAIL sentence" in ln for ln in out.splitlines())
+
+
+@pytest.mark.parametrize(
+    "first, last",
+    [
+        ('The chuck takes a 6" wafer.', 'It also takes an 8" wafer.'),  # two inch marks
+        ('Type `"` to quote.', 'Type `"` again.'),  # quotes inside code spans
+        ('The chuck takes a 6" wafer.', 'It is "flat" on an 8" chuck.'),  # inch marks and a pair
+        ("The label reads “Vacuum on.", "The second label reads “Gas on” in red."),  # curly
+        ('The guide says "always.', 'It says "check" twice.'),  # an opener never closed
+        ('The guide says "always.', 'It takes an 8" wafer.'),  # an inch mark closes nothing
+        ('Type ` "quoted` here.', 'It ends" there.'),  # an opener inside code opens nothing
+        ("The label reads “Vacuum on.", 'It ends" there.'),  # curly and straight never pair
+        ('The chuck takes a 6" wafer.', 'It ends" there.'),  # an inch mark opens nothing
+        ('Set the value to "5" first.', 'It is marked—"stop".'),  # a quotation ending in a digit
+        ('The label "5" is set.', 'The guide says—"always".'),  # … closes, so pairs no later quote
+        ('He said "the label reads “Vacuum on” in red"', "and then"),  # nested quotations
+        ('He said "a “b" and', "the wafer ” end."),  # interleaved kinds
+        ('Type ``a`b`` and "x.', 'It ends" there.'),  # a backtick inside a double-backtick span
+    ],
+)
+def test_quotes_that_do_not_pair_hide_no_prose(tmp_path, first, last):
+    """#239, reviews of #291: whatever the quotes around it, the long sentence in the middle is
+    still flagged, as the per-line stripping flags it."""
+    assert _long_line_counted(tmp_path, first, last), (first, last)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ['He wrote **"Vacuum on"** on the label.', 'She typed `"`, then "Gas on".'],
+)
+def test_a_quotation_in_bold_or_after_code_is_one_word(tmp_path, text):
+    """A quotation inside bold, or after a code span holding a quote, is one word."""
+    path = tmp_path / "page.md"
+    path.write_text(f"# T\n\n{text}\n", encoding="utf-8")
+    out = _run("--no-front-matter", str(path)).stdout
+    assert not any("FAIL sentence" in ln for ln in out.splitlines())
+
+
+@pytest.mark.parametrize("third", ['A 6" wafer.', 'It ends" there.'])
+def test_a_sentence_hidden_by_the_pairing_is_still_flagged(tmp_path, third):
+    """Re-review of #291: a typo opener that the pairing closes far away hides a sentence, while
+    two inch marks on a later line make per-line stripping keep fewer words in total. The
+    sentence is still reported, because each stripping is checked on its own."""
+    marks = 'Use a 5" chuck. ' + "It is fine. " * 9 + 'It is an 8" chuck.'
+    path = tmp_path / "page.md"
+    path.write_text(f'# T\n\nThe "typo label.\n{LONG_LINE}\n{third}\n{marks}\n', encoding="utf-8")
+    out = _run("--no-front-matter", str(path)).stdout
+    assert any("FAIL sentence of 26 words: The wafer is held" in ln for ln in out.splitlines())
+
+
+def test_a_sentence_over_the_cap_in_both_strippings_is_reported_once(tmp_path):
+    path = tmp_path / "page.md"
+    path.write_text(f"# T\n\n{LONG_LINE}\n", encoding="utf-8")
+    out = _run("--no-front-matter", str(path)).stdout
+    assert sum("FAIL sentence" in ln for ln in out.splitlines()) == 1
+
+
+def _lint_module():
+    spec = importlib.util.spec_from_file_location("docs_lint_239", ROOT / "tools" / "docs_lint.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def _run_page(tmp_path, text: str) -> str:
     page = tmp_path / "page.md"
     page.write_text(text.replace("LONG", LONG), encoding="utf-8")
@@ -1296,3 +1386,48 @@ def test_role_syntax_inside_code_is_code(tmp_path):
         f"Jinja opens with `{{{{` and {filler} closes with `}}}}` here.\n"
     )
     assert _sentence_lines(_run_page(tmp_path, page)) == ["3", "5"]
+
+
+def test_an_html_attribute_value_is_a_mention(tmp_path):
+    """The quoted value of an HTML attribute (the README's <picture> sources) counts as one word."""
+    page = """
+        # T
+
+        <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/a-dark.svg one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty">
+        </picture>
+        """
+    assert _sentence_fails(tmp_path, page) == []
+
+
+@pytest.mark.parametrize(
+    "text, stripped",
+    [
+        ('a 6" b c" d', 'a 6" b c" d'),  # neither an inch mark nor a word-end quote opens
+        ('set "5" and "x" now', "set  X  and  X  now"),  # a digit closes an open quotation
+        ('it is "a`" and "b"', "it is  X  and  X "),  # a backtick inside a quotation is text
+        ('type ``a`b`` and "x" now', "type ``a`b`` and  X  now"),  # a run closes a run as long
+        ('type ``a` "q" `b`` and "x"', 'type ``a` "q" `b`` and  X '),  # quotes in code stay
+        ('he wrote **"Vacuum on"** here', "he wrote ** X ** here"),  # a closer before bold
+        ('He said "a “b” c" end', "He said  X  end"),  # nested: one word
+        ('he said "a and "b" end', 'he said "a and  X  end'),  # only a closing quote pairs
+    ],
+)
+def test_the_pairing_strips_exactly_the_quotations(text, stripped):
+    """#239: the paired quotes of a paragraph, checked on their own (the linter falls back to
+    per-line stripping where the pairing would hide more, which would hide a pairing bug)."""
+    assert _lint_module()._paired_quotes_stripped(text) == stripped
+
+
+def test_the_paragraph_warning_counts_the_per_line_split(tmp_path):
+    """The paragraph-length warning reads the per-line split, as upstream: a quotation that
+    wraps across lines and holds sentence ends splits into more sentences per line than paired."""
+    text = 'He said "Stop. Wait.\nGo. Now." Then he left. It rained. We ran. It ended.\n'
+    lint = _lint_module()
+    paired, per_line = lint._quote_strippings(text.splitlines())
+    split = re.compile(r"(?<=[.!?])\s+(?=[A-Z\"'(“])")
+    assert len(split.split(paired.strip())) <= 5 < len(split.split(per_line.strip()))
+    path = tmp_path / "page.md"
+    path.write_text(f"# T\n\n{text}", encoding="utf-8")
+    out = _run("--no-front-matter", str(path)).stdout
+    assert any("paragraph of" in ln and "sentences" in ln for ln in out.splitlines())
