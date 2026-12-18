@@ -931,11 +931,16 @@ tolerance, and Σ|wᵢ| times it is most of the bound.
 
 ## The 2D cell at L = 10 µm: the equilibrium solve fails
 
-The L = 10 µm cell has no 2D result. At `DEFAULT_2D` it has 2.0 million {term}`drift-diffusion`
-unknowns ([issue #58](https://github.com/mithro/gf180-tcad/issues/58)). The equilibrium
-drift-diffusion solve that sets up every 2D device fails on it. It fails inside {{ DEVSIM }}'s direct solver
-({term}`UMFPACK` 5.1: "umfpack numeric failed"). The first, Poisson-only step of the solve,
-0.86 million unknowns, still solves.
+The L = 10 µm cell has no 2D result. At `DEFAULT_2D` the nfet cell has
+{{ lim_long_nfet_nodes }} nodes, {{ lim_long_nfet_poisson }} Poisson unknowns and
+{{ lim_long_nfet_dd }} {term}`drift-diffusion` unknowns. The pfet cell has
+{{ lim_long_pfet_nodes }}, {{ lim_long_pfet_poisson }} and {{ lim_long_pfet_dd }}
+({repo}`results/long-cell-unknowns`, counted from the meshed cell without solving).
+
+The equilibrium drift-diffusion solve that sets up every 2D device fails on the cell
+([issue #58](https://github.com/mithro/gf180-tcad/issues/58)). It fails inside {{ DEVSIM }}'s
+direct solver ({term}`UMFPACK` 5.1: "umfpack numeric failed"). The first, Poisson-only step of
+the solve still solves.
 
 This is an open correctness
 problem, tracked in the same issue. Its long-channel

@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Count the nodes and unknowns of the W 10 / L 10 um cell of each device (issues #78, #58).
 
-    uv run --locked python experiments/l10-unknowns/run.py SCRATCH
+    uv run --locked python experiments/long-cell-unknowns/run.py SCRATCH
 
 On a clean checkout, one device after the other, each in the sandbox (the 2D results image,
 16 GiB, one CPU), runs ``job.py``, which meshes the cell at ``MeshSpec.DEFAULT_2D`` and counts
-without solving. It writes ``results/l10-unknowns/<device>.json``, each with the commit, then
+without solving. It writes ``results/long-cell-unknowns/<device>.json``, each with the commit, then
 ``make manifest`` is to be run.
 """
 
@@ -21,7 +21,7 @@ from gf180tcad.tcad.__main__ import JOB_CPUS, JOB_MEM_2D, job_image
 
 DEVICES = ("nfet_05v0", "pfet_05v0")
 #: The committed records.
-OUT = REPO_ROOT / "results" / "l10-unknowns"
+OUT = REPO_ROOT / "results" / "long-cell-unknowns"
 
 
 def main(scratch: Path) -> int:
@@ -36,7 +36,7 @@ def main(scratch: Path) -> int:
     for device in DEVICES:
         work = scratch / device
         work.mkdir(parents=True, exist_ok=True)
-        cmd = ["python3", "/work/src/experiments/l10-unknowns/job.py", device, "/work/out"]
+        cmd = ["python3", "/work/src/experiments/long-cell-unknowns/job.py", device, "/work/out"]
         res = sandbox.run(cmd, out_dir=work, image=image_ref(job_image(2, None)),
                           mem=JOB_MEM_2D, cpus=JOB_CPUS)  # fmt: skip
         print(res.stdout.strip().splitlines()[-1])

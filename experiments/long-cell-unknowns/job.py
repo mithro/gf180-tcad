@@ -2,7 +2,7 @@
 """Inside the sandbox: mesh the W 10 / L 10 um cell at ``MeshSpec.DEFAULT_2D`` and count its nodes
 and unknowns, without solving (issues #78, #58).
 
-    python3 experiments/l10-unknowns/job.py DEVICE OUT_DIR
+    python3 experiments/long-cell-unknowns/job.py DEVICE OUT_DIR
 
 It builds the cell as a 2D job does (:func:`gf180tcad.tcad.moscap2d.build_device`, calibrated
 parameters, source and drain included) and stops where the plugin would set up the physics

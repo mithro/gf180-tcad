@@ -1593,3 +1593,23 @@ def test_abrupt_junction_numbers_are_the_record():
     # the drop is substituted, never typed (review of #227)
     assert "stays at {{ lim_abrupt_drop }} V" in page
     assert not re.search(r"stays at \d", page)
+
+
+def test_the_long_cell_counts_follow_from_their_regions():
+    """The L = 10 um cell's committed counts (experiments/long-cell-unknowns, #78): Poisson has one
+    unknown per node of every silicon and oxide region, drift-diffusion two more per silicon
+    node; the page's substitutions are those numbers."""
+    subs = lf.substitutions()
+    for device, rec in lf.long_cell_unknowns().items():
+        regions = rec["regions"].values()
+        silicon = sum(r["nodes"] for r in regions if r["class"] == "silicon")
+        poisson = sum(r["nodes"] for r in regions if r["class"] in ("silicon", "oxide"))
+        assert rec["poisson_unknowns"] == poisson
+        assert rec["drift_diffusion_unknowns"] == poisson + 2 * silicon
+        assert rec["geometry"] == {"w_um": 10.0, "l_um": 10.0}
+        assert rec["mesh"] == "MeshSpec.DEFAULT_2D"
+        assert len(rec["commit"]) == 40
+        short = {"nfet_05v0": "nfet", "pfet_05v0": "pfet"}[device]
+        assert subs[f"lim_long_{short}_dd"] == f"{rec['drift_diffusion_unknowns']:,}"
+        assert subs[f"lim_long_{short}_poisson"] == f"{rec['poisson_unknowns']:,}"
+        assert subs[f"lim_long_{short}_nodes"] == f"{rec['node_count']:,}"

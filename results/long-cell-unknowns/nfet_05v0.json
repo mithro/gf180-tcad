@@ -1,0 +1,51 @@
+{
+ "calibration_sha256": "b83b221e3927cd9d7fca07f8a2a48784f8fc00d11ecdf644f5ee2ad290e9f2c9",
+ "commit": "7184f5024f5036e0280b868366f5177fb512bad8",
+ "device": "nfet_05v0",
+ "drift_diffusion_unknowns": 2038582,
+ "edge_fit": true,
+ "geometry": {
+  "l_um": 10.0,
+  "w_um": 10.0
+ },
+ "mesh": "MeshSpec.DEFAULT_2D",
+ "node_count": 1076916,
+ "params": "calibrated",
+ "poisson_unknowns": 871954,
+ "regions": {
+  "body": {
+   "class": "silicon",
+   "nodes": 303045
+  },
+  "body_contact": {
+   "class": null,
+   "nodes": 146436
+  },
+  "drain_contact": {
+   "class": null,
+   "nodes": 2988
+  },
+  "gate_contact": {
+   "class": null,
+   "nodes": 135434
+  },
+  "gate_poly": {
+   "class": "silicon",
+   "nodes": 280269
+  },
+  "ild": {
+   "class": "oxide",
+   "nodes": 11004
+  },
+  "oxide": {
+   "class": "oxide",
+   "nodes": 277636
+  },
+  "source_contact": {
+   "class": null,
+   "nodes": 2973
+  }
+ },
+ "schema": 1,
+ "with_sd": true
+}
