@@ -820,6 +820,43 @@ def test_the_repeats_ran_the_same_points_with_one_switch_apart():
     assert len(lf.memory_repeats()["same"]["points"]) == 45
 
 
+def _code_without_docstrings(source: str) -> str:
+    """The AST of ``source`` with every docstring dropped, so only code is compared."""
+    import ast
+
+    tree = ast.parse(source)
+    for node in ast.walk(tree):
+        body = getattr(node, "body", None)
+        if (isinstance(body, list) and body and isinstance(body[0], ast.Expr)
+                and isinstance(body[0].value, ast.Constant) and isinstance(body[0].value.value, str)):  # fmt: skip
+            node.body = body[1:] or [ast.Pass()]
+    return ast.dump(tree)
+
+
+def _module_constants(source: str) -> dict:
+    """The literal module-level assignments of ``source`` (a tuple target unpacked)."""
+    import ast
+
+    out = {}
+    for node in ast.parse(source).body:
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                try:
+                    value = ast.literal_eval(node.value)
+                except ValueError:
+                    continue
+                if isinstance(target, ast.Name):
+                    out[target.id] = value
+                elif isinstance(target, ast.Tuple):
+                    out.update(zip((t.id for t in target.elts), value, strict=True))
+    return out
+
+
+def test_the_code_comparison_ignores_only_docstrings():
+    assert _code_without_docstrings('"""a"""\nx = 1\n') == _code_without_docstrings("x = 1\n")
+    assert _code_without_docstrings("x = 1\n") != _code_without_docstrings("x = 2\n")
+
+
 def check_precision_timing(fig):
     """Each timing run's seconds per timed point against the point."""
     d = Drawn(fig)
@@ -1668,16 +1705,32 @@ def test_the_precision_timing_compares_the_same_points():
     git = ["git", "-C", str(REPO_ROOT)]
     ancestor = subprocess.run([*git, "merge-base", "--is-ancestor", commit, "HEAD"], check=False)
     assert ancestor.returncode == 0
+    # what the measurement depends on is unchanged since the records' commit
     changed = subprocess.run([*git, "diff", "--name-only", commit, "HEAD", "--",
-                              "experiments/precision-timing/*.py", "src/gf180tcad/tcad",
-                              "src/gf180tcad/devices.py", "third_party/gplugins"],
+                              "src/gf180tcad/tcad", "src/gf180tcad/devices.py",
+                              "third_party/gplugins"],
                              capture_output=True, text=True, check=True).stdout  # fmt: skip
     assert changed == "", changed
+    # job.py's code (its docstrings aside) is the code that ran
+    job = "experiments/precision-timing/job.py"
+    then = subprocess.run([*git, "show", f"{commit}:{job}"], capture_output=True, text=True,
+                          check=True).stdout  # fmt: skip
+    assert _code_without_docstrings(then) == _code_without_docstrings(
+        (REPO_ROOT / job).read_text("utf-8")
+    )
+    # run.py's cell, points and runs are the records'
+    consts = _module_constants(
+        (REPO_ROOT / "experiments/precision-timing/run.py").read_text("utf-8")
+    )
     modes = sorted({r["mode"] for r in recs})
     assert modes == ["double", "extended"]
     assert sorted((r["mode"], r["run"]) for r in recs) == [
         (m, n) for m in modes for n in range(1, len(recs) // len(modes) + 1)
     ]
+    assert {(r["device"], r["geometry"], r["points"]) for r in recs} == {
+        (consts["DEVICE"], consts["GID"], consts["POINTS"])
+    }
+    assert sorted((r["mode"], r["run"]) for r in recs) == sorted(consts["RUNS"])
     for key in ("device", "geometry", "params", "calibration_sha256", "points", "vg", "path",
                 "image", "cpu_model"):  # fmt: skip
         assert len({json.dumps(r[key]) for r in recs}) == 1, key
