@@ -5,7 +5,8 @@
 
 For every variant of ``WORKDIR/DEVICE/GID`` with a ``result.json``, the record holds its depletion
 and inversion crossings and their shifts from the SPICE TT curve, computed by the validation's own
-comparison (:func:`gf180tcad.calibrate.cv.compare`) on the target's grid, with its pins.
+comparison (:func:`gf180tcad.calibrate.cv.compare`) on the target's grid, its C-V curve (``vg``,
+``cgg_total_ff``, so the crossings can be computed again from the record) and its pins.
 """
 
 import json
@@ -51,6 +52,8 @@ def main(workdir: Path, device: str, gid: str, out: Path) -> int:
             **crossings(device, gid, result),
             **{k: result[k] for k in ("with_bias", "with_sd", "poly_bias_nm", "elapsed_s")},
             "points": len(result["vg"]),
+            "vg": result["vg"],
+            "cgg_total_ff": [c * result["w_um"] for c in result["cgg_ff_per_um"]],
             "pins": pins,
         }
     if not variants:
