@@ -438,14 +438,14 @@ Two repeats of points 1 to
 transparent huge pages for the job. {numref}`tab-moscap2d-memory-repeats` sets the three runs
 side by side.
 
-~~~{table} The untrimmed runs over the same first points: the resident memory, one run per row.
+~~~{table} The untrimmed runs over the same first points, one run per row. Huge pages were on in all but the last.
 :name: tab-moscap2d-memory-repeats
 
 | Run | After point 1 (MiB) | After point {{ lim_repeat_points }} (MiB) | Growth (MiB per point) |
 |---|---:|---:|---:|
-| This run, huge pages on | {{ lim_repeat_same_first }} | {{ lim_repeat_same_last }} | {{ lim_repeat_same_growth }} |
-| Repeat, huge pages on | {{ lim_repeat_on_first }} | {{ lim_repeat_on_last }} | {{ lim_repeat_on_growth }} |
-| Repeat, huge pages off | {{ lim_repeat_off_first }} | {{ lim_repeat_off_last }} | {{ lim_repeat_off_growth }} |
+| First run | {{ lim_repeat_same_first }} | {{ lim_repeat_same_last }} | {{ lim_repeat_same_growth }} |
+| Repeat | {{ lim_repeat_on_first }} | {{ lim_repeat_on_last }} | {{ lim_repeat_on_growth }} |
+| Repeat, pages off | {{ lim_repeat_off_first }} | {{ lim_repeat_off_last }} | {{ lim_repeat_off_growth }} |
 ~~~
 
 Growth is the slope of a {term}`least-squares fit` over the points. With the same code and
