@@ -9,7 +9,8 @@ The committed calibrated 2D cell (``committed``) has the fitted poly length bias
 
 - ``committed``: the cell as its 2D job builds it;
 - ``nobias``: δ = 0, the poly as drawn;
-- ``nosd``: no source/drain doping (the electrodes stay);
+- ``nosd``: no source/drain: stack.build without them draws neither their doping nor their
+  contacts;
 - ``nosd+nobias``: both.
 
 Every variant is swept as a 2D job sweeps (``moscap2d.simulate`` with ``state_dir``, the mesh a 2D

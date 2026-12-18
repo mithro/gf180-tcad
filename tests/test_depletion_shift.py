@@ -39,6 +39,24 @@ def _at(commit: str, path: str) -> bytes:
                           capture_output=True).stdout  # fmt: skip
 
 
+def _code(source: str) -> str:
+    """The AST of ``source`` with every docstring dropped, so only code is compared."""
+    import ast
+
+    tree = ast.parse(source)
+    for node in ast.walk(tree):
+        body = getattr(node, "body", None)
+        if (isinstance(body, list) and body and isinstance(body[0], ast.Expr)
+                and isinstance(body[0].value, ast.Constant) and isinstance(body[0].value.value, str)):  # fmt: skip
+            node.body = body[1:] or [ast.Pass()]
+    return ast.dump(tree)
+
+
+def test_code_comparison_ignores_only_docstrings():
+    assert _code('"""a"""\nx = 1\n') == _code("x = 1\n")
+    assert _code("x = 1\n") != _code("x = 2\n")
+
+
 def test_records_are_the_listed_cells():
     assert sorted(p.name for p in ROOT.glob("*.json")) == sorted(f"{d}-{g}.json" for d, g in CELLS)
 
@@ -77,6 +95,34 @@ def test_record_pins_what_the_runs_used(device, gid):
 
 
 @pytest.mark.parametrize(("device", "gid"), CELLS)
+def test_record_is_what_todays_code_computes(device, gid):
+    """What the runs depend on is unchanged since each run's commit: the TCAD code, the devices,
+    the plugin pin and the image by ``git diff``, and variant.py's code (its docstrings aside)."""
+    variant = "experiments/depletion-shift/variant.py"
+    now = _code((REPO_ROOT / variant).read_text("utf-8"))
+    for name, v in _record(device, gid)["variants"].items():
+        commit = v["pins"]["commit"]
+        changed = subprocess.run(["git", "diff", "--name-only", commit, "HEAD", "--",
+                                  "src/gf180tcad/tcad", "src/gf180tcad/devices.py",
+                                  "third_party/gplugins", "docker/TCAD_IMAGE"],
+                                 cwd=REPO_ROOT, capture_output=True, text=True,
+                                 check=True).stdout  # fmt: skip
+        assert changed == "", (name, changed)
+        assert _code(_at(commit, variant).decode("utf-8")) == now, name
+
+
+@pytest.mark.parametrize(("device", "gid"), CELLS)
+def test_bias_raises_the_accumulation_cgg(device, gid):
+    """At equal source/drain, the variant with the poly bias (a longer gate) has the larger Cgg at
+    u = -5 V, so two variants' curves relabelled across the bias fail."""
+    rec = _record(device, gid)["variants"]
+    for with_bias, without in (("committed", "nobias"), ("nosd", "nosd+nobias")):
+        assert rec[with_bias]["cgg_total_ff"][0] > rec[without]["cgg_total_ff"][0]
+    for v in rec.values():
+        assert DEVICES[device].polarity * v["vg"][0] == -5.0
+
+
+@pytest.mark.parametrize(("device", "gid"), CELLS)
 def test_crossings_come_from_the_curves(device, gid):
     """The validation's comparison of each recorded curve gives the recorded crossings."""
     target = calcv.load_target(device, geometry_of(device, gid))
@@ -94,9 +140,9 @@ def test_crossings_come_from_the_curves(device, gid):
 def test_committed_variant_is_the_committed_cell(device, gid):
     """The ``committed`` variant reproduces the committed calibrated 2D cell's Cgg, so the
     other variants differ from the cell only by what they remove. 143 of its 201 points are
-    bit-identical to the cell's cv.csv and the rest within 9.1e-9 relative (this run was cut
-    off and resumed at point 18), so the bound is 1e-8; its depletion crossing shift is the
-    validation's within 1e-9 V."""
+    bit-identical to the cell's cv.csv and the rest within 9.1e-9 relative, so the bound is
+    1e-8 (the other variants differ from it by 1.4e-5 or more); its depletion crossing shift is
+    the validation's within 1e-9 V."""
     v = _record(device, gid)["variants"]["committed"]
     cols, _ = io.read_csv(
         REPO_ROOT / "results" / "tcad" / "moscap2d" / device / "calibrated" / gid / "cv.csv"

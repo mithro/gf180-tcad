@@ -6,7 +6,7 @@
 On a clean checkout, with no other sandbox job running. Each variant is ``variant.py`` in the 2D
 results image (16 GiB, one CPU), in ``WORKDIR/DEVICE/GID/VARIANT``, which must be outside the
 repository. A variant whose ``result.json`` exists is skipped, and one that was cut off resumes
-from its saved points. Each run's ``pins.json`` holds the commit and the image.
+from its saved points, only under the same pins. Each run's ``pins.json`` holds the commit and the image.
 """
 
 import json
@@ -35,6 +35,11 @@ def main(workdir: Path, device: str, gid: str, variants: list[str]) -> int:
             continue
         work.mkdir(parents=True, exist_ok=True)
         pins = {"commit": commit, "image": image, "device": device, "gid": gid, "variant": variant}
+        if (work / "pins.json").exists():
+            before = json.loads((work / "pins.json").read_text("utf-8"))
+            if before != pins:
+                print(f"{variant}: began under other pins {before}; not resumed", file=sys.stderr)
+                return 2
         (work / "pins.json").write_text(json.dumps(pins, indent=1, sort_keys=True) + "\n", "utf-8")
         cmd = ["python3", "/work/src/experiments/depletion-shift/variant.py", device, gid, variant,
                "/work/out"]  # fmt: skip

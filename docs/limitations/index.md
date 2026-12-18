@@ -21,13 +21,11 @@ there.
   follow the SPICE pfet's {term}`depletion` edge, which moves by 0.57 V with gate length
   ({ref}`mismatch analysis <cv-agreement-mismatch>`).
 - **2D validation: {term}`Disagree` at {{ lim_v2d_disagree_count }} cells,** {{ lim_v2d_disagree_cells }}.
-  All {{ lim_v2d_disagree_count }} fail on the 2D-only depletion shift ([issue #108](https://github.com/mithro/gf180-tcad/issues/108)).
+  All {{ lim_v2d_disagree_count }} fail on the 2D-only depletion shift ({ref}`moscap2d-depletion`).
   A fitted poly length bias supplies the edge capacitance ({ref}`moscap2d-edge`, [issue #189](https://github.com/mithro/gf180-tcad/issues/189)).
   The L = 2 µm AC solve and the L = 10 µm equilibrium solve fail
   ([issue #59](https://github.com/mithro/gf180-tcad/issues/59), [issue #58](https://github.com/mithro/gf180-tcad/issues/58);
   {ref}`cv-agreement-validation`, {doc}`moscap2d`).
-- **2D depletion shift:** at nfet W10/L0.6 the source/drain doping carries it
-  ({ref}`moscap2d-depletion`).
 - **{term}`Corner <corner>` bounds of the 1D numbers only; no Monte Carlo.** The spec asks for
   each input's corner bounds and a Monte Carlo spread. The corner fits bound the three 1D
   numbers ({ref}`explained-calibration-corners`). They miss VSAT and length-dependent shifts

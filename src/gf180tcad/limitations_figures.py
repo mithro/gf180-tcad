@@ -1990,8 +1990,7 @@ def depletion_shift(roots: Roots = DEFAULT_ROOTS) -> dict:
 def _dshift_substitutions(roots: Roots) -> dict[str, str]:
     """The depletion-shift numbers (:func:`depletion_shift`): per variant (``<v>`` a key of
     :data:`DSHIFT_VARIANTS`) the depletion and inversion crossing shifts from SPICE TT
-    (``lim_dshift_<v>_dep_mv``, ``lim_dshift_<v>_inv_mv``) and its crossing
-    and the least Cgg of its curve (``lim_dshift_<v>_c_min``, fF, and ``lim_dshift_spice_c_min``
+    (``lim_dshift_<v>_dep_mv``, ``lim_dshift_<v>_inv_mv``) and the least Cgg of its curve (``lim_dshift_<v>_c_min``, fF, and ``lim_dshift_spice_c_min``
     for SPICE TT); the crossing check's tolerance (``lim_dshift_tol_mv``), the fitted
     poly length bias (``lim_dshift_bias_nm``) and the source/drain's shift with and without the
     bias (``lim_dshift_sd_mv``, ``lim_dshift_sd_nobias_mv``) and the bias's with and without the
@@ -2020,8 +2019,8 @@ def _dshift_substitutions(roots: Roots) -> dict[str, str]:
 
 def depletion_shift_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
     """Cgg against u of each variant of :func:`depletion_shift` and of SPICE TT, around the
-    depletion crossings, each crossing marked: the source/drain variants' curves left of the
-    others."""
+    depletion crossings, each crossing marked by a vertical line and a dot at its midpoint level,
+    (least Cgg + Cgg at u = -5 V) / 2: the source/drain variants' curves left of the others."""
     pal = ef.PALETTES[palette]
     lw = ef.STYLE["line_width"]
     device, gid = DSHIFT_CELL
@@ -2050,6 +2049,9 @@ def depletion_shift_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
             ax.plot([u[i] for i in keep], [v["cgg_total_ff"][i] for i in keep], color=colour,
                     lw=lw, ls=ls, label=labels[key], gid=f"cgg {key}")  # fmt: skip
             ax.axvline(v["u_dep_v"], color=colour, lw=lw / 2, ls=ls, gid=f"crossing {key}")
+            c = v["cgg_total_ff"]
+            ax.plot([v["u_dep_v"]], [(min(c) + c[0]) / 2], color=colour, marker="o", ls="none",
+                    gid=f"midpoint {key}")  # fmt: skip
         ax.set_xlabel("u = polarity × Vg (V)")
         ax.set_ylabel("Cgg (fF)")
         ax.grid(True)

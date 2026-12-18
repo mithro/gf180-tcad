@@ -890,6 +890,8 @@ def check_depletion_shift(fig):
     for key, name in lf.DSHIFT_VARIANTS.items():
         d.line(f"cgg {key}", *shown(rec[name]["vg"], rec[name]["cgg_total_ff"]), ax)
         d.vline(f"crossing {key}", rec[name]["u_dep_v"], ax)
+        c = rec[name]["cgg_total_ff"]
+        d.points(f"midpoint {key}", [rec[name]["u_dep_v"]], [(min(c) + c[0]) / 2], ax)
     d.done()
 
 

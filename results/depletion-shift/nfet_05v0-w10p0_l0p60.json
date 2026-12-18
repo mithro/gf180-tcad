@@ -213,7 +213,6 @@
     "poly_bias_nm": 40.0,
     "sha256": "3425b4c4d2040931f80f355173f1f500d6e0e787cf16f4e660bf8eec3d43f32b"
    },
-   "elapsed_s": 4814.091064693406,
    "pins": {
     "commit": "17de287598571ec13440c7cc9d40cc7702a40db7",
     "device": "nfet_05v0",
@@ -644,7 +643,6 @@
    "dv_dep_v": -0.2398395247681111,
    "dv_inv_v": -0.04899642648509539,
    "edge_fit": null,
-   "elapsed_s": 6021.690118929371,
    "pins": {
     "commit": "17de287598571ec13440c7cc9d40cc7702a40db7",
     "device": "nfet_05v0",
@@ -1078,7 +1076,6 @@
     "poly_bias_nm": 40.0,
     "sha256": "3425b4c4d2040931f80f355173f1f500d6e0e787cf16f4e660bf8eec3d43f32b"
    },
-   "elapsed_s": 6475.888058368117,
    "pins": {
     "commit": "17de287598571ec13440c7cc9d40cc7702a40db7",
     "device": "nfet_05v0",
@@ -1509,7 +1506,6 @@
    "dv_dep_v": 0.04647291151372179,
    "dv_inv_v": 0.0813632547687454,
    "edge_fit": null,
-   "elapsed_s": 6119.160675732419,
    "pins": {
     "commit": "17de287598571ec13440c7cc9d40cc7702a40db7",
     "device": "nfet_05v0",

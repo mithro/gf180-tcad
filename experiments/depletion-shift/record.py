@@ -73,7 +73,7 @@ def main(workdir: Path, device: str, gid: str, out: Path) -> int:
         pins = json.loads((run / "pins.json").read_text("utf-8"))
         variants[run.name] = {
             **crossings(device, gid, result),
-            **{k: result[k] for k in ("with_bias", "with_sd", "poly_bias_nm", "elapsed_s")},
+            **{k: result[k] for k in ("with_bias", "with_sd", "poly_bias_nm")},
             "points": len(result["vg"]),
             "vg": result["vg"],
             "cgg_total_ff": [c * result["w_um"] for c in result["cgg_ff_per_um"]],
