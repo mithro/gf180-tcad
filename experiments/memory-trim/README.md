@@ -20,6 +20,7 @@ its memory limit. That record is
 | [`untrimmed.py`](untrimmed.py) | Runs the cell's QS steps in the sandbox with no trim and no restart. |
 | [`untrimmed_site/sitecustomize.py`](untrimmed_site/sitecustomize.py) | Turns the trim and the restart off in the sandboxed job when [`untrimmed.py`](untrimmed.py) asks. |
 | [`untrimmed_record.py`](untrimmed_record.py) | Writes the untrimmed record from the run's progress log. |
+| [`../../tests/test_memory_trim_site.py`](../../tests/test_memory_trim_site.py) | Tests the switches of [`untrimmed_site/sitecustomize.py`](untrimmed_site/sitecustomize.py). |
 
 ## Rebuild the record
 
@@ -89,3 +90,26 @@ make manifest
 Repeat from that copy for the next segment, with its own first point and exit status. The two
 committed resumed segments start at points 98 and 172. The one from 98 stopped at the limit
 (exit 137). The one from 172 finished all the points (exit 0).
+
+## Rebuild the repeats of the first points
+
+Two more untrimmed runs repeat points 1 to 45 ([issue #281](https://github.com/mithro/gf180-tcad/issues/281)).
+The second turns transparent huge pages off for the job (`--no-thp`). Both stop after point 45
+(`--stop-after 45`). Run them one after the other, on a clean checkout, with no other sandbox job
+running:
+
+```sh
+uv run --locked python experiments/memory-trim/untrimmed.py ~/.cache/gf180-tcad/repeat-on --stop-after 45
+uv run --locked python experiments/memory-trim/untrimmed.py ~/.cache/gf180-tcad/repeat-off --no-thp --stop-after 45
+uv run --locked python experiments/memory-trim/untrimmed_record.py \
+    ~/.cache/gf180-tcad/repeat-on/progress_qs.log "$(git rev-parse HEAD)" 0 \
+    results/memory-trim/nfet_05v0-w10p0_l2p00-repeat-thp-on.json --stop-after 45
+uv run --locked python experiments/memory-trim/untrimmed_record.py \
+    ~/.cache/gf180-tcad/repeat-off/progress_qs.log "$(git rev-parse HEAD)" 0 \
+    results/memory-trim/nfet_05v0-w10p0_l2p00-repeat-thp-off.json --stop-after 45 --no-thp
+make manifest
+```
+
+Each run prints `the sweep finished (rc 0)` after point 45. The committed repeats ran at the
+commit they name; the page that compares them is the L = 2 µm section of
+[`docs/limitations/moscap2d.md`](../../docs/limitations/moscap2d.md).
