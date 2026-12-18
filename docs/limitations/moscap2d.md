@@ -960,7 +960,7 @@ tolerance, and Σ|wᵢ| times it is most of the bound.
 | pfet | +5 | {{ lim_edge_pfet_gap_inv }} | {{ lim_edge_pfet_gap_off_inv }} | {{ lim_edge_pfet_gap_bound_inv }} |
 ~~~
 
-(moscap2d-depletion-shift)=
+(moscap2d-depletion)=
 
 ## What moves the depletion crossing
 
@@ -1000,8 +1000,8 @@ record is {repo}`results/depletion-shift/nfet_05v0-w10p0_l0p60.json`.
 | Neither | 0 | no | {{ lim_dshift_bare_dep_mv }} | {{ lim_dshift_bare_inv_mv }} |
 ~~~
 
-The source/drain doping carries the depletion shift. Without the doping, the bias moves the
-crossing by {{ lim_dshift_bias_nosd_mv }} mV. Adding the doping moves it by
+The source/drain doping carries the depletion shift. The bias moves the crossing by
+{{ lim_dshift_bias_nosd_mv }} mV without the doping and by {{ lim_dshift_bias_mv }} mV with it. Adding the doping moves it by
 {{ lim_dshift_sd_nobias_mv }} mV without the bias and by {{ lim_dshift_sd_mv }} mV with it. Without
 the doping, the cell's depletion shift lies within the {{ lim_dshift_tol_mv }} mV tolerance of the
 depletion check.
