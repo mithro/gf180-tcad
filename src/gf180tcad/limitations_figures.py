@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import statistics
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -133,6 +134,8 @@ STYLE = {
     "split_dlc_digits": 0,
     "split_check_digits": 4,
     "split_line_digits": 3,
+    # The decimals of a QS point's median seconds in the precision timing (#78).
+    "timing_digits": 1,
     # The decimals of a level's largest change (%) the mesh-convergence page prints.
     "meshconv_change_digits": 3,
     # The plugin record: bar width (V) of the region ranges.
@@ -1905,6 +1908,34 @@ def _long_cell_substitutions(roots: Roots) -> dict[str, str]:
     return out
 
 
+def precision_timing(roots: Roots = DEFAULT_ROOTS) -> dict[str, dict]:
+    """The committed timing of the first QS points of one 2D cell in double and in extended
+    precision (experiments/precision-timing, issue #78), by mode."""
+    root = Path(roots.spice).parent / "precision-timing"
+    return {json.loads(p.read_text("utf-8"))["mode"]: json.loads(p.read_text("utf-8"))
+            for p in sorted(root.glob("*.json"))}  # fmt: skip
+
+
+def _precision_substitutions(roots: Roots) -> dict[str, str]:
+    """The precision timing's numbers (:func:`precision_timing`): the median seconds of a timed
+    QS point in each mode (``lim_prec_<mode>_s``), the points timed (``lim_prec_points``), and the
+    largest relative difference of Cgg per area between the modes (``lim_prec_diff``)."""
+    recs = precision_timing(roots)
+    double, extended = recs["double"], recs["extended"]
+    diff = max(abs(a - b) / abs(b)
+               for a, b in zip(double["c_per_area_ff_um2"], extended["c_per_area_ff_um2"],
+                               strict=True))  # fmt: skip
+    digits = STYLE["timing_digits"]
+    return {
+        **{
+            f"lim_prec_{m}_s": f"{statistics.median(r['point_seconds']):.{digits}f}"
+            for m, r in recs.items()
+        },
+        "lim_prec_points": f"{len(double['point_seconds'])}",
+        "lim_prec_diff": _sci(diff),
+    }
+
+
 def _meshconv_fitted_substitutions(roots: Roots) -> dict[str, str]:
     """The fitted-bias mesh-convergence numbers of the mesh-convergence page, per device
     (``<dev>`` is ``nfet`` or ``pfet``): ``lim_mcfit_<dev>_change_<i>`` the largest change of
@@ -2009,6 +2040,7 @@ def substitutions(roots: Roots = DEFAULT_ROOTS) -> dict[str, str]:
         **_meshconv_fitted_substitutions(roots),
         **_cell_substitutions(roots),
         **_long_cell_substitutions(roots),
+        **_precision_substitutions(roots),
         **_memory_trim_substitutions(roots),
         **_two_d_validation_substitutions(roots),
         **_edge_split_substitutions(roots),

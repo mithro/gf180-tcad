@@ -1639,3 +1639,26 @@ def test_each_long_cell_record_is_at_the_mesh_its_name_says():
             assert rec.get("mesh_spec", dataclasses.asdict(MeshSpec.DEFAULT_2D)) == (
                 dataclasses.asdict(MeshSpec.DEFAULT_2D)
             )
+
+
+def test_the_precision_timing_compares_the_same_points():
+    """#78 item 1: both runs timed the same cell's same QS points at one commit, each point
+    once; the page's substitutions are their medians and the largest Cgg difference."""
+    import statistics
+
+    recs = lf.precision_timing()
+    assert set(recs) == {"double", "extended"}
+    double, extended = recs["double"], recs["extended"]
+    assert double["commit"] == extended["commit"] and len(double["commit"]) == 40
+    for key in ("device", "geometry", "params", "calibration_sha256", "points", "vg"):
+        assert double[key] == extended[key], key
+    for rec in (double, extended):
+        assert len(rec["vg"]) == rec["points"] == len(rec["point_seconds"]) + 1
+        assert all(s > 0 for s in rec["point_seconds"])
+    subs = lf.substitutions()
+    digits = lf.STYLE["timing_digits"]
+    for mode, rec in recs.items():
+        assert subs[f"lim_prec_{mode}_s"] == f"{statistics.median(rec['point_seconds']):.{digits}f}"
+    diff = max(abs(a - b) / abs(b)
+               for a, b in zip(double["c_per_area_ff_um2"], extended["c_per_area_ff_um2"]))  # fmt: skip
+    assert subs["lim_prec_diff"] == lf._sci(diff)

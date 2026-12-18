@@ -242,6 +242,10 @@ The mesh size of both kinds of refinement is in {numref}`Figure %s of Mesh conve
 - **Double precision and its fallback.** The QS {term}`sweep` runs in double precision. In extended precision the result is the same within the QS noise; the plugin retries a
   solve that fails in double precision in extended precision at the same {term}`tolerances <tolerance>`
   (`precision_fallback`), and the 2D results record every such point (`extended_fallback`).
+- **The time per point in each precision.** On the nfet W 10 / L 0.6 µm cell, a QS point took a
+  median {{ lim_prec_double_s }} s in double precision ({repo}`results/precision-timing`). In
+  extended precision it took {{ lim_prec_extended_s }} s, over the same {{ lim_prec_points }}
+  points. Their Cgg per area agreed within {{ lim_prec_diff }}.
 - **A relative criterion that is unreachable at a potential near 0 V.** {{ DEVSIM }}'s relative error is
   |update| / (|ψ| + 1e-10 V) per node, summed over the equations and regions of the device
   ([`src/Equation/Equation.cc`](https://github.com/devsim/devsim/blob/c83824c7a84e3154b690e4d59966a136fb00296f/src/Equation/Equation.cc),
