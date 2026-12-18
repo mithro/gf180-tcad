@@ -431,7 +431,9 @@ first two at the limit, and each next one resumed from the saved points.
 
 The growth rate also differs between runs of the same points. The earlier untrimmed attempts
 above reached the 16 GiB limit after point 44. This run held {{ lim_repeat_same_last }} MiB after
-point {{ lim_repeat_points }}. Two repeats of points 1 to
+point {{ lim_repeat_points }}.
+
+Two repeats of points 1 to
 {{ lim_repeat_points }} ran one after the other on the same host (issue #281). The second turned off
 transparent huge pages for the job. {numref}`tab-moscap2d-memory-repeats` sets the three runs
 side by side.
