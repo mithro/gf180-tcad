@@ -435,11 +435,11 @@ point {{ lim_repeat_points }}.
 
 Two repeats of points 1 to
 {{ lim_repeat_points }} ran one after the other on the same host (issue #281). The second turned off
-transparent huge pages for the job. {numref}`tab-moscap2d-memory-repeats` sets the three runs
+transparent huge pages for the job. {numref}`tab-moscap2d-repeat-rss` sets the three runs
 side by side.
 
 ~~~{table} The untrimmed runs over the same first points, one run per row. Huge pages were on in all but the last.
-:name: tab-moscap2d-memory-repeats
+:name: tab-moscap2d-repeat-rss
 
 | Run | After point 1 (MiB) | After point {{ lim_repeat_points }} (MiB) | Growth (MiB per point) |
 |---|---:|---:|---:|
