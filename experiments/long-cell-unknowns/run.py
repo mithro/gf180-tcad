@@ -4,8 +4,9 @@
     uv run --locked python experiments/long-cell-unknowns/run.py SCRATCH [default|selected]
 
 On a clean checkout, one device after the other, each in the sandbox (the 2D results image,
-16 GiB, one CPU), runs ``job.py``, which meshes the cell at ``MeshSpec.DEFAULT_2D`` and counts
-without solving. It writes ``results/long-cell-unknowns/<device>.json``, each with the commit, then
+16 GiB, one CPU), runs ``job.py``, which meshes the cell and counts without solving: at
+``MeshSpec.DEFAULT_2D`` (``default``) into ``results/long-cell-unknowns/<device>.json``, or at the
+mesh a 2D job uses (``selected``) into ``<device>-selected.json``, each with the commit. Then
 ``make manifest`` is to be run.
 """
 
