@@ -38,6 +38,10 @@ def main(scratch: Path) -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     for mode, n in RUNS:
         work = scratch / f"{mode}-{n}"
+        if work.exists() and any(work.iterdir()):
+            # a saved state there would be resumed, and its points not timed
+            print(f"{work} is not empty: give an empty SCRATCH", file=sys.stderr)
+            return 2
         work.mkdir(parents=True, exist_ok=True)
         cmd = ["python3", "/work/src/experiments/precision-timing/job.py", DEVICE, GID, mode,
                str(POINTS), image, "/work/out"]  # fmt: skip

@@ -295,7 +295,8 @@ acceptance bound ({repo}`report <results/tcad/meshconv/moscap2d/nfet_05v0/report
 ## The time of a QS point in each precision
 
 The timing runs QS points 1 to {{ lim_prec_last }} of the nfet W 10 / L 0.6 µm cell. It takes the
-path a 2D job takes ({repo}`experiments/precision-timing`). Each precision ran
+path a 2D job takes ({repo}`experiments/precision-timing`), with the fallback to extended
+precision turned off in double precision. Each precision ran
 {{ lim_prec_runs }} times, alternating, on one host with one CPU. Point 1 also counts meshing and
 the equilibrium solve, so each run times the {{ lim_prec_points }} points after it.
 
@@ -307,7 +308,7 @@ are {repo}`results/precision-timing`.
 ```{figure} /_generated/limitations/precision-timing-light.svg
 :name: fig-moscap2d-precision-timing
 :figclass: only-light
-:alt: Line chart of the time per QS point in seconds against the bias point, from point 2 to point 10. Two lines, one per double-precision run, lie flat at about 25 seconds. Two lines, one per extended-precision run, lie flat at about 39 seconds.
+:alt: Line chart of the time per QS point in seconds against the bias point, from point 2 to point 10. Two lines, one per double-precision run, lie flat and low. Two lines, one per extended-precision run, lie flat and higher.
 
 The nfet W 10 / L 0.6 µm cell's QS points 2 to 10: the time each point took, in each timing run.
 Solid: the first run of each precision; dashed: the second.
@@ -315,7 +316,7 @@ Solid: the first run of each precision; dashed: the second.
 
 ```{figure} /_generated/limitations/precision-timing-dark.svg
 :figclass: only-dark
-:alt: Line chart of the time per QS point in seconds against the bias point, from point 2 to point 10. Two lines, one per double-precision run, lie flat at about 25 seconds. Two lines, one per extended-precision run, lie flat at about 39 seconds.
+:alt: Line chart of the time per QS point in seconds against the bias point, from point 2 to point 10. Two lines, one per double-precision run, lie flat and low. Two lines, one per extended-precision run, lie flat and higher.
 
 The nfet W 10 / L 0.6 µm cell's QS points 2 to 10: the time each point took, in each timing run.
 Solid: the first run of each precision; dashed: the second.

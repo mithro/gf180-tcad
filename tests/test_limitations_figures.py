@@ -1669,7 +1669,8 @@ def test_the_precision_timing_compares_the_same_points():
     ancestor = subprocess.run([*git, "merge-base", "--is-ancestor", commit, "HEAD"], check=False)
     assert ancestor.returncode == 0
     changed = subprocess.run([*git, "diff", "--name-only", commit, "HEAD", "--",
-                              "experiments/precision-timing/*.py", "src/gf180tcad/tcad"],
+                              "experiments/precision-timing/*.py", "src/gf180tcad/tcad",
+                              "src/gf180tcad/devices.py", "third_party/gplugins"],
                              capture_output=True, text=True, check=True).stdout  # fmt: skip
     assert changed == "", changed
     modes = sorted({r["mode"] for r in recs})
@@ -1677,8 +1678,24 @@ def test_the_precision_timing_compares_the_same_points():
     assert sorted((r["mode"], r["run"]) for r in recs) == [
         (m, n) for m in modes for n in range(1, len(recs) // len(modes) + 1)
     ]
-    for key in ("device", "geometry", "params", "calibration_sha256", "points", "vg", "path"):
+    for key in ("device", "geometry", "params", "calibration_sha256", "points", "vg", "path",
+                "image", "cpu_model"):  # fmt: skip
         assert len({json.dumps(r[key]) for r in recs}) == 1, key
+    # the image the 2D results run in, at the records' commit and now
+    image_now = (REPO_ROOT / "docker" / "TCAD_IMAGE").read_text("utf-8").split()[0]
+    image_then = subprocess.run([*git, "show", f"{commit}:docker/TCAD_IMAGE"], capture_output=True,
+                                text=True, check=True).stdout.split()[0]  # fmt: skip
+    assert recs[0]["image"] == image_then == image_now
+    # the runs of one precision agree with each other, and extended is the slower: a relabelled
+    # record fails here, not only on the manifest
+    medians = {(r["mode"], r["run"]): statistics.median(r["point_seconds"]) for r in recs}
+    for mode in modes:
+        runs = [v for (m, _), v in medians.items() if m == mode]
+        assert max(runs) / min(runs) < 1 + lf.STYLE["timing_run_spread"], (mode, runs)
+    assert min(v for (m, _), v in medians.items() if m == "extended") > max(
+        v for (m, _), v in medians.items() if m == "double"
+    )
+    assert all(r["points"] == len(r["vg"]) for r in recs) and recs[0]["points"] > 2
     for rec in recs:
         assert rec["path"] == "simulate with state_dir (as a 2D job)"
         assert len(rec["vg"]) == rec["points"] == len(rec["elapsed_seconds"])
