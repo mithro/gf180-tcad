@@ -937,13 +937,13 @@ from the built cell without solving ({repo}`results/long-cell-unknowns`). The no
 include the electrodes, which carry no unknowns. The {term}`drift-diffusion` unknowns add
 {term}`electrons <electron>` and {term}`holes <hole>` in the silicon to the Poisson unknowns.
 
-~~~{table} The L = 10 µm cell, one device and mesh per row.
+~~~{table} The L = 10 µm cell, one device and mesh per row; job: as a 2D job builds it.
 :name: tab-moscap2d-long-cell
 
 | Cell | Nodes | Poisson unknowns | Drift-diffusion unknowns |
 |---|---:|---:|---:|
-| nfet, as a job builds it | {{ lim_long_nfet_selected_nodes }} | {{ lim_long_nfet_selected_poisson }} | {{ lim_long_nfet_selected_dd }} |
-| pfet, as a job builds it | {{ lim_long_pfet_selected_nodes }} | {{ lim_long_pfet_selected_poisson }} | {{ lim_long_pfet_selected_dd }} |
+| nfet, job | {{ lim_long_nfet_selected_nodes }} | {{ lim_long_nfet_selected_poisson }} | {{ lim_long_nfet_selected_dd }} |
+| pfet, job | {{ lim_long_pfet_selected_nodes }} | {{ lim_long_pfet_selected_poisson }} | {{ lim_long_pfet_selected_dd }} |
 | nfet, `DEFAULT_2D` | {{ lim_long_nfet_default_nodes }} | {{ lim_long_nfet_default_poisson }} | {{ lim_long_nfet_default_dd }} |
 | pfet, `DEFAULT_2D` | {{ lim_long_pfet_default_nodes }} | {{ lim_long_pfet_default_poisson }} | {{ lim_long_pfet_default_dd }} |
 ~~~
