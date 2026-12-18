@@ -780,7 +780,7 @@ def memory_untrimmed_segments(roots: Roots = DEFAULT_ROOTS) -> list[dict]:
 #: The repeats of the untrimmed sweep's first points (issue #281), by key: the record's name
 #: suffix and its label. ``same`` is the first run's first points (:func:`memory_untrimmed`).
 MEMORY_REPEATS = {
-    "same": ("untrimmed", "first run, huge pages on"),
+    "same": ("untrimmed", "December run, huge pages on"),
     "on": ("repeat-thp-on", "repeat, huge pages on"),
     "off": ("repeat-thp-off", "repeat, huge pages off"),
 }
@@ -874,8 +874,8 @@ def _memory_trim_substitutions(roots: Roots) -> dict[str, str]:
     :func:`memory_untrimmed_segments`, numbered from 1 (``lim_untrimmed<n>_first``, ``_last``,
     ``_rss_first``, ``_rss_last``, ``_growth``, ``_last_vg``). The repeats of
     :func:`memory_repeats`, by key: the last point (``lim_repeat_points``), and per run the
-    memory after the first and last point and the growth per point (``lim_repeat_<key>_first``,
-    ``_last``, ``_growth``, MiB)."""
+    memory after the first and last point, its highest and the growth per point
+    (``lim_repeat_<key>_first``, ``_last``, ``_peak``, ``_growth``, MiB)."""
     rec = memory_trim(roots)
     raw = memory_untrimmed(roots)
     rss = [p["rss_mib"] for p in rec["points"]]
@@ -899,6 +899,7 @@ def _memory_trim_substitutions(roots: Roots) -> dict[str, str]:
             for name, v in (
                 ("first", f"{rep['points'][0]['rss_mib']}"),
                 ("last", f"{rep['points'][-1]['rss_mib']}"),
+                ("peak", f"{max(p['rss_mib'] for p in rep['points'])}"),
                 ("growth", f"{round(memory_growth(rep))}"),
             )
         },

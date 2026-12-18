@@ -12,7 +12,8 @@ logged reading is next to it. The record is then written by
 ``untrimmed_record.py``. Run it on a clean checkout and nothing else beside it.
 
 ``--no-thp`` turns transparent huge pages off for the job, and ``--stop-after N`` ends it after
-point N (issue #281; ``untrimmed_site/sitecustomize.py``).
+point N (issue #281; ``untrimmed_site/sitecustomize.py``). The job's own output, where
+``--no-thp`` prints the process's ``THP_enabled`` line, is kept as ``SCRATCH/job-output.log``.
 """
 
 import subprocess
@@ -48,15 +49,26 @@ def main(scratch: Path, no_thp: bool = False, stop_after: int = 0) -> int:
     scratch.mkdir(parents=True, exist_ok=True)
     print(f"progress in {scratch / 'progress_qs.log'}", flush=True)
     try:
-        res = sandbox.run(command(no_thp, stop_after), out_dir=scratch, image=image_ref(job_image(2, None)),
-                          mem=JOB_MEM_2D, cpus=JOB_CPUS)  # fmt: skip
+        res = sandbox.run(command(no_thp, stop_after), out_dir=scratch,
+                          image=image_ref(job_image(2, None)), mem=JOB_MEM_2D,
+                          cpus=JOB_CPUS)  # fmt: skip
         print(f"the sweep finished (rc {res.returncode})")
     except sandbox.SandboxError as e:
+        res = e.result
         print(
-            f"the sandbox stopped the job (rc {e.result.returncode}); 137 is a kill, at the "
+            f"the sandbox stopped the job (rc {res.returncode}); 137 is a kill, at the "
             "memory limit when the last logged rss is next to it"
         )
+    keep_output(scratch, res)
     return 0
+
+
+def keep_output(scratch: Path, res) -> Path:
+    """Write the job's stdout and stderr to ``scratch/job-output.log``: the sandbox removes the
+    container, and with it the only other copy."""
+    path = scratch / "job-output.log"
+    path.write_text(f"--- stdout\n{res.stdout or ''}--- stderr\n{res.stderr or ''}", "utf-8")
+    return path
 
 
 if __name__ == "__main__":
