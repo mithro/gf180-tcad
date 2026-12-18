@@ -1107,15 +1107,33 @@ def test_a_quotation_wrapped_across_lines_hides_no_prose(tmp_path):
     assert len(fails) == 1 and "sentence of 29 words" in fails[0]
 
 
-def test_curly_quotes_that_do_not_balance_are_stripped_per_line(tmp_path):
-    """An opening curly quote with no close leaves the next lines counted."""
-    page = """
-        # T
+LONG_LINE = (
+    "The wafer is held on the chuck by a vacuum that the operator checks before every run with a "
+    "gauge on the side of the tool."
+)
 
-        The label reads “Vacuum on.
-        The wafer is held on the chuck by a vacuum that the operator checks before every run with a gauge on the side of the tool.
-        """
-    assert len(_sentence_fails(tmp_path, page)) == 1
+
+@pytest.mark.parametrize(
+    "first, last",
+    [
+        ('The chuck takes a 6" wafer.', 'It also takes an 8" wafer.'),  # two inch marks
+        ('Type `"` to quote.', 'Type `"` again.'),  # quotes inside code spans
+        ('The chuck takes a 6" wafer.', 'It is "flat" on an 8" chuck.'),  # inch marks and a pair
+        ("The label reads “Vacuum on.", "The second label reads “Gas on” in red."),  # curly
+        ('The guide says "always.', 'It says "check" twice.'),  # an opener never closed
+        ('The guide says "always.', 'It takes an 8" wafer.'),  # an inch mark closes nothing
+        ('Type ` "quoted` here.', 'It ends" there.'),  # an opener inside code opens nothing
+        ("The label reads “Vacuum on.", 'It ends" there.'),  # curly and straight never pair
+    ],
+)
+def test_quotes_that_do_not_pair_hide_no_prose(tmp_path, first, last):
+    """#239 review of #291: a quote that is not one end of a quotation hides nothing between
+    the lines, so the long sentence in the middle is still counted."""
+    page = f"# T\n\n{first}\n{LONG_LINE}\n{last}\n"
+    path = tmp_path / "page.md"
+    path.write_text(page, encoding="utf-8")
+    out = _run("--no-front-matter", str(path)).stdout
+    assert [ln for ln in out.splitlines() if "FAIL sentence" in ln] != [], (first, last)
 
 
 def _run_page(tmp_path, text: str) -> str:
@@ -1320,3 +1338,15 @@ def test_role_syntax_inside_code_is_code(tmp_path):
         f"Jinja opens with `{{{{` and {filler} closes with `}}}}` here.\n"
     )
     assert _sentence_lines(_run_page(tmp_path, page)) == ["3", "5"]
+
+
+def test_an_html_attribute_value_is_a_mention(tmp_path):
+    """The quoted value of an HTML attribute (the README's <picture> sources) counts as one word."""
+    page = """
+        # T
+
+        <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/a-dark.svg one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty">
+        </picture>
+        """
+    assert _sentence_fails(tmp_path, page) == []

@@ -9,7 +9,8 @@
 # "# LOCAL" (the --rules option: the house rules FIGURE, EQUATION and FILELINK of gf180-tcad
 # spec §10.3; {table} directives read as tables; fences, directives and pipe tables indented
 # under a list item; links, code and quotes stripped over the joined paragraph, so one that
-# wraps across lines is a mention (quotes per line instead when they do not pair up); fence indents count from the holding list item's content
+# wraps across lines is a mention (a quote pairs only with a closing quote at a word's end, not
+# inside code or after a digit, so a lone or inch-mark quote hides nothing); fence indents count from the holding list item's content
 # column, a close is a run of the opener's character at least as long and under that column
 # plus 4, an unclosed fence ends with its list item or the page and is warned about, and a
 # backtick fence opener holds no backtick after its mark; for the sentence count a MyST role is
@@ -38,44 +39,18 @@ Warns (no failure) on: the watched words new / now / latest; a paragraph over 5 
 
 Markdown dialects: CommonMark, MyST (``` {directive} and ::: fences, % comments) and GitHub (> [!NOTE]).
 """
-
 import argparse
 import pathlib
 import re
 import sys
 
-BANNED = [
-    "just",
-    "simply",
-    "easy",
-    "easily",
-    "straightforward",
-    "please note",
-    "click here",
-    "currently",
-    "soon",
-    "e.g.",
-    "i.e.",
-    "etc.",
-    "in order to",
-    "as of this writing",
-]
+BANNED = ["just", "simply", "easy", "easily", "straightforward", "please note", "click here", "currently",
+          "soon", "e.g.", "i.e.", "etc.", "in order to", "as of this writing"]
 WATCH = ["new", "now", "latest"]
 PHRASES = ["Future:", "Sources:", "unverified", "TODO", "not yet", "as read on"]
 HOWTO_HEADINGS = ["What you need", "Steps", "Check", "If it fails", "Next"]
-CALLOUT_DIRECTIVES = {
-    "note",
-    "warning",
-    "tip",
-    "important",
-    "caution",
-    "admonition",
-    "hint",
-    "danger",
-    "attention",
-    "seealso",
-    "error",
-}
+CALLOUT_DIRECTIVES = {"note", "warning", "tip", "important", "caution", "admonition", "hint", "danger",
+                      "attention", "seealso", "error"}
 LIST_ITEM = re.compile(r"^\s*(\d+[.)]|[-*+])\s+")
 STEP_ITEM = re.compile(r"^\s*\d+[.)]\s+")
 IMAGE = re.compile(r"!\[([^\]]*)\]\([^)]*\)")
@@ -95,28 +70,40 @@ def words(s):
 
 def mentions_stripped(line):
     line = IMAGE.sub(" ", line)
-    line = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", line)  # keep link text only
-    line = re.sub(r"`[^`]*`", " X ", line)  # code spans are mentions
-    line = re.sub(r"\"[^\"]*\"", " X ", line)  # quoted spans are mentions
+    line = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", line)   # keep link text only
+    line = re.sub(r"`[^`]*`", " X ", line)                 # code spans are mentions
+    line = re.sub(r"\"[^\"]*\"", " X ", line)              # quoted spans are mentions
     line = re.sub(r"“[^”]*”", " X ", line)
     return line
 
 
 # --- LOCAL (gf180-tcad): mentions_stripped in two halves, for the sentence count, with
 # roles, substitutions and bold (#229)
-def _quotes_stripped(line):
-    line = re.sub(r"\"[^\"]*\"", " X ", line)
-    return re.sub(r"“[^”]*”", " X ", line)
-
-
-def _paragraph_quotes_stripped(lines):
-    # #239: a quotation that wraps across lines is a mention, so quotes are stripped over the
-    # joined paragraph when its straight quotes pair up and its curly ones balance; otherwise
-    # per line, so a lone " (an inch mark, a typo) cannot hide the rest of the paragraph.
-    joined = " ".join(line.strip() for line in lines)
-    if joined.count('"') % 2 == 0 and joined.count("“") == joined.count("”"):
-        return _quotes_stripped(joined)
-    return " ".join(_quotes_stripped(line).strip() for line in lines)
+def _paired_quotes_stripped(text):
+    # #239: each quotation of the joined paragraph, wrapped across lines or not, becomes one
+    # word; only a quote that opens (at a word's start, or after = as in an HTML attribute) and
+    # one that closes (at a word's end) pair, and only outside code spans. A quote after a digit (an inch mark), one with space on
+    # both sides, or one never closed is left in place, so it can hide no prose.
+    spans, opened, code = [], {}, False
+    for i, c in enumerate(text):
+        if c == "`":
+            code = not code
+            continue
+        if code or c not in "\"“”":
+            continue
+        before = text[i - 1] if i else " "
+        after = text[i + 1] if i + 1 < len(text) else " "
+        kind = "“" if c in "“”" else '"'
+        opens = (c == "“" or (c == '"' and not after.isspace() and (before.isspace() or before in "([=")))
+        closes = (c == "”" or (c == '"' and not before.isspace() and not before.isdigit()
+                               and (after.isspace() or after in ".,;:!?)]>/")))
+        if closes and kind in opened:
+            spans.append((opened.pop(kind), i))
+        elif opens:
+            opened[kind] = i
+    for start, end in sorted(spans, reverse=True):
+        text = text[:start] + " X " + text[end + 1:]
+    return text
 
 
 def _role_text(m):
@@ -140,8 +127,6 @@ def _links_and_code_stripped(text):
     text = re.sub(r"(?:\{([\w:.-]+)\})?`([^`]*)`", _role_text, text)
     text = re.sub(r"\{\{[^}]*\}\}", " X ", text)
     return text.replace("**", "")
-
-
 # --- end LOCAL
 
 
@@ -172,9 +157,7 @@ class Page:
         outside_sphinx = self.name in ("README.md", "CONTRIBUTING.md")  # LOCAL
         rules = getattr(self.args, "rules", ())  # LOCAL
         reader = include_reader(self.path)  # LOCAL
-        for line, check, msg in rule_findings(
-            self.text, rules, not outside_sphinx, reader
-        ):  # LOCAL
+        for line, check, msg in rule_findings(self.text, rules, not outside_sphinx, reader):  # LOCAL
             self.failed = True  # LOCAL
             print(f"{self.path}:{line}: FAIL {check} {msg}")  # LOCAL
         if "figure" in rules:  # LOCAL
@@ -220,9 +203,9 @@ class Page:
         """Return a list of (lineno, line, kind) for prose lines, with kind in prose/heading/table/callout."""
         out = []
         in_fm = False
-        fence = None  # the fence string that opened a skipped block
+        fence = None          # the fence string that opened a skipped block
         fence_line = fence_col = 0  # LOCAL (gf180-tcad, #239): where it opened, its item's column
-        table_fence = None  # LOCAL (gf180-tcad): the fence of an open {table} directive
+        table_fence = None    # LOCAL (gf180-tcad): the fence of an open {table} directive
         in_callout = 0
         callout_fence = []
         # LOCAL (gf180-tcad): the line numbers of indented pipe tables (a block of lines that
@@ -271,7 +254,7 @@ class Page:
             d = DIRECTIVE.match(line.lstrip())
             if d and d.group(2).lower() == "table" and not table_fence:
                 table_fence = d.group(1)
-                caption = line.lstrip()[d.end() :].strip()
+                caption = line.lstrip()[d.end():].strip()
                 if caption:
                     out.append((i, caption, "prose"))
                 continue
@@ -287,7 +270,7 @@ class Page:
             f = FENCE.match(line.lstrip())  # LOCAL
             # LOCAL (gf180-tcad, #239): a backtick fence's info string holds no backtick
             # (CommonMark), so a wrapped prose line that starts with ```code``` opens nothing.
-            if f and f.group(1)[0] == "`" and "`" in line.lstrip()[len(f.group(1)) :]:  # LOCAL
+            if f and f.group(1)[0] == "`" and "`" in line.lstrip()[len(f.group(1)):]:  # LOCAL
                 f = None  # LOCAL
             if f:
                 mark = f.group(1)
@@ -311,9 +294,7 @@ class Page:
                 out.append((i, line, "heading"))
                 continue
             kind = "callout" if in_callout else "prose"
-            out.append(
-                (i, line.lstrip("> ") if line.startswith(">") and in_callout else line, kind)
-            )
+            out.append((i, line.lstrip("> ") if line.startswith(">") and in_callout else line, kind))
         if fence:  # LOCAL (gf180-tcad, #239)
             self.warn(fence_line, "fence never closed: it runs to the end of the page")  # LOCAL
         return out
@@ -337,26 +318,15 @@ class Page:
             if kind != "prose" and kind != "callout":
                 list_count = 0
                 continue
-            is_item = (
-                bool(LIST_ITEM.match(line))
-                and not line.startswith("  ")
-                and not line.startswith("\t")
-            )
-            is_sub = bool(LIST_ITEM.match(line)) and (
-                line.startswith("  ") or line.startswith("\t")
-            )
+            is_item = bool(LIST_ITEM.match(line)) and not line.startswith("  ") and not line.startswith("\t")
+            is_sub = bool(LIST_ITEM.match(line)) and (line.startswith("  ") or line.startswith("\t"))
             if is_item:
                 if list_count == 0:
                     list_start = i
                 list_count += 1
                 if list_count == 8:
                     self.fail(i, f"more than 7 items in the list starting at line {list_start}")
-            elif (
-                line.strip()
-                and not is_sub
-                and not line.startswith("  ")
-                and not line.startswith("\t")
-            ):
+            elif line.strip() and not is_sub and not line.startswith("  ") and not line.startswith("\t"):
                 list_count = 0
             if kind == "callout" and STEP_ITEM.match(line):
                 self.fail(i, "a numbered step inside a callout")
@@ -367,12 +337,8 @@ class Page:
                 self.warn(1, "how-to headings come from an {include}: lint the included file")
             elif titles != HOWTO_HEADINGS:
                 line = h2[0][0] if h2 else 1
-                self.fail(
-                    line,
-                    "how-to headings must be exactly: "
-                    + " · ".join(HOWTO_HEADINGS)
-                    + f" (found: {' · '.join(titles) or 'none'})",
-                )
+                self.fail(line, "how-to headings must be exactly: " + " · ".join(HOWTO_HEADINGS)
+                          + f" (found: {' · '.join(titles) or 'none'})")
 
     def words_and_images(self, prose):
         for i, line, kind in prose:
@@ -404,16 +370,13 @@ class Page:
         def flush():
             if not para:
                 return
-            # LOCAL (gf180-tcad): quotes are stripped over the joined paragraph when they pair up,
-            # else per line, so a lone " (an inch mark, a typo) cannot hide the rest of the
-            # paragraph (#239); links and code spans over the joined paragraph, so one that wraps
-            # across lines is a mention.
-            joined = _paragraph_quotes_stripped(para)  # LOCAL
+            # LOCAL (gf180-tcad): quotes, links and code spans are stripped over the joined
+            # paragraph, so one that wraps across lines is a mention; a quote pairs only with a
+            # closing one, so a lone " (an inch mark, a typo) hides no prose (#239).
+            joined = _paired_quotes_stripped(" ".join(l.strip() for l in para))  # LOCAL
             joined = _links_and_code_stripped(joined)  # LOCAL
             joined = re.sub(r"^\s*(\d+[.)]|[-*+])\s+", "", joined)
-            sents = [
-                x for x in re.split(r"(?<=[.!?])\s+(?=[A-Z\"'(“])", joined.strip()) if x.strip()
-            ]
+            sents = [x for x in re.split(r"(?<=[.!?])\s+(?=[A-Z\"'(“])", joined.strip()) if x.strip()]
             for x in sents:
                 if words(x) > 25:
                     self.fail(start, f"sentence of {words(x)} words: {x[:60]}…")
@@ -503,61 +466,24 @@ house rules (--rules all, or a comma-separated subset of figure,equation,filelin
 Each finding prints PATH:LINE: FAIL CHECK message.
 """
 
-SITUATION_NOUNS = (
-    "curve",
-    "mesh",
-    "stack",
-    "profile",
-    "cross section",
-    "region",
-    "sweep",
-    "layout",
-    "die",
-    "junction",
-    "band",
-    "band diagram",
-    "band gap",
-    "bandgap",
-    "gate",
-    "oxide",
-    "channel",
-    "body",
-    "bodies",
-    "doping",
-    "dopant",
-    "depletion",
-    "depleted layer",
-    "fringe",
-    "plan view",
-    "drawing",
-    "diagram",
-    "plot",
-    "graph",
-    "crystal",
-    "bond",
-)
+SITUATION_NOUNS = ("curve", "mesh", "stack", "profile", "cross section", "region", "sweep",
+                   "layout", "die", "junction", "band", "band diagram", "band gap", "bandgap",
+                   "gate", "oxide", "channel", "body", "bodies", "doping", "dopant", "depletion",
+                   "depleted layer", "fringe", "plan view", "drawing", "diagram", "plot", "graph",
+                   "crystal", "bond")
 # Not "geometry": in these docs it names a W/L size ({term}`geometry id`), not a shape.
 # A space in a noun matches a space or a hyphen ("cross-section", "plan-view"). Longer nouns
 # first, so "band diagram" wins over "band".
-_NOUN = re.compile(
-    r"(?<![\w-])("
-    + "|".join(
-        re.escape(n).replace(r"\ ", r"[\s-]+")
-        for n in sorted(SITUATION_NOUNS, key=len, reverse=True)
-    )
-    + r")(e?s)?(?![\w-])",
-    flags=re.I,
-)
+_NOUN = re.compile(r"(?<![\w-])(" + "|".join(
+    re.escape(n).replace(r"\ ", r"[\s-]+") for n in sorted(SITUATION_NOUNS, key=len, reverse=True))
+    + r")(e?s)?(?![\w-])", flags=re.I)
 # Nouns with a common non-physical sense count only with a qualifier: "the well" or "n-well",
 # not "works well"; "electric field", not "the field `t_ox`".
 _QUALIFIED_NOUN = re.compile(
     r"(?:\b[np][-+]?-|\bdeep\s+|\bthe\s+|\beach\s+|\bone\s+|\ba\s+)(wells?)(?![\w-])|\b(wells)\b"
-    r"|\b(?:electric|fringe|fringing|lateral|vertical|surface)\s+(fields?)\b",
-    flags=re.I,
-)
-_ABOVE = re.compile(
-    r"\b((?:figure|drawing|plot|graph|diagram|picture|image)s?\s+(?:above|below))\b", flags=re.I
-)
+    r"|\b(?:electric|fringe|fringing|lateral|vertical|surface)\s+(fields?)\b", flags=re.I)
+_ABOVE = re.compile(r"\b((?:figure|drawing|plot|graph|diagram|picture|image)s?\s+(?:above|below))\b",
+                    flags=re.I)
 _FENCE_OPEN = re.compile(r"^(\s*)(`{3,}|~{3,}|:{3,})\s*(.*)$")
 _PROSE_DIRECTIVES = CALLOUT_DIRECTIVES | {"dropdown", "card", "tab-item", "tab-set"}
 _MATH_OPEN = re.compile(r"^\s*\$\$(.*)$")
@@ -566,125 +492,37 @@ _ROLE = re.compile(r"\{(?P<name>[\w:.-]+)\}`(?P<body>[^`]*)`")
 _MD_LINK = re.compile(r"\[(?:[^\[\]]|\[[^\]]*\])*\]\([^)]*\)")
 _CODE = re.compile(r"(?<!`)`(?P<body>[^`]+)`(?!`)")
 _PATH_DIRS = r"(results|tools|data|docs|src|tests|docker|third_party|bin|logs)"
-_PATH_EXTS = (
-    r"(py|json|toml|md|csv|tsv|yml|yaml|txt|svg|png|sh|cfg|ini|lock|gds|tcl|ipynb|log|pdf|msh|exo)"
-)
+_PATH_EXTS = r"(py|json|toml|md|csv|tsv|yml|yaml|txt|svg|png|sh|cfg|ini|lock|gds|tcl|ipynb|log|pdf|msh|exo)"
 _PLAIN_NAMES = r"(Makefile|Dockerfile|Containerfile|README|LICENSE|CONTRIBUTING|CHANGELOG)"
 _LINE_NO = r"(:\d+(-\d+)?)"
-_PATHLIKE = re.compile(
-    rf"^(\./)?{_PATH_DIRS}/\S*$"
-    rf"|^[^\s/]*(/[^\s/]+)*\.{_PATH_EXTS}(#\S*|::\S*|{_LINE_NO})?$"
-    rf"|^([^\s/]+/)*{_PLAIN_NAMES}{_LINE_NO}?$"
-)
+_PATHLIKE = re.compile(rf"^(\./)?{_PATH_DIRS}/\S*$"
+                       rf"|^[^\s/]*(/[^\s/]+)*\.{_PATH_EXTS}(#\S*|::\S*|{_LINE_NO})?$"
+                       rf"|^([^\s/]+/)*{_PLAIN_NAMES}{_LINE_NO}?$")
 # A file name in prose, outside code, roles and links: a path under a repository folder, a path
 # under ~/, or a name with a file extension.
-_PROSE_PATH = re.compile(
-    rf"(?<![\w/.~-])((\./)?{_PATH_DIRS}/[\w./-]*[\w/]"
-    rf"|([\w.-]+/)*(Makefile|Dockerfile|Containerfile)"
-    rf"|[\w-]+(/[\w.-]+)*\.{_PATH_EXTS}{_LINE_NO}?)(?![\w/-])"
-)
+_PROSE_PATH = re.compile(rf"(?<![\w/.~-])((\./)?{_PATH_DIRS}/[\w./-]*[\w/]"
+                         rf"|([\w.-]+/)*(Makefile|Dockerfile|Containerfile)"
+                         rf"|[\w-]+(/[\w.-]+)*\.{_PATH_EXTS}{_LINE_NO}?)(?![\w/-])")
 # A path under ~/ is a file on the reader's own computer: there is nothing to link to, so
 # FILELINK does not report it (link the code that writes it where the text needs one).
 # `np.log`, `logger.log`, `self.md`: Python names, not files.
-_CODE_NAMES = {
-    "np",
-    "numpy",
-    "math",
-    "logger",
-    "logging",
-    "log",
-    "self",
-    "cls",
-    "os",
-    "sys",
-    "re",
-    "sp",
-    "scipy",
-    "plt",
-    "pd",
-    "json",
-}
-GREEK = {
-    "alpha",
-    "beta",
-    "gamma",
-    "delta",
-    "epsilon",
-    "varepsilon",
-    "zeta",
-    "eta",
-    "theta",
-    "vartheta",
-    "iota",
-    "kappa",
-    "lambda",
-    "mu",
-    "nu",
-    "xi",
-    "pi",
-    "rho",
-    "varrho",
-    "sigma",
-    "varsigma",
-    "tau",
-    "upsilon",
-    "phi",
-    "varphi",
-    "chi",
-    "psi",
-    "omega",
-    "Gamma",
-    "Delta",
-    "Theta",
-    "Lambda",
-    "Xi",
-    "Pi",
-    "Sigma",
-    "Upsilon",
-    "Phi",
-    "Psi",
-    "Omega",
-}
+_CODE_NAMES = {"np", "numpy", "math", "logger", "logging", "log", "self", "cls", "os", "sys", "re",
+               "sp", "scipy", "plt", "pd", "json"}
+GREEK = {"alpha", "beta", "gamma", "delta", "epsilon", "varepsilon", "zeta", "eta", "theta",
+         "vartheta", "iota", "kappa", "lambda", "mu", "nu", "xi", "pi", "rho", "varrho", "sigma",
+         "varsigma", "tau", "upsilon", "phi", "varphi", "chi", "psi", "omega", "Gamma", "Delta",
+         "Theta", "Lambda", "Xi", "Pi", "Sigma", "Upsilon", "Phi", "Psi", "Omega"}
 # Upright function names: "sin x" written without the backslash is sin, not s, i and n.
-_FUNCTION_NAMES = {
-    "sin",
-    "cos",
-    "tan",
-    "cot",
-    "sec",
-    "csc",
-    "sinh",
-    "cosh",
-    "tanh",
-    "coth",
-    "arcsin",
-    "arccos",
-    "arctan",
-    "exp",
-    "ln",
-    "log",
-    "lg",
-    "max",
-    "min",
-    "sup",
-    "inf",
-    "lim",
-    "det",
-    "erf",
-    "erfc",
-    "sgn",
-    "arg",
-}
+_FUNCTION_NAMES = {"sin", "cos", "tan", "cot", "sec", "csc", "sinh", "cosh", "tanh", "coth",
+                   "arcsin", "arccos", "arctan", "exp", "ln", "log", "lg", "max", "min", "sup",
+                   "inf", "lim", "det", "erf", "erfc", "sgn", "arg"}
 _TEXT_COMMANDS = {"mathrm", "text", "textrm", "operatorname", "mbox", "hbox", "label", "tag"}
-_WHERE_ITEM = re.compile(
-    r"^\s*[-*]\s+(?P<syms>\$[^$]+\$(?:\s*(?:,|and)\s*\$[^$]+\$)*)(?P<rest>.*)$", flags=re.S
-)
+_WHERE_ITEM = re.compile(r"^\s*[-*]\s+(?P<syms>\$[^$]+\$(?:\s*(?:,|and)\s*\$[^$]+\$)*)(?P<rest>.*)$",
+                         flags=re.S)
 _UNIT = re.compile(r",\s*(in\s+(?P<unit>[^,;]+?)|dimensionless)[.;]?\s*$", flags=re.S)
 # An SI unit written with symbols: m, cm⁻³, F/m², m²/(V·s), eV, cm^-3, 1/cm³.
-_UNIT_ONE = (
-    r"(?:(?:[YZEPTGMkhdcmµμunpfa]?(?:mol|cd|Hz|Pa|eV|rad|sr|Wb|Ω|m|s|g|A|K|V|F|C|J|W|S|H|T|N|L))"
-    r"|1)(?:\^\{?[-−]?\d+\}?|[⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)?"
-)
+_UNIT_ONE = (r"(?:(?:[YZEPTGMkhdcmµμunpfa]?(?:mol|cd|Hz|Pa|eV|rad|sr|Wb|Ω|m|s|g|A|K|V|F|C|J|W|S|H|T|N|L))"
+             r"|1)(?:\^\{?[-−]?\d+\}?|[⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)?")
 _UNIT_EXPR = re.compile(rf"{_UNIT_ONE}(?:\s*[·⋅*/ ]\s*{_UNIT_ONE})*")
 
 
@@ -705,9 +543,9 @@ def _group(s, i):
         elif s[j] == "}":
             depth -= 1
             if depth == 0:
-                return s[i + 1 : j], j + 1
+                return s[i + 1:j], j + 1
         j += 1
-    return s[i + 1 :], len(s)
+    return s[i + 1:], len(s)
 
 
 def _subscript(s):
@@ -752,10 +590,10 @@ def latex_symbols(latex):
                 sub, i = _group(latex, i)
             elif i < len(latex) and latex[i] == "\\":
                 m = re.match(r"\\[A-Za-z]+", latex[i:])
-                sub = m.group(0) if m else latex[i : i + 2]
+                sub = m.group(0) if m else latex[i:i + 2]
                 i += len(sub)
             else:
-                sub, i = latex[i : i + 1], i + 1
+                sub, i = latex[i:i + 1], i + 1
             base += "_" + _subscript(sub)
         while i < len(latex) and latex[i] == "'":
             base, i = base + "'", i + 1
@@ -858,12 +696,10 @@ def _visible(line):
     return line
 
 
-_SOFTWARE_STACK = re.compile(
-    r"\b(software|TCAD|tool|image|latest|stable|dev|2023|Sept-2023|two|both)"
-    r"\s+stacks?\b|\bstacks?\s+of\s+20\d\d\b|\bstacks?\s+of\s+(?:the\s+)?(?:\w+\s+)?results\b"
-    r"|\b(?:entry|quality|review|merge)\s+gates?\b",
-    flags=re.I,
-)
+_SOFTWARE_STACK = re.compile(r"\b(software|TCAD|tool|image|latest|stable|dev|2023|Sept-2023|two|both)"
+                             r"\s+stacks?\b|\bstacks?\s+of\s+20\d\d\b|\bstacks?\s+of\s+(?:the\s+)?(?:\w+\s+)?results\b"
+                             r"|\b(?:entry|quality|review|merge)\s+gates?\b",
+                             flags=re.I)
 _FIGURE_OK = re.compile(r"<!--\s*figure-ok:\s*(?P<reason>[^>]*?)\s*-->")
 # README.md's figure: a Markdown image, or the <img> of a <picture> that follows the theme.
 _IMAGE_LINE = re.compile(r"^\s*(!\[[^\]]+\]\([^)]+\)|<img\s[^>]*\balt=\"[^\"]+\"[^>]*\bsrc=)")
@@ -874,22 +710,15 @@ _NUMREF = re.compile(r"\{numref\}`(?:([^`<]*)<)?\s*([^`<>]+?)\s*>?`")
 
 def _table_names(lines):
     """The :name: of each {table} directive on the page."""
-    return {
-        m.group(1)
-        for _, ln, k in lines
-        if k == "tableopt"
-        for m in [re.match(r"^\s*:name:\s*(\S+)", ln)]
-        if m
-    }
+    return {m.group(1) for _, ln, k in lines if k == "tableopt"
+            for m in [re.match(r"^\s*:name:\s*(\S+)", ln)] if m}
 
 
 def _cites_a_figure(line, tables):
     """Whether the line has a {numref} to something other than a table: a {table} named on the
     page, or a "tab-" name (the label prefix of every table)."""
-    return any(
-        m.group(2) not in tables and not m.group(2).startswith("tab-")
-        for m in _NUMREF.finditer(line)
-    )
+    return any(m.group(2) not in tables and not m.group(2).startswith("tab-")
+               for m in _NUMREF.finditer(line))
 
 
 def figure_findings(lines, sphinx=True):
@@ -904,11 +733,8 @@ def figure_findings(lines, sphinx=True):
         has_figure = any(k == "figure" or _cites_a_figure(ln, tables) for _, ln, k in sec)
         if not sphinx:
             has_figure = has_figure or any(_IMAGE_LINE.match(ln) for _, ln, _k in sec)
-        opt_out = any(
-            len((m.group("reason") or "").split()) >= OPT_OUT_WORDS
-            for _, ln, _k in sec
-            for m in _FIGURE_OK.finditer(ln)
-        )
+        opt_out = any(len((m.group("reason") or "").split()) >= OPT_OUT_WORDS
+                      for _, ln, _k in sec for m in _FIGURE_OK.finditer(ln))
         if has_figure or opt_out:
             continue
         title = sec[0][1].lstrip("# ").strip() if sec and sec[0][2] == "heading" else "(page top)"
@@ -918,26 +744,14 @@ def figure_findings(lines, sphinx=True):
             text = _SOFTWARE_STACK.sub(" ", _visible(line))
             above = _ABOVE.search(text)
             if above:
-                out.append(
-                    (
-                        i,
-                        "FIGURE",
-                        f"section '{title}' refers to the {above.group(1).lower()} "
-                        "with no {numref}: cite the figure by its name",
-                    )
-                )
+                out.append((i, "FIGURE", f"section '{title}' refers to the {above.group(1).lower()} "
+                                         "with no {numref}: cite the figure by its name"))
                 break
             m = _NOUN.search(text) or _QUALIFIED_NOUN.search(text)
             if m:
                 noun = next(g for g in m.groups() if g and g.lower() not in ("s", "es"))
-                out.append(
-                    (
-                        i,
-                        "FIGURE",
-                        f"section '{title}' describes a {noun.lower()} with no "
-                        "{figure} and no {numref} in it",
-                    )
-                )
+                out.append((i, "FIGURE", f"section '{title}' describes a {noun.lower()} with no "
+                                         "{figure} and no {numref} in it"))
                 break
     return out
 
@@ -1013,68 +827,40 @@ def figure_form_findings(lines, include_text=None):
     out = []
     # A {numref} to another page's figure names that page, so the reader knows where it leads.
     targets = {opts["name"] for _, opts, _ in _figure_blocks(lines) if opts.get("name")}
-    targets |= {
-        re.match(r"^\s*\(([\w.:-]+)\)=", ln).group(1)
-        for _, ln, k in lines
-        if k == "label" and re.match(r"^\s*\(([\w.:-]+)\)=", ln)
-    }
+    targets |= {re.match(r"^\s*\(([\w.:-]+)\)=", ln).group(1) for _, ln, k in lines if k == "label"
+                and re.match(r"^\s*\(([\w.:-]+)\)=", ln)}
     targets |= _table_names(lines)
     included, unread = _included_names(lines, include_text)
     targets |= included
     for i, text, target in refs:
         if target in targets:
             continue
-        words = re.sub(
-            r"%s|\{number\}|\{name\}|\bFig(ure)?\b\.?|\bTable\b", " ", text or ""
-        ).split()
+        words = re.sub(r"%s|\{number\}|\{name\}|\bFig(ure)?\b\.?|\bTable\b", " ", text or "").split()
         if len(words) < 2 and unread:
             # The target may be in a file the page includes but that cannot be read yet: say
             # that, not that it is on another page.
-            out.append(
-                (
-                    i,
-                    "FIGURE-FORM",
-                    f"{{numref}} to '{target}', not on the page as read: "
-                    f"cannot read included {', '.join(unread)}; run a docs "
-                    "build first (it writes docs/_generated), then lint "
-                    "again",
-                )
-            )
+            out.append((i, "FIGURE-FORM", f"{{numref}} to '{target}', not on the page as read: "
+                                          f"cannot read included {', '.join(unread)}; run a docs "
+                                          "build first (it writes docs/_generated), then lint "
+                                          "again"))
         elif len(words) < 2:
             what = ("a table", "Table") if target.startswith("tab-") else ("a figure", "Figure")
-            out.append(
-                (
-                    i,
-                    "FIGURE-FORM",
-                    f"{{numref}} to '{target}', {what[0]} on another page: "
-                    "write the page's title in the text, so the reader "
-                    f"knows where it leads, {{numref}}`{what[1]} %s of <title> "
-                    f"<{target}>`",
-                )
-            )
+            out.append((i, "FIGURE-FORM", f"{{numref}} to '{target}', {what[0]} on another page: "
+                                          "write the page's title in the text, so the reader "
+                                          f"knows where it leads, {{numref}}`{what[1]} %s of <title> "
+                                          f"<{target}>`"))
     for i, opts, caption in _figure_blocks(lines):
         if "only-dark" in opts.get("figclass", "").split():
             continue
         name = opts.get("name")
         if not name:
-            out.append(
-                (
-                    i,
-                    "FIGURE-FORM",
-                    "this {figure} has no :name:, so the text cannot cite it "
-                    "with {numref}: name it (the light twin of a pair)",
-                )
-            )
+            out.append((i, "FIGURE-FORM", "this {figure} has no :name:, so the text cannot cite it "
+                                          "with {numref}: name it (the light twin of a pair)"))
         elif not any(caption):
             out.append((i, "FIGURE-FORM", f"the {{figure}} '{name}' has no caption: write one"))
         elif name not in cited:
-            out.append(
-                (
-                    i,
-                    "FIGURE-FORM",
-                    f"no {{numref}} on the page cites the {{figure}} '{name}': cite it in the text",
-                )
-            )
+            out.append((i, "FIGURE-FORM", f"no {{numref}} on the page cites the {{figure}} '{name}': "
+                                          "cite it in the text"))
     return out
 
 
@@ -1106,13 +892,8 @@ def equation_findings(lines):
     while j < n:
         i, line, kind = lines[j]
         if kind == "mathdir":
-            out.append(
-                (
-                    i,
-                    "EQUATION",
-                    "a {math} directive: the house form is $$ ... $$ (label) with a 'where' list",
-                )
-            )
+            out.append((i, "EQUATION", "a {math} directive: the house form is $$ ... $$ (label) "
+                                       "with a 'where' list"))
             j += 1
             continue
         if kind != "math":
@@ -1128,41 +909,22 @@ def equation_findings(lines):
         latex = re.sub(r"\$\$\s*(\([\w.:-]+\))?", " ", block)
         symbols = latex_symbols(latex)
         if not label:
-            out.append(
-                (
-                    start,
-                    "EQUATION",
-                    "display math with no label: end it with $$ (eq-name) "
-                    "and cite it with {math:numref}",
-                )
-            )
+            out.append((start, "EQUATION", "display math with no label: end it with $$ (eq-name) "
+                                           "and cite it with {math:numref}"))
         items = _where_list(lines, j)
         if items is None:
-            out.append(
-                (
-                    start,
-                    "EQUATION",
-                    "no 'where' list after the equation defines " + ", ".join(sorted(symbols)),
-                )
-            )
+            out.append((start, "EQUATION", "no 'where' list after the equation defines "
+                                           + ", ".join(sorted(symbols))))
             continue
         defined = set()
         # One item may hold several definitions: "$E$ is ..., in J; $m$ is ..., in kg."
-        defs = [
-            (n, part if k == 0 else "- " + part)
-            for n, it in items
-            for k, part in enumerate(re.split(r";\s+(?=\$)", it))
-        ]
+        defs = [(n, part if k == 0 else "- " + part)
+                for n, it in items for k, part in enumerate(re.split(r";\s+(?=\$)", it))]
         for line_no, item in defs:
             m = _WHERE_ITEM.match(item)
             if not m:
-                out.append(
-                    (
-                        line_no,
-                        "EQUATION",
-                        "a 'where' item that does not start with its symbol in $...$",
-                    )
-                )
+                out.append((line_no, "EQUATION", "a 'where' item that does not start with its "
+                                                 "symbol in $...$"))
                 continue
             item_syms = set()
             for span in re.findall(r"\$([^$]+)\$", m.group("syms")):
@@ -1170,34 +932,16 @@ def equation_findings(lines):
             defined |= item_syms
             extra = item_syms - symbols
             if extra:
-                out.append(
-                    (
-                        line_no,
-                        "EQUATION",
-                        "the 'where' list defines "
-                        + ", ".join(sorted(extra))
-                        + ", which the equation does not use",
-                    )
-                )
+                out.append((line_no, "EQUATION", "the 'where' list defines " + ", ".join(sorted(extra))
+                                                 + ", which the equation does not use"))
             if not _is_unit(_UNIT.search(m.group("rest"))):
-                out.append(
-                    (
-                        line_no,
-                        "EQUATION",
-                        f"the 'where' item for {m.group('syms')} gives no "
-                        "unit: end it with ', in <SI unit symbol>' (F/m², "
-                        "cm⁻³) or ', dimensionless'",
-                    )
-                )
+                out.append((line_no, "EQUATION", f"the 'where' item for {m.group('syms')} gives no "
+                                                 "unit: end it with ', in <SI unit symbol>' (F/m², "
+                                                 "cm⁻³) or ', dimensionless'"))
         missing = symbols - defined
         if missing:
-            out.append(
-                (
-                    start,
-                    "EQUATION",
-                    "the 'where' list does not define " + ", ".join(sorted(missing)),
-                )
-            )
+            out.append((start, "EQUATION", "the 'where' list does not define "
+                                           + ", ".join(sorted(missing))))
     return out
 
 
@@ -1214,42 +958,24 @@ def filelink_findings(lines):
         open_code = (open_code and "`" not in line) or bool(bare.count("`") % 2)
         if bare.count("`") % 2:
             bare = bare[: bare.rindex("`")]
-        linked = [m.span() for m in _ROLE.finditer(line)] + [
-            m.span() for m in _MD_LINK.finditer(line)
-        ]
+        linked = [m.span() for m in _ROLE.finditer(line)] + [m.span() for m in _MD_LINK.finditer(line)]
         for m in _CODE.finditer(line):
             body = m.group("body").strip()
-            if (
-                "://" in body
-                or body.startswith("~/")
-                or not _PATHLIKE.match(body)
-                or _is_code_name(body)
-            ):
+            if ("://" in body or body.startswith("~/") or not _PATHLIKE.match(body)
+                    or _is_code_name(body)):
                 continue
             if any(a <= m.start() < b for a, b in linked):
                 continue
-            out.append(
-                (
-                    i,
-                    "FILELINK",
-                    f"`{body}` is not a link: link the file "
-                    "({repo} for a file of this repository, a GitHub URL at a "
-                    "pinned commit otherwise)",
-                )
-            )
+            out.append((i, "FILELINK", f"`{body}` is not a link: link the file "
+                                       "({repo} for a file of this repository, a GitHub URL at a "
+                                       "pinned commit otherwise)"))
         for m in _PROSE_PATH.finditer(_bare_prose(bare)):
             body = m.group(1)
             if _is_code_name(body):
                 continue
-            out.append(
-                (
-                    i,
-                    "FILELINK",
-                    f"`{body}` (in the prose) is not a link: link the file "
-                    "({repo} for a file of this repository, a GitHub URL at a "
-                    "pinned commit otherwise)",
-                )
-            )
+            out.append((i, "FILELINK", f"`{body}` (in the prose) is not a link: link the file "
+                                       "({repo} for a file of this repository, a GitHub URL at a "
+                                       "pinned commit otherwise)"))
     return out
 
 
@@ -1276,30 +1002,24 @@ def _bare_prose(line):
 # sentence ends on it.
 _TABLE = r"tables?\b(?!-)"
 _OF_ANOTHER = r"(?!\s+of\b)"
-_TABLE_VERBS = (
-    r"(?:gives?|lists?|shows?|holds?|asks?|says?|repeats?|has|have|contains?|records?"
-    r"|reports?|compares?|sums?|covers?|sets?)"
-)
+_TABLE_VERBS = (r"(?:gives?|lists?|shows?|holds?|asks?|says?|repeats?|has|have|contains?|records?"
+                r"|reports?|compares?|sums?|covers?|sets?)")
 _TABLE_REF = re.compile(
-    "("
-    + "|".join(
-        [
-            rf"\b{_TABLE}\s+(?:above|below)\b",
-            rf"\b(?:the|these)\s+(?:following|next|previous)\s+{_TABLE}",
-            rf"\b(?:this|these|those)\s+{_TABLE}{_OF_ANOTHER}",
-            rf"\b(?:in|see)\s+the\s+{_TABLE}{_OF_ANOTHER}",
-            rf"\bboth\s+{_TABLE}{_OF_ANOTHER}",
-            rf"\bthe\s+(?:first|second|third|fourth|fifth|last|other|two|three|four|five)\s+"
-            rf"{_TABLE}{_OF_ANOTHER}",
-            rf"\bthe\s+{_TABLE}\s+{_TABLE_VERBS}\b",
-            r"\bthe\s+table['\u2019]s\b",
-            rf"\bthe\s+{_TABLE}\s+at\s+the\s+(?:end|top|bottom|start|foot|head)\b",
-            rf"\b(?:rows?|columns?|cells?|entries|captions?|headers?)\s+of\s+the\s+{_TABLE}"
-            rf"{_OF_ANOTHER}",
-            rf"\bof\s+the\s+{_TABLE}(?=\s*(?:[.;:!?]|$))",
-        ]
-    )
-    + ")",
+    "(" + "|".join([
+        rf"\b{_TABLE}\s+(?:above|below)\b",
+        rf"\b(?:the|these)\s+(?:following|next|previous)\s+{_TABLE}",
+        rf"\b(?:this|these|those)\s+{_TABLE}{_OF_ANOTHER}",
+        rf"\b(?:in|see)\s+the\s+{_TABLE}{_OF_ANOTHER}",
+        rf"\bboth\s+{_TABLE}{_OF_ANOTHER}",
+        rf"\bthe\s+(?:first|second|third|fourth|fifth|last|other|two|three|four|five)\s+"
+        rf"{_TABLE}{_OF_ANOTHER}",
+        rf"\bthe\s+{_TABLE}\s+{_TABLE_VERBS}\b",
+        r"\bthe\s+table['\u2019]s\b",
+        rf"\bthe\s+{_TABLE}\s+at\s+the\s+(?:end|top|bottom|start|foot|head)\b",
+        rf"\b(?:rows?|columns?|cells?|entries|captions?|headers?)\s+of\s+the\s+{_TABLE}"
+        rf"{_OF_ANOTHER}",
+        rf"\bof\s+the\s+{_TABLE}(?=\s*(?:[.;:!?]|$))",
+    ]) + ")",
     flags=re.I,
 )
 
@@ -1341,14 +1061,8 @@ def table_ref_findings(lines):
         for m in _TABLE_REF.finditer(text):
             line = max((n for off, n in starts if off <= m.start()), default=starts[0][1])
             phrase = " ".join(m.group(1).split())
-            out.append(
-                (
-                    line,
-                    "TABLE-REF",
-                    f"'{phrase}': cite the table with {{numref}} "
-                    "(give it a {table} directive with a :name:)",
-                )
-            )
+            out.append((line, "TABLE-REF", f"'{phrase}': cite the table with {{numref}} "
+                                           "(give it a {table} directive with a :name:)"))
     return out
 
 
@@ -1357,8 +1071,7 @@ def table_ref_findings(lines):
 # document's item, which a citation names with "of" ("Table 2-1 of the user manual"), is left
 # alone.
 _NUMBER_REF = re.compile(
-    r"\b((?:Fig(?:ure)?s?\.?|Tables?|Tab\.)\s+\d+(?:[-.]\d+)*)\b(?![-.]?\d)(?!\s+of\b)"
-)
+    r"\b((?:Fig(?:ure)?s?\.?|Tables?|Tab\.)\s+\d+(?:[-.]\d+)*)\b(?![-.]?\d)(?!\s+of\b)")
 
 
 def number_ref_findings(lines):
@@ -1371,14 +1084,8 @@ def number_ref_findings(lines):
         for m in _NUMBER_REF.finditer(text):
             line = max((n for off, n in starts if off <= m.start()), default=starts[0][1])
             phrase = " ".join(m.group(1).split())
-            out.append(
-                (
-                    line,
-                    "NUMBER-REF",
-                    f"'{phrase}': figures and tables are identified by "
-                    "their labels, not numbers; cite it with {numref}",
-                )
-            )
+            out.append((line, "NUMBER-REF", f"'{phrase}': figures and tables are identified by "
+                                            "their labels, not numbers; cite it with {numref}"))
     return out
 
 
@@ -1395,7 +1102,7 @@ def include_reader(page, generated=None):
         if target.startswith("/"):
             rel = target.lstrip("/")
             if generated is not None and rel.startswith("_generated/"):
-                path = pathlib.Path(generated) / rel[len("_generated/") :]
+                path = pathlib.Path(generated) / rel[len("_generated/"):]
             else:
                 path = root / rel
         else:
@@ -1426,32 +1133,21 @@ def rule_findings(text, rules=RULES, sphinx=True, include_text=None):
         out += filelink_findings(lines)
     return sorted(out)
 
-
 # --- end LOCAL ------------------------------------------------------------------------------
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, epilog=RULES_HELP
-    )  # LOCAL: epilog
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
+                                 epilog=RULES_HELP)  # LOCAL: epilog
     ap.add_argument("files", nargs="+")
     ap.add_argument("--no-front-matter", action="store_true", help="do not require front matter")
-    ap.add_argument(
-        "--front-matter-keys",
-        default="type,owner,reader,review",
-        help="comma-separated keys every front matter must carry",
-    )
+    ap.add_argument("--front-matter-keys", default="type,owner,reader,review",
+                    help="comma-separated keys every front matter must carry")
     ap.add_argument("--max-links", type=int, default=15)
-    ap.add_argument(
-        "--rules",
-        default="",
-        metavar="all|figure,equation,filelink",  # LOCAL
-        help="also check the house rules FIGURE, EQUATION and FILELINK (see below)",
-    )  # LOCAL
+    ap.add_argument("--rules", default="", metavar="all|figure,equation,filelink",  # LOCAL
+                    help="also check the house rules FIGURE, EQUATION and FILELINK (see below)")  # LOCAL
     args = ap.parse_args(argv)
-    args.rules = (
-        RULES if args.rules == "all" else tuple(r for r in args.rules.split(",") if r)
-    )  # LOCAL
+    args.rules = RULES if args.rules == "all" else tuple(r for r in args.rules.split(",") if r)  # LOCAL
     unknown = set(args.rules) - set(RULES)  # LOCAL
     if unknown:  # LOCAL
         ap.error(f"unknown rule(s): {', '.join(sorted(unknown))}")  # LOCAL
