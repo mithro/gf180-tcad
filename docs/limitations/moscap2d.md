@@ -935,7 +935,7 @@ The L = 10 µm cell has no 2D result. {numref}`tab-moscap2d-long-cell` gives its
 job builds it, and at `DEFAULT_2D`, where the 2D mesh-convergence study starts. The counts come
 from the built cell without solving ({repo}`results/long-cell-unknowns`). The nodes
 include the electrodes, which carry no unknowns. The {term}`drift-diffusion` unknowns add
-electrons and holes in the silicon to the Poisson unknowns.
+{term}`electrons <electron>` and {term}`holes <hole>` in the silicon to the Poisson unknowns.
 
 ~~~{table} The L = 10 µm cell, one device and mesh per row.
 :name: tab-moscap2d-long-cell
