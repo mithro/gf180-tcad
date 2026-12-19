@@ -2325,6 +2325,12 @@ CHARON_CHECKS = {
 }
 
 
+#: The element blocks of the B1 2D mesh in Exodus order, as
+#: :repo:`experiments/charon-backend/b1.py` builds them (``regions=``): its element ids run
+#: through them in this order.
+CHARON_B1_BLOCKS = ("gate_poly", "oxide", "body")
+
+
 def charon_root(roots: Roots = DEFAULT_ROOTS) -> Path:
     """The Charon experiment records of ``roots``: ``charon-experiments`` beside its SPICE tree,
     so the committed :data:`CHARON_ROOT` for the committed trees."""
@@ -3117,7 +3123,9 @@ def charon_structures(roots: Roots = DEFAULT_ROOTS) -> dict:
         edges = sorted({tuple(sorted((int(a), int(b)))) for t in tris
                         for a, b in zip(t, np.roll(t, -1), strict=True)})  # fmt: skip
         mesh[name] = _edges((xy[a], xy[b]) for a, b in edges)
-    tris = np.concatenate(list(blocks.values()))  # Exodus element ids run through the blocks
+    # Exodus element ids run through the blocks in the order b1.py built them, which the record
+    # does not keep (its dict is written with sorted keys)
+    tris = np.concatenate([blocks[k] for k in CHARON_B1_BLOCKS])
     sides = {}
     for name, ss in tri3["mesh2d_side_sets"].items():
         segs = []

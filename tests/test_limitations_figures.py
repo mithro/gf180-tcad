@@ -1586,13 +1586,29 @@ def check_charon_structures(fig):
                 for t in blk for i in range(3)}  # fmt: skip
         assert got_edges == want, name
         _look(ln, f"mesh {name}", label=f"block {name}", color=pal[block[name]], ls="-")
-        tris += blk
+    # the element ids run through the blocks in b1.py's order (its regions= list, read from the
+    # source here), not the record's sorted keys
+    import ast
+
+    src = (REPO_ROOT / "experiments" / "charon-backend" / "b1.py").read_text("utf-8")
+    (regions,) = [ast.literal_eval(k.value) for node in ast.walk(ast.parse(src))
+                  if isinstance(node, ast.Call) for k in node.keywords if k.arg == "regions"]  # fmt: skip
+    assert tuple(regions) == lf.CHARON_B1_BLOCKS
+    tris = [t for name in regions for t in tri3["mesh2d_triangles"][name]]
+    ys = {name: [xy[n][1] for t in tri3["mesh2d_triangles"][name] for n in t]
+          for name in regions}  # fmt: skip
     for name, ss in tri3["mesh2d_side_sets"].items():
         segs = [(xy[tris[e - 1][s - 1]], xy[tris[e - 1][s % 3]])
                 for e, s in zip(ss["elements"], ss["sides"], strict=True)]  # fmt: skip
         want = np.array([[a, b, (np.nan, np.nan)] for a, b in segs]).reshape(-1, 2)
         d.line(f"side {name}", want[:, 0], want[:, 1], bottom, label=f"contact {name}",
                color=pal[contact[name]], ls="-")  # fmt: skip
+        # physically: the gate's sides on top of the poly, the body contact's under the body
+        side_y = [y for a, b in segs for y in (a[1], b[1])]
+        if name == "gate":
+            assert min(side_y) == max(ys["gate_poly"]), (name, min(side_y))
+        else:
+            assert max(side_y) == min(ys["body"]), (name, max(side_y))
     d.done()
 
 
