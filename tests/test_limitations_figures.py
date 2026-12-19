@@ -887,7 +887,7 @@ def check_depletion_shift(fig):
     d.line("cgg spice", *shown(target.tt.vg, target.tt.cgg_ff), ax)
     rec = lf.depletion_shift()["variants"]
     d.vline("crossing spice", rec["committed"]["spice_u_dep_v"], ax)
-    c = target.tt.cgg_ff if pol > 0 else target.tt.cgg_ff[::-1]
+    c = [y for _, y in sorted(zip((pol * x for x in target.tt.vg), target.tt.cgg_ff))]
     d.points("midpoint spice", [rec["committed"]["spice_u_dep_v"]], [(min(c) + c[0]) / 2], ax)
     for key, name in lf.DSHIFT_VARIANTS.items():
         d.line(f"cgg {key}", *shown(rec[name]["vg"], rec[name]["cgg_total_ff"]), ax)

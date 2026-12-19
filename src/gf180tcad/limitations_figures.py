@@ -2044,7 +2044,7 @@ def depletion_shift_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
                 lw=lw, ls=":", label="SPICE TT", gid="cgg spice")  # fmt: skip
         ax.axvline(rec["committed"]["spice_u_dep_v"], color=pal["text"], lw=lw / 2, ls=":",
                    gid="crossing spice")  # fmt: skip
-        c = target.tt.cgg_ff if pol > 0 else target.tt.cgg_ff[::-1]
+        c = [y for _, y in sorted(zip((pol * x for x in target.tt.vg), target.tt.cgg_ff))]
         ax.scatter([rec["committed"]["spice_u_dep_v"]], [(min(c) + c[0]) / 2], color=pal["text"],
                    zorder=STYLE["dshift_dot_zorder"], gid="midpoint spice")  # fmt: skip
         for key, name in DSHIFT_VARIANTS.items():
