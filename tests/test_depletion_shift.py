@@ -121,6 +121,11 @@ def test_page_numbers_are_the_records():
     digits = lf.STYLE["dshift_digits"]
     for key, mv in want.items():
         assert subs[key] == f"{mv:+.{digits}f}", (key, subs[key], mv)
+    for key in ("float", "contacts"):
+        v = rec[key]
+        assert subs[f"lim_dshift_{key}_inv_mv"] == f"{v['dv_inv_v'] * 1e3:+.{digits}f}", key
+        c_digits = lf.STYLE["dshift_c_digits"]
+        assert subs[f"lim_dshift_{key}_c_min"] == f"{min(v['cgg_total_ff']):.{c_digits}f}", key
 
 
 @pytest.mark.parametrize(("device", "gid"), CELLS)

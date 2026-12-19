@@ -6,8 +6,8 @@ This directory runs the study of
 cell crosses its depletion midpoint at a more negative gate bias than the 1D stack and the SPICE
 model do. Each run sweeps one variant of the cell QS over the whole gate-bias grid, as a 2D
 job does. Four variants remove the fitted poly length bias, the source and drain, or both. Two
-splits at the drawn poly length keep one part of the source and drain: the doping without the
-contacts (`float`), or the contacts without the doping (`contacts`).
+splits at the drawn poly length keep one part of the source and drain. The `float` split keeps
+the doping without the contacts, and `contacts` keeps the contacts without the doping.
 
 | File | What it is |
 |---|---|
