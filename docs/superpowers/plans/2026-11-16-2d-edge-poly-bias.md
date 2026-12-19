@@ -135,4 +135,5 @@ E4 follows E3b.
 
 - [ ] With δ fitted, recompute the 2D-only depletion shift of [issue #108](https://github.com/mithro/gf180-tcad/issues/108) at every cell, and record whether the edge correction moved it. Update #108 and the page.
   - [x] nfet W10/L0.6 (experiments/depletion-shift): the source/drain doping carries the shift, not their contacts; the fitted bias reduces it.
+  - [x] pfet W10/L0.7: the same, with shifts of the same size; its bare cell lies beyond the tolerance on the positive side.
   - [ ] The other cells.

@@ -1983,12 +1983,19 @@ DSHIFT_VARIANTS = {"committed": "committed", "nobias": "nobias", "nosd": "nosd",
 #: named in the substitutions, the record's variant.
 DSHIFT_SPLITS = {"both": "nobias", "float": "float", "contacts": "contacts",
                  "bare": "nosd+nobias"}  # fmt: skip
+#: The pfet cell of the depletion-shift study.
+DSHIFT_PFET_CELL = ("pfet_05v0", "w10p0_l0p70")
+#: Its variants, as named in the substitutions (``lim_dshift_pfet_<key>_*``): the record's
+#: variant.
+DSHIFT_PFET = {"committed": "committed", "nobias": "nobias", "float": "float",
+               "bare": "nosd+nobias"}  # fmt: skip
 
 
-def depletion_shift(roots: Roots = DEFAULT_ROOTS) -> dict:
-    """The committed depletion-shift record of :data:`DSHIFT_CELL`: the calibrated 2D cell swept
-    with and without its fitted poly length bias and its source/drain doping (issue #108)."""
-    device, gid = DSHIFT_CELL
+def depletion_shift(roots: Roots = DEFAULT_ROOTS, cell: tuple[str, str] = DSHIFT_CELL) -> dict:
+    """The committed depletion-shift record of ``cell`` (:data:`DSHIFT_CELL` or
+    :data:`DSHIFT_PFET_CELL`): the calibrated 2D cell swept with and without its fitted poly
+    length bias and its source/drain doping and contacts (issue #108)."""
+    device, gid = cell
     path = Path(roots.spice).parent / "depletion-shift" / f"{device}-{gid}.json"
     return json.loads(path.read_text("utf-8"))
 
@@ -2035,20 +2042,43 @@ def _dshift_substitutions(roots: Roots) -> dict[str, str]:
         f"{(split['contacts'] - split['bare']) * mv:+.{digits}f}"
     )
     out["lim_dshift_doping_float_mv"] = f"{(split['float'] - split['bare']) * mv:+.{digits}f}"
+    # the pfet cell
+    prec = depletion_shift(roots, DSHIFT_PFET_CELL)["variants"]
+    device, gid = DSHIFT_PFET_CELL
+    spice = calcv.load_target(device, _geometry(device, gid), roots.spice).tt.cgg_ff
+    out["lim_dshift_pfet_spice_c_min"] = f"{min(spice):.{c_digits}f}"
+    for key, name in DSHIFT_PFET.items():
+        v = prec[name]
+        out[f"lim_dshift_pfet_{key}_dep_mv"] = f"{v['dv_dep_v'] * mv:+.{digits}f}"
+        out[f"lim_dshift_pfet_{key}_inv_mv"] = f"{v['dv_inv_v'] * mv:+.{digits}f}"
+        out[f"lim_dshift_pfet_{key}_c_min"] = f"{min(v['cgg_total_ff']):.{c_digits}f}"
+    pdep = {k: prec[n]["u_dep_v"] for k, n in DSHIFT_PFET.items()}
+    out["lim_dshift_pfet_bias_nm"] = f"{prec['committed']['poly_bias_nm']:g}"
+    for key, (a, b) in {"sd_nobias": ("nobias", "bare"), "bias": ("committed", "nobias"),
+                        "contacts_doped": ("nobias", "float"),
+                        "doping_float": ("float", "bare")}.items():  # fmt: skip
+        out[f"lim_dshift_pfet_{key}_mv"] = f"{(pdep[a] - pdep[b]) * mv:+.{digits}f}"
     return out
 
 
-def _dshift_draw(palette: str, roots: Roots, variants: dict[str, str], look: dict, labels: dict):
+def _dshift_draw(
+    palette: str,
+    roots: Roots,
+    variants: dict[str, str],
+    look: dict,
+    labels: dict,
+    cell: tuple[str, str] = DSHIFT_CELL,
+):
     """Cgg against u of ``variants`` (key: record name) of :func:`depletion_shift` and of SPICE
     TT around the depletion crossings, each crossing marked by a vertical line and a dot at its
     midpoint level, (least Cgg + Cgg at u = -5 V) / 2; ``look`` gives each key's (colour key of
     the palette, line style) and ``labels`` its legend label."""
     pal = ef.PALETTES[palette]
     lw = ef.STYLE["line_width"]
-    device, gid = DSHIFT_CELL
+    device, gid = cell
     pol = DEVICES[device].polarity
     lo, hi = STYLE["dshift_u_v"]
-    rec = depletion_shift(roots)["variants"]
+    rec = depletion_shift(roots, cell)["variants"]
     target = calcv.load_target(device, _geometry(device, gid), roots.spice)
 
     def by_u(vg, c):
@@ -2098,6 +2128,17 @@ def depletion_split_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
     labels = {"both": "doping and contacts", "float": "doping only",
               "contacts": "contacts only", "bare": "neither"}  # fmt: skip
     return _dshift_draw(palette, roots, DSHIFT_SPLITS, look, labels)
+
+
+def depletion_pfet_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
+    """Cgg against u of each of :data:`DSHIFT_PFET` (the pfet cell of :data:`DSHIFT_PFET_CELL`)
+    and of SPICE TT, drawn as :func:`depletion_shift_figure` draws its variants: the doped
+    curves left of the others."""
+    look = {"committed": ("highlight", "-"), "nobias": ("highlight", "--"),
+            "float": ("highlight", ":"), "bare": ("muted", "--")}  # fmt: skip
+    labels = {"committed": "committed cell", "nobias": "no poly bias",
+              "float": "no bias, doping only", "bare": "no bias, no source/drain"}  # fmt: skip
+    return _dshift_draw(palette, roots, DSHIFT_PFET, look, labels, DSHIFT_PFET_CELL)
 
 
 def _meshconv_fitted_substitutions(roots: Roots) -> dict[str, str]:
@@ -3373,6 +3414,7 @@ FIGURES: dict[str, Callable[[str, Roots], bytes]] = {
     "precision-timing": _svg_of(precision_timing_figure),
     "depletion-shift": _svg_of(depletion_shift_figure),
     "depletion-split": _svg_of(depletion_split_figure),
+    "depletion-pfet": _svg_of(depletion_pfet_figure),
     "sd-profile": _svg_of(sd_profile_figure),
     "mesh-grading": _svg_of(mesh_grading_figure),
     "meshconv-1d": _svg_of(meshconv_1d_figure),
