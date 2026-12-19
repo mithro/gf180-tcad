@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Write one cell's record from its variants' runs (issue #108).
+
+    uv run --locked python experiments/depletion-shift/record.py WORKDIR DEVICE GID OUT.json
+
+For every variant of ``WORKDIR/DEVICE/GID`` with a ``result.json``, the record holds its depletion
+and inversion crossings and their shifts from the SPICE TT curve, computed by the validation's own
+comparison (:func:`gf180tcad.calibrate.cv.compare`) on the target's grid, its C-V curve (``vg``,
+``cgg_total_ff``, so the crossings can be computed again from the record) and its pins.
+"""
+
+import hashlib
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+from gf180tcad.calibrate import cv as calcv
+from gf180tcad.sandbox import REPO_ROOT
+from gf180tcad.tcad import moscap2d, process
+from gf180tcad.tcad.__main__ import geometry_of
+
+#: The keys variant.py adds to moscap2d.to_dict's data (its with_sd is the C-V's own field).
+EXTRA = ("variant", "gid", "with_bias", "poly_bias_nm", "calibration_sha256",
+         "edge_fit", "elapsed_s")  # fmt: skip
+
+
+def crossings(device: str, gid: str, result: dict) -> dict:
+    """The crossings and their shifts of one variant's ``result`` against the SPICE TT curve."""
+    cv = moscap2d.from_dict({k: v for k, v in result.items() if k not in EXTRA})
+    geometry = geometry_of(device, gid)
+    target = calcv.load_target(device, geometry)
+    total = [c * cv.w_um for c in cv.cgg_ff_per_um]
+    polarity = 1 if process.load(device).polarity == "n" else -1
+    comp, _ = calcv.compare(target, cv.vg, total, polarity)
+    m = comp["metrics"]
+    return {
+        "u_dep_v": comp["tcad_crossings"]["u_dep"],
+        "u_inv_v": comp["tcad_crossings"]["u_inv"],
+        "dv_dep_v": m["dv_dep_v"],
+        "dv_inv_v": m["dv_inv_v"],
+        "spice_u_dep_v": comp["spice_regions"]["u_dep"],
+        "spice_u_inv_v": comp["spice_regions"]["u_inv"],
+    }
+
+
+def _at(commit: str, path: str) -> bytes:
+    """The bytes of ``path`` at ``commit``."""
+    return subprocess.run(["git", "show", f"{commit}:{path}"], cwd=REPO_ROOT, check=True,
+                          capture_output=True).stdout  # fmt: skip
+
+
+def pins_at(commit: str) -> dict:
+    """What a run at ``commit`` used, read from git: the plugin commit, variant.py's sha256 and
+    the 2D writer's generator_sha256 (the committed moscap2d provenance)."""
+    tree = subprocess.run(["git", "ls-tree", commit, "third_party/gplugins"], cwd=REPO_ROOT,
+                          check=True, capture_output=True, text=True).stdout.split()  # fmt: skip
+    prov = json.loads(_at(commit, "results/tcad/moscap2d/provenance.json"))
+    variant = _at(commit, "experiments/depletion-shift/variant.py")
+    return {
+        "gplugins_commit": tree[2],
+        "variant_py_sha256": hashlib.sha256(variant).hexdigest(),
+        "generator_sha256": prov["generator_sha256"],
+    }
+
+
+def main(workdir: Path, device: str, gid: str, out: Path) -> int:
+    variants = {}
+    for run in sorted((workdir / device / gid).iterdir()):
+        if not (run / "result.json").is_file():
+            continue
+        result = json.loads((run / "result.json").read_text("utf-8"))
+        pins = json.loads((run / "pins.json").read_text("utf-8"))
+        variants[run.name] = {
+            **crossings(device, gid, result),
+            **{k: result[k] for k in ("with_bias", "with_sd", "poly_bias_nm")},
+            "points": len(result["vg"]),
+            "vg": result["vg"],
+            "cgg_total_ff": [c * result["w_um"] for c in result["cgg_ff_per_um"]],
+            "pins": {**pins, **pins_at(pins["commit"])},
+            "calibration_sha256": result["calibration_sha256"],
+            "edge_fit": result["edge_fit"],
+        }
+    if not variants:
+        print(f"no finished variant under {workdir / device / gid}", file=sys.stderr)
+        return 1
+    record = {"device": device, "gid": gid, "variants": variants}
+    out.write_text(json.dumps(record, indent=1, sort_keys=True) + "\n", "utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(Path(sys.argv[1]), sys.argv[2], sys.argv[3], Path(sys.argv[4])))

@@ -139,6 +139,13 @@ STYLE = {
     # The largest spread of the median point time between two runs of one precision, as a
     # fraction, that the precision timing's test accepts (#78; the runs differ by under 1 %).
     "timing_run_spread": 0.1,
+    # The depletion-shift study (#108): the decimals of a crossing shift (mV), and the range of
+    # u (V) its figure shows around the depletion crossings.
+    "dshift_digits": 1,
+    "dshift_c_digits": 1,
+    # The z-order of its midpoint dots, above the curves.
+    "dshift_dot_zorder": 3,
+    "dshift_u_v": (-1.5, 1.0),
     # The decimals of a level's largest change (%) the mesh-convergence page prints.
     "meshconv_change_digits": 3,
     # The plugin record: bar width (V) of the region ranges.
@@ -1967,6 +1974,97 @@ def precision_timing_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
         return fig
 
 
+#: The depletion-shift record's cell (experiments/depletion-shift, issue #108).
+DSHIFT_CELL = ("nfet_05v0", "w10p0_l0p60")
+#: Its variants, as named in the substitutions: the variant's name in the record.
+DSHIFT_VARIANTS = {"committed": "committed", "nobias": "nobias", "nosd": "nosd",
+                   "bare": "nosd+nobias"}  # fmt: skip
+
+
+def depletion_shift(roots: Roots = DEFAULT_ROOTS) -> dict:
+    """The committed depletion-shift record of :data:`DSHIFT_CELL`: the calibrated 2D cell swept
+    with and without its fitted poly length bias and its source/drain doping (issue #108)."""
+    device, gid = DSHIFT_CELL
+    path = Path(roots.spice).parent / "depletion-shift" / f"{device}-{gid}.json"
+    return json.loads(path.read_text("utf-8"))
+
+
+def _dshift_substitutions(roots: Roots) -> dict[str, str]:
+    """The depletion-shift numbers (:func:`depletion_shift`): per variant (``<v>`` a key of
+    :data:`DSHIFT_VARIANTS`) the depletion and inversion crossing shifts from SPICE TT
+    (``lim_dshift_<v>_dep_mv``, ``lim_dshift_<v>_inv_mv``) and the least Cgg of its curve
+    (``lim_dshift_<v>_c_min``, fF; ``lim_dshift_spice_c_min``
+    for SPICE TT); the crossing check's tolerance (``lim_dshift_tol_mv``), the fitted
+    poly length bias (``lim_dshift_bias_nm``) and the source/drain's shift with and without the
+    bias (``lim_dshift_sd_mv``, ``lim_dshift_sd_nobias_mv``) and the bias's with and without the
+    source/drain (``lim_dshift_bias_mv``, ``lim_dshift_bias_nosd_mv``)."""
+    rec = depletion_shift(roots)["variants"]
+    digits = STYLE["dshift_digits"]
+    mv = UNITS["mv_per_v"]
+    c_digits = STYLE["dshift_c_digits"]
+    device, gid = DSHIFT_CELL
+    spice = calcv.load_target(device, _geometry(device, gid), roots.spice).tt.cgg_ff
+    out = {"lim_dshift_spice_c_min": f"{min(spice):.{c_digits}f}"}
+    for key, name in DSHIFT_VARIANTS.items():
+        v = rec[name]
+        out[f"lim_dshift_{key}_dep_mv"] = f"{v['dv_dep_v'] * mv:+.{digits}f}"
+        out[f"lim_dshift_{key}_inv_mv"] = f"{v['dv_inv_v'] * mv:+.{digits}f}"
+        out[f"lim_dshift_{key}_c_min"] = f"{min(v['cgg_total_ff']):.{c_digits}f}"
+    dep = {k: rec[n]["u_dep_v"] for k, n in DSHIFT_VARIANTS.items()}
+    out["lim_dshift_bias_nm"] = f"{rec['committed']['poly_bias_nm']:g}"
+    out["lim_dshift_tol_mv"] = f"{calcv.DV_TOL_V * mv:g}"
+    out["lim_dshift_sd_mv"] = f"{(dep['committed'] - dep['nosd']) * mv:+.{digits}f}"
+    out["lim_dshift_sd_nobias_mv"] = f"{(dep['nobias'] - dep['bare']) * mv:+.{digits}f}"
+    out["lim_dshift_bias_mv"] = f"{(dep['committed'] - dep['nobias']) * mv:+.{digits}f}"
+    out["lim_dshift_bias_nosd_mv"] = f"{(dep['nosd'] - dep['bare']) * mv:+.{digits}f}"
+    return out
+
+
+def depletion_shift_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
+    """Cgg against u of each variant of :func:`depletion_shift` and of SPICE TT, around the
+    depletion crossings, each crossing marked by a vertical line and a dot at its midpoint level,
+    (least Cgg + Cgg at u = -5 V) / 2: the source/drain variants' curves left of the others."""
+    pal = ef.PALETTES[palette]
+    lw = ef.STYLE["line_width"]
+    device, gid = DSHIFT_CELL
+    pol = DEVICES[device].polarity
+    lo, hi = STYLE["dshift_u_v"]
+    rec = depletion_shift(roots)["variants"]
+    look = {"committed": (pal["highlight"], "-"), "nobias": (pal["highlight"], "--"),
+            "nosd": (pal["muted"], "-"), "bare": (pal["muted"], "--")}  # fmt: skip
+    labels = {"committed": "committed cell", "nobias": "no poly bias",
+              "nosd": "no source/drain", "bare": "neither"}  # fmt: skip
+    target = calcv.load_target(device, _geometry(device, gid), roots.spice)
+    with matplotlib.rc_context(ef.palette_rc(palette)):
+        fig = _figure(ef.STYLE["size_in"])
+        ax = fig.subplots()
+        u = [pol * x for x in target.tt.vg]
+        keep = [i for i, x in enumerate(u) if lo <= x <= hi]
+        ax.plot([u[i] for i in keep], [target.tt.cgg_ff[i] for i in keep], color=pal["text"],
+                lw=lw, ls=":", label="SPICE TT", gid="cgg spice")  # fmt: skip
+        ax.axvline(rec["committed"]["spice_u_dep_v"], color=pal["text"], lw=lw / 2, ls=":",
+                   gid="crossing spice")  # fmt: skip
+        c = [y for _, y in sorted(zip((pol * x for x in target.tt.vg), target.tt.cgg_ff))]
+        ax.scatter([rec["committed"]["spice_u_dep_v"]], [(min(c) + c[0]) / 2], color=pal["text"],
+                   zorder=STYLE["dshift_dot_zorder"], gid="midpoint spice")  # fmt: skip
+        for key, name in DSHIFT_VARIANTS.items():
+            v = rec[name]
+            colour, ls = look[key]
+            u = [pol * x for x in v["vg"]]
+            keep = [i for i, x in enumerate(u) if lo <= x <= hi]
+            ax.plot([u[i] for i in keep], [v["cgg_total_ff"][i] for i in keep], color=colour,
+                    lw=lw, ls=ls, label=labels[key], gid=f"cgg {key}")  # fmt: skip
+            ax.axvline(v["u_dep_v"], color=colour, lw=lw / 2, ls=ls, gid=f"crossing {key}")
+            c = v["cgg_total_ff"]
+            ax.scatter([v["u_dep_v"]], [(min(c) + c[0]) / 2], color=colour,
+                       zorder=STYLE["dshift_dot_zorder"], gid=f"midpoint {key}")  # fmt: skip
+        ax.set_xlabel("u = polarity × Vg (V)")
+        ax.set_ylabel("Cgg (fF)")
+        ax.grid(True)
+        fig.legend(loc="outside lower center", ncols=2, frameon=False)
+        return fig
+
+
 def _meshconv_fitted_substitutions(roots: Roots) -> dict[str, str]:
     """The fitted-bias mesh-convergence numbers of the mesh-convergence page, per device
     (``<dev>`` is ``nfet`` or ``pfet``): ``lim_mcfit_<dev>_change_<i>`` the largest change of
@@ -2072,6 +2170,7 @@ def substitutions(roots: Roots = DEFAULT_ROOTS) -> dict[str, str]:
         **_cell_substitutions(roots),
         **_long_cell_substitutions(roots),
         **_precision_substitutions(roots),
+        **_dshift_substitutions(roots),
         **_memory_trim_substitutions(roots),
         **_two_d_validation_substitutions(roots),
         **_edge_split_substitutions(roots),
@@ -3237,6 +3336,7 @@ FIGURES: dict[str, Callable[[str, Roots], bytes]] = {
     "memory-trim": _svg_of(memory_trim_figure),
     "memory-repeats": _svg_of(memory_repeats_figure),
     "precision-timing": _svg_of(precision_timing_figure),
+    "depletion-shift": _svg_of(depletion_shift_figure),
     "sd-profile": _svg_of(sd_profile_figure),
     "mesh-grading": _svg_of(mesh_grading_figure),
     "meshconv-1d": _svg_of(meshconv_1d_figure),

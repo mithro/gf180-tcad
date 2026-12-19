@@ -134,3 +134,5 @@ E4 follows E3b.
 ## Task E4: check the depletion crossing
 
 - [ ] With δ fitted, recompute the 2D-only depletion shift of [issue #108](https://github.com/mithro/gf180-tcad/issues/108) at every cell, and record whether the edge correction moved it. Update #108 and the page.
+  - [x] nfet W10/L0.6 (experiments/depletion-shift): the source and drain (doping and contacts) carry the shift; the fitted bias reduces it.
+  - [ ] The other cells.

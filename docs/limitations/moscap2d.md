@@ -960,6 +960,67 @@ tolerance, and Σ|wᵢ| times it is most of the bound.
 | pfet | +5 | {{ lim_edge_pfet_gap_inv }} | {{ lim_edge_pfet_gap_off_inv }} | {{ lim_edge_pfet_gap_bound_inv }} |
 ~~~
 
+(moscap2d-depletion)=
+
+## What moves the depletion crossing
+
+The calibrated {term}`nfet_05v0` W10/L0.6 cell crosses its depletion midpoint
+{{ lim_dshift_committed_dep_mv }} mV from SPICE TT, a Disagree ({ref}`cv-agreement-validation`). The study in
+{repo}`experiments/depletion-shift <experiments/depletion-shift/README.md>` sweeps that cell
+four times over the whole bias grid. Each sweep removes the fitted poly length bias
+({ref}`moscap2d-edge`), the source and drain, or both. Without the source and drain the cell
+has neither their doping nor their contacts.
+{numref}`fig-moscap2d-depletion-shift` shows the four curves.
+
+```{figure} /_generated/limitations/depletion-shift-light.svg
+:name: fig-moscap2d-depletion-shift
+:figclass: only-light
+:alt: Five capacitance curves against gate bias. The two cells with a source and drain and the dotted SPICE curve have a shallow minimum; the two cells without them dip much lower. A vertical line and a dot mark each curve's depletion crossing: those of the cells with a source and drain lie left of SPICE's, the others right of it.
+
+Cgg of the {term}`nfet_05v0` W10/L0.6 cell against u in each variant, and of SPICE TT (dotted). Coloured: with the source and drain; grey: without. Solid: with the fitted poly length bias; dashed: without. Each vertical line marks that curve's depletion crossing, and each dot its midpoint level.
+```
+
+```{figure} /_generated/limitations/depletion-shift-dark.svg
+:figclass: only-dark
+:alt: Five capacitance curves against gate bias. The two cells with a source and drain and the dotted SPICE curve have a shallow minimum; the two cells without them dip much lower. A vertical line and a dot mark each curve's depletion crossing: those of the cells with a source and drain lie left of SPICE's, the others right of it.
+
+Cgg of the {term}`nfet_05v0` W10/L0.6 cell against u in each variant, and of SPICE TT (dotted). Coloured: with the source and drain; grey: without. Solid: with the fitted poly length bias; dashed: without. Each vertical line marks that curve's depletion crossing, and each dot its midpoint level.
+```
+
+{numref}`tab-moscap2d-dshift` gives each variant's crossing shifts from SPICE TT. The
+record is {repo}`results/depletion-shift/nfet_05v0-w10p0_l0p60.json`.
+
+~~~{table} The crossing shifts from SPICE TT of the nfet W10/L0.6 cell in each variant.
+:name: tab-moscap2d-dshift
+
+| Variant | Bias (nm) | Source/drain | Depletion (mV) | Inversion (mV) |
+|---|---|---|---|---|
+| Committed cell | {{ lim_dshift_bias_nm }} | yes | {{ lim_dshift_committed_dep_mv }} | {{ lim_dshift_committed_inv_mv }} |
+| No poly bias | 0 | yes | {{ lim_dshift_nobias_dep_mv }} | {{ lim_dshift_nobias_inv_mv }} |
+| No source/drain | {{ lim_dshift_bias_nm }} | no | {{ lim_dshift_nosd_dep_mv }} | {{ lim_dshift_nosd_inv_mv }} |
+| Neither | 0 | no | {{ lim_dshift_bare_dep_mv }} | {{ lim_dshift_bare_inv_mv }} |
+~~~
+
+The source and drain carry the depletion shift. The bias moves the crossing by
+{{ lim_dshift_bias_nosd_mv }} mV without them and by {{ lim_dshift_bias_mv }} mV with them.
+Adding them moves it by {{ lim_dshift_sd_nobias_mv }} mV without the bias and by
+{{ lim_dshift_sd_mv }} mV with it. Without them, the cell's depletion shift lies within the
+{{ lim_dshift_tol_mv }} mV tolerance of the depletion check.
+
+The source and drain also change the curve's minimum. Without the bias, the least Cgg is
+{{ lim_dshift_bare_c_min }} fF without them and {{ lim_dshift_nobias_c_min }} fF with them. With the
+bias it is {{ lim_dshift_nosd_c_min }} fF and {{ lim_dshift_committed_c_min }} fF. SPICE's is
+{{ lim_dshift_spice_c_min }} fF.
+
+The depletion crossing lies halfway between the curve's minimum and its value at u = −5 V. A
+change of the minimum therefore moves the crossing. This study does not separate that
+from a change of the curve's slope.
+
+This study does not separate the source/drain doping from their contacts. The doping is a
+modelled Gaussian ({ref}`moscap2d-sd`), and the study does not separate its peak, its depth and
+its reach under the gate. The other 2D cells are not swept
+(issue #108).
+
 (moscap2d-l10)=
 
 ## The 2D cell at L = 10 µm: the equilibrium solve fails

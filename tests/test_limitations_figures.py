@@ -28,6 +28,7 @@ from test_explained import numeric_literals
 
 from gf180tcad import io, manifest
 from gf180tcad import limitations_figures as lf
+from gf180tcad.calibrate import cv as calcv
 from gf180tcad.calibrate.cv import No2DResult
 from gf180tcad.devices import DEVICES, geometry_id
 from gf180tcad.explain import figures as ef
@@ -51,6 +52,7 @@ FIGURES = [
     "memory-trim",
     "memory-repeats",
     "precision-timing",
+    "depletion-shift",
     "sd-profile",
     "mesh-grading",
     "meshconv-1d",
@@ -868,6 +870,33 @@ def check_precision_timing(fig):
     d.done()
 
 
+def check_depletion_shift(fig):
+    """SPICE TT and each variant's Cgg against u inside the shown range, and each variant's
+    depletion crossing."""
+    d = Drawn(fig)
+    (ax,) = fig.axes
+    device, gid = lf.DSHIFT_CELL
+    pol = DEVICES[device].polarity
+    lo, hi = lf.STYLE["dshift_u_v"]
+
+    def shown(vg, c):
+        pts = [(pol * x, y) for x, y in zip(vg, c, strict=True) if lo <= pol * x <= hi]
+        return [x for x, _ in pts], [y for _, y in pts]
+
+    target = calcv.load_target(device, lf._geometry(device, gid))
+    d.line("cgg spice", *shown(target.tt.vg, target.tt.cgg_ff), ax)
+    rec = lf.depletion_shift()["variants"]
+    d.vline("crossing spice", rec["committed"]["spice_u_dep_v"], ax)
+    c = [y for _, y in sorted(zip((pol * x for x in target.tt.vg), target.tt.cgg_ff))]
+    d.points("midpoint spice", [rec["committed"]["spice_u_dep_v"]], [(min(c) + c[0]) / 2], ax)
+    for key, name in lf.DSHIFT_VARIANTS.items():
+        d.line(f"cgg {key}", *shown(rec[name]["vg"], rec[name]["cgg_total_ff"]), ax)
+        d.vline(f"crossing {key}", rec[name]["u_dep_v"], ax)
+        c = rec[name]["cgg_total_ff"]
+        d.points(f"midpoint {key}", [rec[name]["u_dep_v"]], [(min(c) + c[0]) / 2], ax)
+    d.done()
+
+
 def check_sd_profile(fig):
     d = Drawn(fig)
     top, bottom = fig.axes
@@ -1396,6 +1425,7 @@ CHECKS = {
     "memory-trim": (lf.memory_trim_figure, check_memory_trim),
     "memory-repeats": (lf.memory_repeats_figure, check_memory_repeats),
     "precision-timing": (lf.precision_timing_figure, check_precision_timing),
+    "depletion-shift": (lf.depletion_shift_figure, check_depletion_shift),
     "sd-profile": (lf.sd_profile_figure, check_sd_profile),
     "mesh-grading": (lf.mesh_grading_figure, check_mesh_grading),
     "meshconv-1d": (lf.meshconv_1d_figure, check_meshconv_1d),
