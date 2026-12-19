@@ -255,10 +255,10 @@ def test_crossings_come_from_the_curves(device, gid):
 @pytest.mark.parametrize(("device", "gid"), CELLS)
 def test_committed_variant_is_the_committed_cell(device, gid):
     """The ``committed`` variant reproduces the committed calibrated 2D cell's Cgg, so the
-    other variants differ from the cell only by what they remove. 143 of its 201 points are
-    bit-identical to the cell's cv.csv and the rest within 9.1e-9 relative, so the bound is
-    1e-8 (the other variants differ from it by 1.4e-5 or more); its depletion crossing shift is
-    the validation's within 1e-9 V."""
+    other variants differ from the cell only by what they remove. At nfet W10/L0.6, 143 of its
+    201 points are bit-identical to the cell's cv.csv and the rest within 9.1e-9 relative; at
+    pfet W10/L0.7 all 201 are. So the bound is 1e-8 (the other variants differ from it by 1.4e-5
+    or more); its depletion crossing shift is the validation's within 1e-9 V."""
     v = _record(device, gid)["variants"]["committed"]
     cols, _ = io.read_csv(
         REPO_ROOT / "results" / "tcad" / "moscap2d" / device / "calibrated" / gid / "cv.csv"
