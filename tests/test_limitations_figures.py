@@ -464,8 +464,8 @@ def _artists(fig) -> list:
 
 
 def _look(ln, gid: str, *, label=None, color=None, ls=None, marker=None, filled=None) -> None:
-    """Check a line's legend label, colour (any matplotlib colour) and line style where
-    given."""
+    """Check a line's legend label, colour (any matplotlib colour), line style, marker and
+    whether its marker is filled, each where given."""
     if label is not None:
         assert ln.get_label() == label, (gid, ln.get_label(), label)
     if color is not None:
@@ -1027,9 +1027,16 @@ def check_sd_profile(fig):
     d.done()
 
 
+#: The colour key of each mesh level in the mesh figures: level 0, 1, 2.
+LEVEL_COLOURS = ("electron", "hole", "highlight")
+
+
 def check_mesh_grading(fig):
+    """Each level's mesh size against distance, the grading refined (solid) and held fixed
+    (dashed, the caption), both in the level's colour."""
     d = Drawn(fig)
     (ax,) = fig.axes
+    pal = _palette(d("level 0 refined", ax), LEVEL_COLOURS[0])
     rep = _json("tcad", "meshconv", "moscap2d", "nfet_05v0", "report.json")
     st = rep["start"]
     for i, lv in enumerate(rep["levels"]):
@@ -1038,15 +1045,22 @@ def check_mesh_grading(fig):
         dist = np.asarray(ref.get_xdata(), float)
         want = np.minimum(sp["h_si_surface_nm"] + (sp["grading"] - 1) * dist, sp["h_si_bulk_nm"])
         assert _close(ref.get_ydata(), want), i
+        colour = pal[LEVEL_COLOURS[i]]
+        _look(ref, f"level {i} refined", label=f"level {i}, grading refined", color=colour,
+              ls="-")  # fmt: skip
         fixed = np.minimum(st["h_si_surface_nm"] * r + (st["grading"] - 1) * dist,
                            st["h_si_bulk_nm"] * r)  # fmt: skip
-        d.line(f"level {i} fixed", dist, fixed, ax)
+        d.line(f"level {i} fixed", dist, fixed, ax, label=f"level {i}, grading fixed",
+               color=colour, ls="--")  # fmt: skip
     d.done()
 
 
 def _check_meshconv(fig, dim: int):
+    """Per device each level's change to the next level (solid, in the level's colour) and the
+    dashed criterion; in 2D also each level's difference from 1D (circles) and its criterion."""
     d = Drawn(fig)
     cols = 2 if dim == 2 else 1
+    pal = _palette(d("criterion", fig.axes[0]), "text")
     for row, device in enumerate(DEV):
         rep = _json("tcad", "meshconv", f"moscap{dim}d", device, "report.json")
         pol = DEVICES[device].polarity
@@ -1054,17 +1068,19 @@ def _check_meshconv(fig, dim: int):
         u = pol * np.asarray(rep["vg"])
         for i, lv in enumerate(rep["levels"]):
             if lv["rel_change"] is not None:
-                d.line(f"{device} level {i}", u, np.abs(lv["rel_change"]), ax)
-        d.hline("criterion", rep["criterion"], ax)
+                d.line(f"{device} level {i}", u, np.abs(lv["rel_change"]), ax,
+                       label=f"level {i}", color=pal[LEVEL_COLOURS[i]], ls="-")  # fmt: skip
+        d.hline("criterion", rep["criterion"], ax, color=pal["text"], ls="--")
         if dim == 2:
             ax2 = fig.axes[row * cols + 1]
             for i, lv in enumerate(rep["levels"]):
                 cur = lv.get("agreement_1d_curve")
                 if cur:
                     d.line(f"{device} agreement {i}", pol * np.asarray(cur["vg"]),
-                           np.abs(cur["rel"]), ax2)  # fmt: skip
+                           np.abs(cur["rel"]), ax2, label=f"level {i}",
+                           color=pal[LEVEL_COLOURS[i]], marker="o")  # fmt: skip
             crit = rep["selected"]["criteria"]["agreement_1d"]["max"]
-            d.hline("agreement criterion", crit, ax2)
+            d.hline("agreement criterion", crit, ax2, color=pal["text"], ls="--")
     d.done()
 
 
@@ -1080,24 +1096,31 @@ def check_meshconv_2d_fitted(fig):
     """Per device: the fitted-bias record's levels 0 and 1 change against the next finer level,
     the committed study's selected level dashed beside them, and the record's criterion."""
     d = Drawn(fig)
+    pal = _palette(d(f"{DEV[0]} criterion", fig.axes[0]), "text")
     for row, device in enumerate(DEV):
         ax, ax2 = fig.axes[2 * row], fig.axes[2 * row + 1]
         rec = _json("meshconv-fitted", f"{device}.json")
         pol = DEVICES[device].polarity
         rep = rec["report"]
+        # the caption: the fitted-bias levels solid, the start study's selected level dashed
         for i, lv in enumerate(rep["levels"]):
             if lv["rel_change"] is not None:
                 d.line(f"{device} fitted level {i}", pol * np.asarray(rep["vg"]),
-                       np.abs(lv["rel_change"]), ax)  # fmt: skip
+                       np.abs(lv["rel_change"]), ax, label=f"level {i}, fitted bias",
+                       color=pal[LEVEL_COLOURS[i]], ls="-")  # fmt: skip
         start = _json("tcad", "meshconv", "moscap2d", device, "report.json")
         sel = start["selected"]["level"]
         d.line(f"{device} start level {sel}", pol * np.asarray(start["vg"]),
-               np.abs(start["levels"][sel]["rel_change"]), ax)  # fmt: skip
-        d.hline(f"{device} criterion", rec["check"]["criterion"], ax)
+               np.abs(start["levels"][sel]["rel_change"]), ax,
+               label=f"level {sel}, start values, drawn poly", color=pal[LEVEL_COLOURS[sel]],
+               ls="--")  # fmt: skip
+        d.hline(f"{device} criterion", rec["check"]["criterion"], ax, color=pal["text"], ls="--")
         for i, lv in enumerate(rep["levels"]):
             cur = lv["agreement_1d_curve"]
-            d.line(f"{device} agreement {i}", pol * np.asarray(cur["vg"]), np.abs(cur["rel"]), ax2)
-        d.hline(f"{device} agreement criterion", rec["check"]["agreement_criterion"], ax2)
+            d.line(f"{device} agreement {i}", pol * np.asarray(cur["vg"]), np.abs(cur["rel"]), ax2,
+                   label=f"level {i}, against 1D", color=pal[LEVEL_COLOURS[i]], marker="o")  # fmt: skip
+        d.hline(f"{device} agreement criterion", rec["check"]["agreement_criterion"], ax2,
+                color=pal["text"], ls="--")  # fmt: skip
     d.done()
 
 
