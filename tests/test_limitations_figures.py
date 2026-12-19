@@ -552,6 +552,9 @@ def check_engine_diff(fig):
         (REPO_ROOT / "data" / "spice" / "engine-forced-bsim46.json").read_text("utf-8")
     )
     d = Drawn(fig)
+    pal = _palette(d("threshold", fig.axes[0]), "text")
+    looks = {"idvg_lin": ("o", "electron"), "idvg_sat": ("s", "hole"), "idvd": ("^", "highlight")}
+    assert sorted(looks) == sorted(SWEEPS)
     for ax, device in zip(fig.axes, DEV, strict=True):
         gs = _by_falling_w_l(device)
         assert [t.get_text() for t in ax.get_xticklabels()] == [lf._label(g) for g in gs]
@@ -566,6 +569,9 @@ def check_engine_diff(fig):
             ]
             ln = d(f"{device} {sweep}", ax)
             assert _close(ln.get_ydata(), want), sweep
+            marker, colour = looks[sweep]
+            _look(ln, f"{device} {sweep}", label=sweep, marker=marker, color=pal[colour],
+                  ls="None", filled=True)  # fmt: skip
             # Each marker sits beside its geometry's tick, within half a tick spacing.
             assert np.all(np.abs(ln.get_xdata() - ticks) < 1 / 2), sweep
             if device == forced["device"]:  # the card forced to 4.6 (#161), hollow, same x
@@ -575,7 +581,10 @@ def check_engine_diff(fig):
                 assert np.allclose(at46.get_xdata() - ln.get_xdata(),
                                    lf.STYLE["forced_offset"], rtol=0, atol=1e-12), sweep  # fmt: skip
                 assert at46.get_markerfacecolor() == "none", sweep
-        d.hline("threshold", xyce.ENGINE_DIFF_THRESHOLD, ax)
+                _look(at46, f"{device} {sweep} at 4.6", marker=marker, color=pal[colour],
+                      ls="None", filled=False, label=f"{sweep}, card at 4.6")  # fmt: skip
+        d.hline("threshold", xyce.ENGINE_DIFF_THRESHOLD, ax, color=pal["text"], ls="--",
+                label=f"threshold {xyce.ENGINE_DIFF_THRESHOLD * 100:g} %")  # fmt: skip
     d.done()
 
 
@@ -586,14 +595,19 @@ def check_engine_subthreshold(fig):
     b = _csv("spice", "xyce", "typical", "nfet_05v0", "w10p0_l0p60", "idvg_sat.csv")
     keep = a["vb"] == 0
     vg, x, y = a["vg"][keep], a["id"][keep], b["id"][keep]
-    d.line("ngspice", vg, np.abs(x), top)
-    d.line("xyce", vg, np.abs(y), top)
-    d.hline("floor", xyce.ENGINE_DIFF_FLOOR, top)
+    pal = _palette(d("floor", top), "text")
+    d.line("ngspice", vg, np.abs(x), top, color=pal["electron"], ls="-",
+           label=f"ngspice (BSIM4 {lf.TOOLS['ngspice_nfet_bsim4']})")  # fmt: skip
+    d.line("xyce", vg, np.abs(y), top, color=pal["hole"], ls="--",
+           label=f"Xyce (BSIM4 {lf.TOOLS['xyce_nfet_bsim4']})")  # fmt: skip
+    d.hline("floor", xyce.ENGINE_DIFF_FLOOR, top, color=pal["text"], ls=":")
     den = np.maximum(np.abs(x), np.abs(y))
     rel = [(q - p) / m if m > xyce.ENGINE_DIFF_FLOOR else np.nan for p, q, m in zip(x, y, den)]
-    d.line("relative difference", vg, np.asarray(rel) * 100, bottom)
-    d.hline("threshold +1", xyce.ENGINE_DIFF_THRESHOLD * 100, bottom)
-    d.hline("threshold -1", -xyce.ENGINE_DIFF_THRESHOLD * 100, bottom)
+    d.line("relative difference", vg, np.asarray(rel) * 100, bottom, color=pal["highlight"],
+           ls="-")  # fmt: skip
+    d.hline("threshold +1", xyce.ENGINE_DIFF_THRESHOLD * 100, bottom, color=pal["text"], ls="--")
+    d.hline("threshold -1", -xyce.ENGINE_DIFF_THRESHOLD * 100, bottom, color=pal["text"],
+            ls="--")  # fmt: skip
     (vd,) = set(a["vd"][keep])
     assert bottom.get_xlabel() == f"Vg (V), Vds = {vd:g} V, Vbs = 0 V"
     d.done()
@@ -646,12 +660,10 @@ def check_c_over_cox(fig):
             cgx = REPO_ROOT / "results/tcad/moscap2d" / device / "start" / gid / "cgx.csv"
             if cgx.is_file():
                 ac = _csv("tcad", "moscap2d", device, "start", gid, "cgx.csv")
+                mhz = meta["ac_freq_hz"] / 1e6
                 d.line(f"{device} {gid} AC", pol * ac["vg"], ac["cgg_per_um"] / l_um / cox, ax,
-                       color=colour, marker="o", ls="None")  # fmt: skip
-                assert (
-                    d(f"{device} {gid} AC", ax).get_label().startswith(f"2D L = {l_um:g} µm, ")
-                    and "MHz AC" in d(f"{device} {gid} AC", ax).get_label()
-                )
+                       color=colour, marker="o", ls="None",
+                       label=f"2D L = {l_um:g} µm, {mhz:g} MHz AC")  # fmt: skip
         d.hline("C = Cox", 1, ax, color=pal["muted"], ls="-")
     d.done()
 
@@ -739,8 +751,10 @@ def check_roundoff(fig):
     # the caption: the criterion solid, the accepted solves dots, the bound dashed
     _look(crit, "criterion", label="update the criterion asks for", ls="-")
     (bound,) = {p["roundoff_bound"] for p in pts}
-    d.hline("roundoff bound", bound, ax, color=pal["muted"], ls="--")
-    assert d("roundoff bound", ax).get_label().startswith("acceptance bound, ")
+    (max_psi,) = {p["max_abs_psi"] for p in pts}
+    k = round(bound / (sys.float_info.epsilon * max_psi))
+    d.hline("roundoff bound", bound, ax, color=pal["muted"], ls="--",
+            label=f"acceptance bound, {k}·eps·max|psi|")  # fmt: skip
     d.line("accepted", [p["min_abs_psi"] for p in pts], [p["abs_error"] for p in pts], ax,
            label="accepted solves (update, smallest |psi|)", color=pal["highlight"], marker="o",
            ls="None")  # fmt: skip
