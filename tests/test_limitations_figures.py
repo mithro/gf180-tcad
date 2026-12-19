@@ -19,6 +19,7 @@ from optional import importorskip
 importorskip("matplotlib", reason="needs the docs dependency group")
 
 import matplotlib.colors
+import matplotlib.markers
 import numpy as np
 import test_explained
 from matplotlib.collections import PathCollection, PolyCollection
@@ -684,15 +685,26 @@ def check_two_d_validation(fig):
         (u,) = {tuple(c[1]) for c in curves}
         stack_ = np.array([c[2] for c in curves])
         d.fill("corners", u, stack_.min(axis=0), stack_.max(axis=0), ax)
-        d.line("typical", u, {c[0]: c[2] for c in curves}["typical"], ax)
+        pal = _palette(d("typical", ax), "text")
+        # the caption: SPICE TT black (the text colour) in the grey band of its corners, the 2D
+        # cell dashed, C_mid dotted, SPICE's crossing a ring and the 2D cell's a dot
+        band = d("corners", ax)
+        assert band.get_label() == "SPICE, all corners"
+        got = matplotlib.colors.to_hex(band.get_facecolor()[0])
+        assert got == matplotlib.colors.to_hex(pal["band"]), got
+        d.line("typical", u, {c[0]: c[2] for c in curves}["typical"], ax, label="SPICE, typical",
+               color=pal["text"], ls="-")  # fmt: skip
         cal = _csv("tcad", "moscap2d", device, "calibrated", gid, "cv.csv")
         order = np.argsort(pol * cal["vg"], kind="stable")
-        d.line("2D", (pol * cal["vg"])[order], cal["cgg_total"][order], ax)
+        d.line("2D", (pol * cal["vg"])[order], cal["cgg_total"][order], ax, label="2D, calibrated",
+               color=pal["highlight"], ls="--")  # fmt: skip
         rec = _json("tcad", "validation", f"{device}.json")["two_d"][gid]
         c_mid = rec["spice_regions"]["c_mid"]
-        d.hline("c_mid", c_mid, ax)
-        d.line("SPICE u_dep", [rec["spice_regions"]["u_dep"]], [c_mid], ax)
-        d.line("2D u_dep", [rec["tcad_crossings"]["u_dep"]], [c_mid], ax)
+        d.hline("c_mid", c_mid, ax, color=pal["muted"], ls=":")
+        d.line("SPICE u_dep", [rec["spice_regions"]["u_dep"]], [c_mid], ax, color=pal["text"],
+               marker="o", filled=False, ls="None")  # fmt: skip
+        d.line("2D u_dep", [rec["tcad_crossings"]["u_dep"]], [c_mid], ax, color=pal["highlight"],
+               marker="o", filled=True, ls="None")  # fmt: skip
     d.done()
 
 
@@ -713,18 +725,46 @@ def _hollow(coll) -> list[bool]:
     return [bool(f[3] == 0) for f in np.broadcast_to(faces, (len(coll.get_offsets()), 4))]
 
 
+def _scatter_marker(sc) -> str:
+    """The marker of a scatter whose points share one: the MarkerStyle whose path it draws."""
+    verts = sc.get_paths()[0].vertices
+
+    def path(m):  # the path a scatter stores: the marker's path in its own transform
+        style = matplotlib.markers.MarkerStyle(m)
+        return style.get_path().transformed(style.get_transform()).vertices
+
+    found = [m for m in ("o", "s", "^", "D")
+             if path(m).shape == verts.shape and np.allclose(path(m), verts)]  # fmt: skip
+    assert len(found) == 1, found
+    return found[0]
+
+
 def check_two_d_metrics(fig):
+    """The caption: each cell in its device's carrier colour (nfet blue, pfet orange); the
+    plateaus as circles (accumulation) and squares (inversion); the tolerances shaded."""
     d = Drawn(fig)
     top, bottom = fig.axes
     rows = _metric_rows()
     x = np.arange(len(rows))
+    pal = _palette(d("zero dv_dep", top), "text")
+    carrier = {"nfet_05v0": "electron", "pfet_05v0": "hole"}
+    edges = [matplotlib.colors.to_hex(pal[carrier[dev]]) for dev, _r in rows]
+
+    def edge(sc):
+        return [matplotlib.colors.to_hex(c) for c in sc.get_edgecolor()]
+
+    for gid, ax in (("tolerance", top), ("plateau tolerance", bottom)):
+        got = matplotlib.colors.to_hex(d(gid, ax).get_facecolor())
+        assert got == matplotlib.colors.to_hex(pal["band"]), (gid, got)
     (tol,) = {r["verdicts"]["dv_dep"]["tolerance_v"] for _d, r in rows}
     d.hspan("tolerance", -tol * 1e3, tol * 1e3, top)
     d.points("dv_dep", x, [r["metrics"]["dv_dep_v"] * 1e3 for _d, r in rows], top)
     assert _hollow(d("dv_dep", top)) == [
         r["verdicts"]["dv_dep"]["verdict"] == "Same process" for _d, r in rows
     ]
-    d.hline("zero dv_dep", 0, top)
+    assert edge(d("dv_dep", top)) == edges
+    assert _scatter_marker(d("dv_dep", top)) == "o"
+    d.hline("zero dv_dep", 0, top, color=pal["text"], ls="-")
     (ptol,) = {r["verdicts"][f"plateau_{p}"]["tolerance"] for _d, r in rows for p in ("acc", "inv")}
     d.hspan("plateau tolerance", -ptol * 100, ptol * 100, bottom)
     for part in ("acc", "inv"):
@@ -736,7 +776,11 @@ def check_two_d_metrics(fig):
         assert _hollow(d(f"plateau {part}", bottom)) == [
             r["verdicts"][f"plateau_{part}"]["verdict"] == "Same process" for _d, r in rows
         ]
-    d.hline("zero plateau", 0, bottom)
+        sc = d(f"plateau {part}", bottom)
+        assert edge(sc) == edges, part
+        assert _scatter_marker(sc) == {"acc": "o", "inv": "s"}[part], part
+        assert sc.get_label() == {"acc": "accumulation", "inv": "inversion"}[part]
+    d.hline("zero plateau", 0, bottom, color=pal["text"], ls="-")
     d.done()
 
 
