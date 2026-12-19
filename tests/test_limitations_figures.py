@@ -475,6 +475,14 @@ def _look(ln, gid: str, *, label=None, color=None, ls=None) -> None:
         assert ln.get_linestyle() == ls, (gid, ln.get_linestyle(), ls)
 
 
+def _palette(artist, key: str) -> dict:
+    """The palette (explain.figures.PALETTES) whose ``key`` colour ``artist`` is drawn in."""
+    colour = matplotlib.colors.to_hex(artist.get_color())
+    found = [p for p in ef.PALETTES.values() if matplotlib.colors.to_hex(p[key]) == colour]
+    assert len(found) == 1, (artist.get_gid(), colour, key)
+    return found[0]
+
+
 class Drawn:
     """The artists of a figure by gid, remembering which ones a check has compared."""
 
@@ -496,9 +504,10 @@ class Drawn:
         assert _close(ln.get_ydata(), y), (gid, "y")
         _look(ln, gid, label=label, color=color, ls=ls)
 
-    def hline(self, gid: str, y, ax=None):
+    def hline(self, gid: str, y, ax=None, *, label=None, color=None, ls=None):
         ln = self(gid, ax)
         assert _close(ln.get_ydata(), [y, y]), gid
+        _look(ln, gid, label=label, color=color, ls=ls)
 
     def vline(self, gid: str, x, ax=None, *, color=None, ls=None):
         ln = self(gid, ax)
@@ -718,13 +727,23 @@ def check_memory_trim(fig):
     gib = lf.STYLE["mib_per_gib"]
     x = [p["point"] for p in rec["points"]]
     assert x == list(range(1, len(x) + 1))
-    d.line("rss", x, [p["rss_mib"] / gib for p in rec["points"]], ax)
-    d.line("trim freed", x, [p["trim_freed_mib"] / gib for p in rec["points"]], ax)
+    pal = _palette(d("limit", ax), "text")
+    d.line("rss", x, [p["rss_mib"] / gib for p in rec["points"]], ax,
+           label="resident memory after the trim", color=pal["highlight"], ls="-")  # fmt: skip
+    d.line("trim freed", x, [p["trim_freed_mib"] / gib for p in rec["points"]], ax,
+           label="freed by the trim", color=pal["muted"], ls="-")  # fmt: skip
     for n, name in enumerate(UNTRIMMED):
         raw = _json("memory-trim", name)
+        # one legend entry for all the untrimmed processes: the others are hidden from the
+        # legend (matplotlib's leading underscore)
+        label = "resident memory without the trim (one line per process)" if n == 0 else None
         d.line(f"rss untrimmed {n}", [p["point"] for p in raw["points"]],
-               [p["rss_mib"] / gib for p in raw["points"]], ax)  # fmt: skip
-    d.hline("limit", rec["limit_mib"] / gib, ax)
+               [p["rss_mib"] / gib for p in raw["points"]], ax, color=pal["hole"], ls="-",
+               label=label)  # fmt: skip
+        if n:
+            assert d(f"rss untrimmed {n}", ax).get_label().startswith("_"), n
+    d.hline("limit", rec["limit_mib"] / gib, ax, label="container memory limit",
+            color=pal["text"], ls="--")  # fmt: skip
     d.done()
 
 
@@ -822,10 +841,17 @@ def check_memory_repeats(fig):
     reps = {k: _json("memory-trim", n) for k, n in REPEATS.items()}
     last = reps["on"]["points"][-1]["point"]
     reps["same"] = {"points": _json("memory-trim", UNTRIMMED[0])["points"][:last]}
+    pal = _palette(d("limit", ax), "text")
+    looks = {"same": ("December run, huge pages on", pal["hole"]),
+             "on": ("repeat, huge pages on", pal["highlight"]),
+             "off": ("repeat, huge pages off", pal["muted"])}  # fmt: skip
     for k, rec in reps.items():
+        label, colour = looks[k]
         d.line(f"rss {k}", [p["point"] for p in rec["points"]],
-               [p["rss_mib"] / gib for p in rec["points"]], ax)  # fmt: skip
-    d.hline("limit", reps["on"]["limit_mib"] / gib, ax)
+               [p["rss_mib"] / gib for p in rec["points"]], ax, label=label, color=colour,
+               ls="-")  # fmt: skip
+    d.hline("limit", reps["on"]["limit_mib"] / gib, ax, label="container memory limit",
+            color=pal["text"], ls="--")  # fmt: skip
     d.done()
 
 
@@ -885,10 +911,16 @@ def check_precision_timing(fig):
     """Each timing run's seconds per timed point against the point."""
     d = Drawn(fig)
     (ax,) = fig.axes
+    # the caption: solid, each precision's first run; dashed, its second; double precision in
+    # the highlight colour, extended in the muted one
+    pal = _palette(d("seconds double 1", ax), "highlight")
     for rec in lf.precision_timing():
         first = len(rec["vg"]) - len(rec["point_seconds"]) + 1
-        d.line(f"seconds {rec['mode']} {rec['run']}", list(range(first, len(rec["vg"]) + 1)),
-               rec["point_seconds"], ax)  # fmt: skip
+        mode, run = rec["mode"], rec["run"]
+        d.line(f"seconds {mode} {run}", list(range(first, len(rec["vg"]) + 1)),
+               rec["point_seconds"], ax, label=f"{mode} precision, run {run}",
+               color=pal["highlight" if mode == "double" else "muted"],
+               ls="-" if run == 1 else "--")  # fmt: skip
     d.done()
 
 
@@ -913,9 +945,7 @@ def _check_dshift(fig, variants, looks, cell=None):
         return [x for x, _ in pts], [y for _, y in pts]
 
     # the palette is the one whose text colour SPICE's curve has
-    spice_colour = matplotlib.colors.to_hex(d("cgg spice", ax).get_color())
-    (pal,) = [p for p in ef.PALETTES.values()
-              if matplotlib.colors.to_hex(p["text"]) == spice_colour]  # fmt: skip
+    pal = _palette(d("cgg spice", ax), "text")
     target = calcv.load_target(device, lf._geometry(device, gid))
     rec = lf.depletion_shift(cell=cell)["variants"]
     u, c = by_u(target.tt.vg, target.tt.cgg_ff)
