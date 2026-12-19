@@ -2079,8 +2079,9 @@ def _dshift_draw(palette: str, roots: Roots, variants: dict[str, str], look: dic
 
 
 def depletion_shift_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
-    """:func:`_dshift_draw` of :data:`DSHIFT_VARIANTS`: the source/drain variants' curves left
-    of the others."""
+    """Cgg against u of each of :data:`DSHIFT_VARIANTS` and of SPICE TT around the depletion
+    crossings, each crossing marked by a vertical line and a dot at its midpoint level: the
+    source/drain variants' curves left of the others."""
     look = {"committed": ("highlight", "-"), "nobias": ("highlight", "--"),
             "nosd": ("muted", "-"), "bare": ("muted", "--")}  # fmt: skip
     labels = {"committed": "committed cell", "nobias": "no poly bias",
@@ -2089,8 +2090,9 @@ def depletion_shift_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
 
 
 def depletion_split_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
-    """:func:`_dshift_draw` of :data:`DSHIFT_SPLITS`, the cell at δ = 0 with the source/drain
-    doping and contacts, either or neither: the doped curves left of the others."""
+    """Cgg against u of each of :data:`DSHIFT_SPLITS` (the cell at δ = 0 with the source/drain
+    doping and contacts, either or neither) and of SPICE TT, drawn as
+    :func:`depletion_shift_figure` draws its variants: the doped curves left of the others."""
     look = {"both": ("highlight", "-"), "float": ("highlight", "--"),
             "contacts": ("muted", "-"), "bare": ("muted", "--")}  # fmt: skip
     labels = {"both": "doping and contacts", "float": "doping only",
