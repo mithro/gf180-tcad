@@ -491,6 +491,14 @@ def _palette(artist, key: str) -> dict:
     return found[0]
 
 
+def _palette_of_colour(colour, key: str) -> dict:
+    """The palette whose ``key`` colour is ``colour``."""
+    found = [p for p in ef.PALETTES.values()
+             if matplotlib.colors.to_hex(p[key]) == matplotlib.colors.to_hex(colour)]  # fmt: skip
+    assert len(found) == 1, (matplotlib.colors.to_hex(colour), key)
+    return found[0]
+
+
 class Drawn:
     """The artists of a figure by gid, remembering which ones a check has compared."""
 
@@ -727,7 +735,10 @@ def _metric_rows() -> list[tuple[str, dict]]:
 def _hollow(coll) -> list[bool]:
     """Per point of a scatter, whether its face is transparent."""
     faces = coll.get_facecolors()
-    return [bool(f[3] == 0) for f in np.broadcast_to(faces, (len(coll.get_offsets()), 4))]
+    n = len(coll.get_offsets())
+    if len(faces) == 0:  # facecolors="none" stores no face at all: every point is hollow
+        return [True] * n
+    return [bool(f[3] == 0) for f in np.broadcast_to(faces, (n, 4))]
 
 
 def _scatter_marker(sc) -> str:
@@ -738,7 +749,7 @@ def _scatter_marker(sc) -> str:
         style = matplotlib.markers.MarkerStyle(m)
         return style.get_path().transformed(style.get_transform()).vertices
 
-    found = [m for m in ("o", "s", "^", "D")
+    found = [m for m in ("o", "s", "^", "D", "x")
              if path(m).shape == verts.shape and np.allclose(path(m), verts)]  # fmt: skip
     assert len(found) == 1, found
     return found[0]
@@ -1482,6 +1493,11 @@ def check_charon_cv(fig):
         rel = [abs(r["c_ff_um2"][r["vg"].index(v)] / ref["c_ff_um2"][ref["vg"].index(v)] - 1)
                for v in vg]  # fmt: skip
         tau, tol = lf._setting(r, "CX_TAU"), lf._setting(r, "CX_REL")
+        # the description names the one setting this run changes from its reference
+        changed = {
+            key for key in ("CX_TAU", "CX_REL") if lf._setting(r, key) != lf._setting(ref, key)
+        }
+        assert changed == ({"CX_REL"} if "WRMS" in what else {"CX_TAU"}), (name, what, changed)
         d.line(name, DEVICES[device].polarity * np.asarray(vg), rel, color=pal[colour], ls="-",
                label=f"{short[device]}: {what} (tau {tau} s, WRMS {tol}) against the reference")  # fmt: skip
         colours.append(colour)
@@ -1503,10 +1519,26 @@ def check_charon_hard_range(fig):
                     and variants[n]["equilibrium_converged"]],
         "equilibrium failed": [n for n in names if not variants[n]["equilibrium_converged"]],
     }  # fmt: skip
+    # the caption: filled where the sweep reached its end, hollow where it failed after a
+    # converged bias, crosses where the equilibrium itself failed
+    looks = {"reached the sweep end": ("o", False), "failed after its last converged bias": ("o", True),
+             "equilibrium failed": ("x", None)}  # fmt: skip
+    pal = None
     for gid, picked in groups.items():
         xs = [variants[n]["last_converged_v"] if variants[n]["equilibrium_converged"] else 0.0
               for n in picked]  # fmt: skip
         d.points(gid, xs, [names.index(n) for n in picked])
+        sc = d(gid)
+        marker, hollow = looks[gid]
+        if not picked:
+            continue
+        assert _scatter_marker(sc) == marker, gid
+        assert sc.get_label() == gid
+        if hollow is not None:
+            assert _hollow(sc) == [hollow] * len(picked), gid
+            pal = pal or _palette_of_colour(sc.get_edgecolor()[0], "highlight")
+            assert {matplotlib.colors.to_hex(c) for c in sc.get_edgecolor()} == {
+                matplotlib.colors.to_hex(pal["highlight"])}, gid  # fmt: skip
     (ax,) = fig.axes
     assert [t.get_text() for t in ax.get_yticklabels()] == names
     d.done()
