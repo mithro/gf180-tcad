@@ -53,6 +53,7 @@ FIGURES = [
     "memory-repeats",
     "precision-timing",
     "depletion-shift",
+    "depletion-split",
     "sd-profile",
     "mesh-grading",
     "meshconv-1d",
@@ -870,32 +871,43 @@ def check_precision_timing(fig):
     d.done()
 
 
-def check_depletion_shift(fig):
-    """SPICE TT and each variant's Cgg against u inside the shown range, and each variant's
-    depletion crossing."""
+def _check_dshift(fig, variants):
+    """SPICE TT and each of ``variants``' Cgg against u inside the shown range, each depletion
+    crossing and its midpoint level (SPICE's from the validation's calcv.regions)."""
     d = Drawn(fig)
     (ax,) = fig.axes
     device, gid = lf.DSHIFT_CELL
     pol = DEVICES[device].polarity
     lo, hi = lf.STYLE["dshift_u_v"]
 
-    def shown(vg, c):
-        pts = [(pol * x, y) for x, y in zip(vg, c, strict=True) if lo <= pol * x <= hi]
+    def by_u(vg, c):
+        return [list(t) for t in zip(*sorted(zip((pol * x for x in vg), c)))]
+
+    def shown(u, c):
+        pts = [(x, y) for x, y in zip(u, c, strict=True) if lo <= x <= hi]
         return [x for x, _ in pts], [y for _, y in pts]
 
     target = calcv.load_target(device, lf._geometry(device, gid))
-    d.line("cgg spice", *shown(target.tt.vg, target.tt.cgg_ff), ax)
     rec = lf.depletion_shift()["variants"]
+    u, c = by_u(target.tt.vg, target.tt.cgg_ff)
+    d.line("cgg spice", *shown(u, c), ax)
     d.vline("crossing spice", rec["committed"]["spice_u_dep_v"], ax)
-    # the level the validation crosses at (calcv.regions), not the figure's own expression
-    u, c = zip(*sorted(zip((pol * x for x in target.tt.vg), target.tt.cgg_ff)))
     d.points("midpoint spice", [rec["committed"]["spice_u_dep_v"]], [calcv.regions(u, c).c_mid], ax)
-    for key, name in lf.DSHIFT_VARIANTS.items():
-        d.line(f"cgg {key}", *shown(rec[name]["vg"], rec[name]["cgg_total_ff"]), ax)
-        d.vline(f"crossing {key}", rec[name]["u_dep_v"], ax)
-        c = rec[name]["cgg_total_ff"]
-        d.points(f"midpoint {key}", [rec[name]["u_dep_v"]], [(min(c) + c[0]) / 2], ax)
+    for key, name in variants.items():
+        v = rec[name]
+        u, c = by_u(v["vg"], v["cgg_total_ff"])
+        d.line(f"cgg {key}", *shown(u, c), ax)
+        d.vline(f"crossing {key}", v["u_dep_v"], ax)
+        d.points(f"midpoint {key}", [v["u_dep_v"]], [calcv.regions(u, c).c_mid], ax)
     d.done()
+
+
+def check_depletion_shift(fig):
+    _check_dshift(fig, lf.DSHIFT_VARIANTS)
+
+
+def check_depletion_split(fig):
+    _check_dshift(fig, lf.DSHIFT_SPLITS)
 
 
 def check_sd_profile(fig):
@@ -1427,6 +1439,7 @@ CHECKS = {
     "memory-repeats": (lf.memory_repeats_figure, check_memory_repeats),
     "precision-timing": (lf.precision_timing_figure, check_precision_timing),
     "depletion-shift": (lf.depletion_shift_figure, check_depletion_shift),
+    "depletion-split": (lf.depletion_split_figure, check_depletion_split),
     "sd-profile": (lf.sd_profile_figure, check_sd_profile),
     "mesh-grading": (lf.mesh_grading_figure, check_mesh_grading),
     "meshconv-1d": (lf.meshconv_1d_figure, check_meshconv_1d),

@@ -66,10 +66,66 @@ def test_record_holds_every_variant(device, gid):
     rec = _record(device, gid)
     assert (rec["device"], rec["gid"]) == (device, gid)
     variants = _module("variant").VARIANTS
-    assert sorted(rec["variants"]) == sorted(variants)
+    splits = _module("split").SPLITS
+    assert tuple(splits) == _module("record").SPLITS == _module("run").SPLITS
+    assert sorted(rec["variants"]) == sorted([*variants, *splits])
     for name, v in rec["variants"].items():
-        assert (v["with_bias"], v["with_sd"]) == variants[name], name
         assert v["pins"]["variant"] == name
+        if name in splits:
+            assert (v["sd_doping"], v["sd_contacts"]) == splits[name], name
+            assert not v["with_bias"] and v["with_sd"], name
+        else:
+            assert (v["with_bias"], v["with_sd"]) == variants[name], name
+            assert v["sd_doping"] == v["sd_contacts"] == v["with_sd"], name
+
+
+def test_run_picks_each_variants_script():
+    run, record = _module("run"), _module("record")
+    for name in [*_module("variant").VARIANTS, *_module("split").SPLITS]:
+        assert run.script(name) == record.script(name)
+    assert run.script("float") == run.script("contacts") == "split.py"
+    assert run.script("nobias") == "variant.py"
+
+
+def test_page_keys_name_the_right_variants():
+    """Each key of the page's substitutions names a variant with the parts the key says."""
+    from gf180tcad import limitations_figures as lf
+
+    rec = _record(*lf.DSHIFT_CELL)["variants"]
+    parts = {k: (rec[n]["with_bias"], rec[n]["sd_doping"], rec[n]["sd_contacts"])
+             for k, n in {**lf.DSHIFT_VARIANTS, **lf.DSHIFT_SPLITS}.items()}  # fmt: skip
+    assert parts == {
+        "committed": (True, True, True), "nobias": (False, True, True),
+        "nosd": (True, False, False), "bare": (False, False, False),
+        "both": (False, True, True), "float": (False, True, False),
+        "contacts": (False, False, True),
+    }  # fmt: skip
+
+
+def test_page_numbers_are_the_records():
+    """The split substitutions are the record's shifts and their differences, in mV."""
+    from gf180tcad import limitations_figures as lf
+
+    rec = _record(*lf.DSHIFT_CELL)["variants"]
+    subs = lf._dshift_substitutions(lf.DEFAULT_ROOTS)
+    dep = {n: v["u_dep_v"] * 1e3 for n, v in rec.items()}
+    want = {
+        "lim_dshift_float_dep_mv": rec["float"]["dv_dep_v"] * 1e3,
+        "lim_dshift_contacts_dep_mv": rec["contacts"]["dv_dep_v"] * 1e3,
+        "lim_dshift_doping_float_mv": dep["float"] - dep["nosd+nobias"],
+        "lim_dshift_contacts_doped_mv": dep["nobias"] - dep["float"],
+        "lim_dshift_contacts_undoped_mv": dep["contacts"] - dep["nosd+nobias"],
+        "lim_dshift_sd_nobias_mv": dep["nobias"] - dep["nosd+nobias"],
+        "lim_dshift_bias_mv": dep["committed"] - dep["nobias"],
+    }
+    digits = lf.STYLE["dshift_digits"]
+    for key, mv in want.items():
+        assert subs[key] == f"{mv:+.{digits}f}", (key, subs[key], mv)
+    for key in ("float", "contacts"):
+        v = rec[key]
+        assert subs[f"lim_dshift_{key}_inv_mv"] == f"{v['dv_inv_v'] * 1e3:+.{digits}f}", key
+        c_digits = lf.STYLE["dshift_c_digits"]
+        assert subs[f"lim_dshift_{key}_c_min"] == f"{min(v['cgg_total_ff']):.{c_digits}f}", key
 
 
 @pytest.mark.parametrize(("device", "gid"), CELLS)
@@ -84,7 +140,8 @@ def test_record_pins_what_the_runs_used(device, gid):
         subprocess.run(["git", "merge-base", "--is-ancestor", commit, "HEAD"], cwd=REPO_ROOT,
                        check=True)  # fmt: skip
         assert v["pins"]["image"] == _at(commit, "docker/TCAD_IMAGE").decode("utf-8").strip()
-        assert {k: v["pins"][k] for k in record.pins_at(commit)} == record.pins_at(commit), name
+        pins = record.pins_at(commit, name)
+        assert {k: v["pins"][k] for k in pins} == pins, name
         assert v["calibration_sha256"] == calibration.sha256_file(calibration_file(device))
         if v["with_bias"]:
             assert v["edge_fit"] == {"poly_bias_nm": fit["poly_bias_nm"],
@@ -97,10 +154,11 @@ def test_record_pins_what_the_runs_used(device, gid):
 @pytest.mark.parametrize(("device", "gid"), CELLS)
 def test_record_is_what_todays_code_computes(device, gid):
     """What the runs depend on is unchanged since each run's commit: the TCAD code, the devices,
-    the plugin pin and the image by ``git diff``, and variant.py's code (its docstrings aside)."""
-    variant = "experiments/depletion-shift/variant.py"
-    now = _code((REPO_ROOT / variant).read_text("utf-8"))
+    the plugin pin and the image by ``git diff``, and the run's script's code (variant.py or
+    split.py, its docstrings aside)."""
     for name, v in _record(device, gid)["variants"].items():
+        script = f"experiments/depletion-shift/{v['pins']['script']}"
+        now = _code((REPO_ROOT / script).read_text("utf-8"))
         commit = v["pins"]["commit"]
         changed = subprocess.run(["git", "diff", "--name-only", commit, "HEAD", "--",
                                   "src/gf180tcad/tcad", "src/gf180tcad/devices.py",
@@ -108,7 +166,7 @@ def test_record_is_what_todays_code_computes(device, gid):
                                  cwd=REPO_ROOT, capture_output=True, text=True,
                                  check=True).stdout  # fmt: skip
         assert changed == "", (name, changed)
-        assert _code(_at(commit, variant).decode("utf-8")) == now, name
+        assert _code(_at(commit, script).decode("utf-8")) == now, name
 
 
 @pytest.mark.parametrize(("device", "gid"), CELLS)
@@ -124,10 +182,11 @@ def test_bias_raises_the_accumulation_cgg(device, gid):
 
 @pytest.mark.parametrize(("device", "gid"), CELLS)
 def test_source_and_drain_raise_the_least_cgg(device, gid):
-    """At equal bias, the variant with the source and drain has the larger least Cgg, so two
-    variants' curves relabelled across the source/drain fail."""
+    """At equal bias, the variant with the source/drain doping has the larger least Cgg, so two
+    variants' curves relabelled across the doping fail."""
     rec = _record(device, gid)["variants"]
-    for with_sd, without in (("committed", "nosd"), ("nobias", "nosd+nobias")):
+    for with_sd, without in (("committed", "nosd"), ("nobias", "nosd+nobias"),
+                             ("float", "contacts")):  # fmt: skip
         assert min(rec[with_sd]["cgg_total_ff"]) > min(rec[without]["cgg_total_ff"])
 
 

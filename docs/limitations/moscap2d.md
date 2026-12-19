@@ -967,7 +967,7 @@ tolerance, and Σ|wᵢ| times it is most of the bound.
 The calibrated {term}`nfet_05v0` W10/L0.6 cell crosses its depletion midpoint
 {{ lim_dshift_committed_dep_mv }} mV from SPICE TT, a Disagree ({ref}`cv-agreement-validation`). The study in
 {repo}`experiments/depletion-shift <experiments/depletion-shift/README.md>` sweeps that cell
-four times over the whole bias grid. Each sweep removes the fitted poly length bias
+over the whole bias grid. Four sweeps remove the fitted poly length bias
 ({ref}`moscap2d-edge`), the source and drain, or both. Without the source and drain the cell
 has neither their doping nor their contacts.
 {numref}`fig-moscap2d-depletion-shift` shows the four curves.
@@ -1016,9 +1016,45 @@ The depletion crossing lies halfway between the curve's minimum and its value at
 change of the minimum therefore moves the crossing. This study does not separate that
 from a change of the curve's slope.
 
-This study does not separate the source/drain doping from their contacts. The doping is a
-modelled Gaussian ({ref}`moscap2d-sd`), and the study does not separate its peak, its depth and
-its reach under the gate. The other 2D cells are not swept
+Two more sweeps of the cell at the drawn poly length keep one part of the source and drain.
+One keeps the doping without the contacts, so the doped regions float. The other keeps the
+contacts on the undoped body. {numref}`fig-moscap2d-dsplit` shows them with the cells that have
+both parts and neither, and {numref}`tab-moscap2d-dsplit-shifts` gives their shifts.
+
+```{figure} /_generated/limitations/depletion-split-light.svg
+:name: fig-moscap2d-dsplit
+:figclass: only-light
+:alt: Five capacitance curves against gate bias, in two close pairs and a dotted SPICE curve. The two cells with source/drain doping have a shallow minimum and cross left of SPICE; the two without it dip much lower and cross right of it. Within each pair the curves nearly coincide.
+
+Cgg of the {term}`nfet_05v0` W10/L0.6 cell at the drawn poly length against u, with the source/drain doping and contacts, either or neither, and of SPICE TT (dotted). Coloured: with the doping; grey: without. Solid: with the contacts; dashed: without. Each vertical line marks that curve's depletion crossing, and each dot its midpoint level. Within each pair the crossings lie within 1 mV, so their lines coincide.
+```
+
+```{figure} /_generated/limitations/depletion-split-dark.svg
+:figclass: only-dark
+:alt: Five capacitance curves against gate bias, in two close pairs and a dotted SPICE curve. The two cells with source/drain doping have a shallow minimum and cross left of SPICE; the two without it dip much lower and cross right of it. Within each pair the curves nearly coincide.
+
+Cgg of the {term}`nfet_05v0` W10/L0.6 cell at the drawn poly length against u, with the source/drain doping and contacts, either or neither, and of SPICE TT (dotted). Coloured: with the doping; grey: without. Solid: with the contacts; dashed: without. Each vertical line marks that curve's depletion crossing, and each dot its midpoint level. Within each pair the crossings lie within 1 mV, so their lines coincide.
+```
+
+~~~{table} The crossing shifts from SPICE TT of the nfet W10/L0.6 cell at the drawn poly length, with each source/drain part.
+:name: tab-moscap2d-dsplit-shifts
+
+| Cell | Doping | Contacts | Depletion (mV) | Inversion (mV) |
+|---|---|---|---|---|
+| Both parts | yes | yes | {{ lim_dshift_nobias_dep_mv }} | {{ lim_dshift_nobias_inv_mv }} |
+| Doping only | yes | no | {{ lim_dshift_float_dep_mv }} | {{ lim_dshift_float_inv_mv }} |
+| Contacts only | no | yes | {{ lim_dshift_contacts_dep_mv }} | {{ lim_dshift_contacts_inv_mv }} |
+| Neither | no | no | {{ lim_dshift_bare_dep_mv }} | {{ lim_dshift_bare_inv_mv }} |
+~~~
+
+The source/drain doping carries the shift. Floating, it moves the crossing by
+{{ lim_dshift_doping_float_mv }} mV. The contacts move it by {{ lim_dshift_contacts_doped_mv }} mV
+with the doping and by {{ lim_dshift_contacts_undoped_mv }} mV without it. The least Cgg is
+{{ lim_dshift_float_c_min }} fF with the doping only and {{ lim_dshift_contacts_c_min }} fF with the
+contacts only.
+
+The doping is a modelled Gaussian ({ref}`moscap2d-sd`), and this study does not separate its
+peak, its depth and its reach under the gate. The other 2D cells are not swept
 (issue #108).
 
 (moscap2d-l10)=
