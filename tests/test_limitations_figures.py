@@ -526,10 +526,10 @@ class Drawn:
         assert _close(ln.get_ydata(), [y, y]), gid
         _look(ln, gid, label=label, color=color, ls=ls)
 
-    def vline(self, gid: str, x, ax=None, *, color=None, ls=None):
+    def vline(self, gid: str, x, ax=None, **look):
         ln = self(gid, ax)
         assert _close(ln.get_xdata(), [x, x]), gid
-        _look(ln, gid, color=color, ls=ls)
+        _look(ln, gid, **look)
 
     def points(self, gid: str, x, y, ax=None, *, color=None):
         """A scatter's points and, when given, their colour."""
@@ -1588,8 +1588,6 @@ def check_charon_structures(fig):
         _look(ln, f"mesh {name}", label=f"block {name}", color=pal[block[name]], ls="-")
     # the element ids run through the blocks in b1.py's order (its regions= list, read from the
     # source here), not the record's sorted keys
-    import ast
-
     src = (REPO_ROOT / "experiments" / "charon-backend" / "b1.py").read_text("utf-8")
     (regions,) = [ast.literal_eval(k.value) for node in ast.walk(ast.parse(src))
                   if isinstance(node, ast.Call) for k in node.keywords if k.arg == "regions"]  # fmt: skip
@@ -1751,30 +1749,63 @@ def check_charon_checks(fig):
     probes, hard, runs = _charon("probes"), _charon("hard-range"), _charon("cv")["runs"]
     b3, b2, b6, b7 = fig.axes
     d = Drawn(fig)
+    pal = _palette(d("nlp diverged 0", b2), "text")
     solvers = {n: r for n, r in probes["solvers"].items() if isinstance(r, dict) and "sweep_v" in r}
     for i, (name, rec) in enumerate(solvers.items()):
         lo, hi = rec["sweep_v"]
         end = rec["last_converged_v"] if rec["failed_at"] else hi
-        d.line(f"solver {name}", [lo, end], [i, i], b3)
+        d.line(f"solver {name}", [lo, end], [i, i], b3, color=pal["highlight"], ls="-")
     ok = [p for p in hard["nlp"]["points"] if p["ok"]]
     bad = [p for p in hard["nlp"]["points"] if not p["ok"]]
-    d.points("nlp converged", [p["vg"] for p in ok], [p["c_nlp"] for p in ok], b2)
+    # the caption: the nonlinear-Poisson C as circles, DEVSIM's C as squares, a dotted line
+    # where Newton diverged
+    d.points("nlp converged", [p["vg"] for p in ok], [p["c_nlp"] for p in ok], b2,
+             color=pal["highlight"])  # fmt: skip
+    conv = d("nlp converged", b2)
+    assert _scatter_marker(conv) == "o" and not any(_hollow(conv))
+    assert conv.get_label() == "nonlinear Poisson C"
     d.points("nlp devsim", [p["vg"] for p in ok], [p["c_devsim"] for p in ok], b2)
+    dev = d("nlp devsim", b2)
+    assert _scatter_marker(dev) == "s" and all(_hollow(dev))
+    assert {matplotlib.colors.to_hex(c) for c in dev.get_edgecolor()} == {
+        matplotlib.colors.to_hex(pal["electron"])}  # fmt: skip
+    assert dev.get_label() == "DEVSIM C at the same bias"
     for i, p in enumerate(bad):  # a diverged point carries no value: a line at its bias only
         assert p["nan_residual"], p["vg"]
-        d.vline(f"nlp diverged {i}", p["vg"], b2)
+        d.vline(f"nlp diverged {i}", p["vg"], b2, color=pal["text"], ls=":")
+        label = d(f"nlp diverged {i}", b2).get_label()
+        assert (label == "Newton diverged, no C") if i == 0 else label.startswith("_"), label
     keys = ("oxide_flux_spread", "poly_vs_gate", "body_vs_gate")
     allv = np.asarray([v for name in lf.CHARON_REF.values() for key in keys for s in "AB"
                        for v in runs[name][f"{key}_per_state_{s}"]], float)  # fmt: skip
     assert np.sum(allv == 0) > 0  # an exact zero in the records: drawn at the floor
     b6_floor = np.min(allv[allv > 0]) / lf.STYLE["zero_floor_factor"]
+    # each check in its own colour; nfet solid, pfet dashed; one legend entry per check
+    looks = {"oxide_flux_spread": ("highlight", "oxide-flux spread"),
+             "poly_vs_gate": ("electron", "poly charge mismatch"),
+             "body_vs_gate": ("hole", "body charge mismatch")}  # fmt: skip
+    device_ls = {"nfet_05v0": "-", "pfet_05v0": "--"}
+    first = next(iter(lf.CHARON_REF))
     for device, name in lf.CHARON_REF.items():
         r = runs[name]
         u = DEVICES[device].polarity * np.asarray(r["vg"])
         for key in keys:
+            colour, label = looks[key]
             for s in "AB":
-                _check_log_with_zeros(d, f"charge check {device} {key} {s}", u,
-                                      r[f"{key}_per_state_{s}"], b6_floor, b6)  # fmt: skip
+                gid = f"charge check {device} {key} {s}"
+                _check_log_with_zeros(d, gid, u, r[f"{key}_per_state_{s}"], b6_floor, b6)
+                ln = d(gid, b6)
+                _look(ln, gid, color=pal[colour], ls=device_ls[device])
+                if (device, s) == (first, "A"):
+                    assert ln.get_label() == label, (gid, ln.get_label())
+                else:
+                    assert ln.get_label().startswith("_"), (gid, ln.get_label())
+    # the panel legend names each device's line style and the exact zeros
+    keys6 = {t.get_text(): h for t, h in
+             zip(b6.get_legend().get_texts(), b6.get_legend().legend_handles, strict=True)}  # fmt: skip
+    for device, ls in device_ls.items():
+        assert keys6[device].get_linestyle() == ls, device
+    assert keys6["exactly zero (identical)"].get_marker() == "v"
     loose, ref = (runs[n] for n in lf.CHARON_LOOSE_PAIR)
     vg = [v for v in loose["vg"] if v in ref["vg"]]
     rel = [abs(loose["c_ff_um2"][loose["vg"].index(v)] / ref["c_ff_um2"][ref["vg"].index(v)] - 1)
@@ -1782,8 +1813,17 @@ def check_charon_checks(fig):
     rel = np.asarray(rel, float)
     floor = np.min(rel[rel > 0]) / lf.STYLE["zero_floor_factor"]
     _check_log_with_zeros(d, "tolerance looser", np.asarray(vg) - loose["dv_fb_v"], rel, floor, b7)
+    _look(d("tolerance looser", b7), "tolerance looser", color=pal["highlight"],
+          label="a hundred times looser\n(nfet, project lifetimes)")  # fmt: skip
+    # the caption: a dashed line where the ten times tighter study failed on its ramp
     for n in lf.CHARON_TIGHT:
-        d.vline(f"tighter {n}", hard["step_studies"][n]["failed"]["last_converged_v"], b7)
+        d.vline(f"tighter {n}", hard["step_studies"][n]["failed"]["last_converged_v"], b7,
+                color=pal["hole"], ls="--", label="ten times tighter:\nlast converged on its ramp")  # fmt: skip
+    keys7 = {t.get_text(): h for t, h in
+             zip(b7.get_legend().get_texts(), b7.get_legend().legend_handles, strict=True)}  # fmt: skip
+    zero7 = keys7["exactly zero (identical)"]
+    assert zero7.get_marker() == "v"
+    assert matplotlib.colors.to_hex(zero7.get_color()) == matplotlib.colors.to_hex(pal["highlight"])
     d.done()
 
 
