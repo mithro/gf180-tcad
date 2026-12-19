@@ -409,8 +409,8 @@ contacts, `top` and `bottom`. The metal-gate stack is its oxide and body with a 
 
 The structures of experiments B4 and B1 ({repo}`results/charon-experiments/harmonic-balance.json`,
 {repo}`results/charon-experiments/probes.json`). Top: the B4 parallel plate, node lines of the
-oxide strip. Middle: the B4 metal-gate stack, oxide and body. Bottom: the B1 2D mesh, its triangles
-shaded by block, with the contact sides marked.
+oxide strip. Middle: the B4 metal-gate stack, oxide and body. Bottom: the B1 2D mesh, its triangle
+edges coloured by block, with the contact sides marked.
 ```
 
 ```{figure} /_generated/limitations/charon-structures-dark.svg
@@ -419,8 +419,8 @@ shaded by block, with the contact sides marked.
 
 The structures of experiments B4 and B1 ({repo}`results/charon-experiments/harmonic-balance.json`,
 {repo}`results/charon-experiments/probes.json`). Top: the B4 parallel plate, node lines of the
-oxide strip. Middle: the B4 metal-gate stack, oxide and body. Bottom: the B1 2D mesh, its triangles
-shaded by block, with the contact sides marked.
+oxide strip. Middle: the B4 metal-gate stack, oxide and body. Bottom: the B1 2D mesh, its triangle
+edges coloured by block, with the contact sides marked.
 ```
 
 ## What else the experiments settled

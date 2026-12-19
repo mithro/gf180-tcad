@@ -1561,19 +1561,20 @@ def check_charon_structures(fig):
     contact = {"gate": "highlight", "body_contact": "text", "top": "highlight", "bottom": "text"}
 
     def pairs(gid, x, ax, colour):
-        d.line(gid, np.repeat(x, 3), np.tile([0.0, w, np.nan], len(x)), ax, color=pal[colour])
+        d.line(gid, np.repeat(x, 3), np.tile([0.0, w, np.nan], len(x)), ax, color=pal[colour],
+               ls="-")  # fmt: skip
 
     x = np.asarray(hb["parallel_plate"]["x_um"]) * 1e3
     pairs("plate oxide nodes", x, top, "highlight_oxide")
-    d.vline("plate contact top", x[0], top, color=pal[contact["top"]])
-    d.vline("plate contact bottom", x[-1], top, color=pal[contact["bottom"]])
+    d.vline("plate contact top", x[0], top, color=pal[contact["top"]], ls="-")
+    d.vline("plate contact bottom", x[-1], top, color=pal[contact["bottom"]], ls="-")
     mg = hb["metal_gate"]
     x = np.asarray(mg["x_um"]) * 1e3
     n = mg["oxide_nodes"]
     pairs("metal oxide nodes", x[:n], mid, "highlight_oxide")
     pairs("metal body nodes", x[n - 1 :], mid, "hole")
-    d.vline("metal contact gate", x[0], mid, color=pal[contact["gate"]])
-    d.vline("metal contact body_contact", x[-1], mid, color=pal[contact["body_contact"]])
+    d.vline("metal contact gate", x[0], mid, color=pal[contact["gate"]], ls="-")
+    d.vline("metal contact body_contact", x[-1], mid, color=pal[contact["body_contact"]], ls="-")
     xy = np.asarray(tri3["mesh2d_xy_um"])
     tris = []
     for name, blk in tri3["mesh2d_triangles"].items():
@@ -1584,14 +1585,14 @@ def check_charon_structures(fig):
         want = {frozenset((tuple(xy[t[i]].tolist()), tuple(xy[t[(i + 1) % 3]].tolist())))
                 for t in blk for i in range(3)}  # fmt: skip
         assert got_edges == want, name
-        _look(ln, f"mesh {name}", label=f"block {name}", color=pal[block[name]])
+        _look(ln, f"mesh {name}", label=f"block {name}", color=pal[block[name]], ls="-")
         tris += blk
     for name, ss in tri3["mesh2d_side_sets"].items():
         segs = [(xy[tris[e - 1][s - 1]], xy[tris[e - 1][s % 3]])
                 for e, s in zip(ss["elements"], ss["sides"], strict=True)]  # fmt: skip
         want = np.array([[a, b, (np.nan, np.nan)] for a, b in segs]).reshape(-1, 2)
         d.line(f"side {name}", want[:, 0], want[:, 1], bottom, label=f"contact {name}",
-               color=pal[contact[name]])  # fmt: skip
+               color=pal[contact[name]], ls="-")  # fmt: skip
     d.done()
 
 
