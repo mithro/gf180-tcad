@@ -23,6 +23,12 @@ from gf180tcad.tcad.__main__ import JOB_CPUS, JOB_MEM_2D, job_image
 SPLITS = ("float", "contacts")  # record.SPLITS
 
 
+def script(variant: str) -> str:
+    """The experiment script ``variant`` runs: split.py for one of :data:`SPLITS`, else
+    variant.py."""
+    return "split.py" if variant in SPLITS else "variant.py"
+
+
 def main(workdir: Path, device: str, gid: str, variants: list[str]) -> int:
     git = ["git", "-C", str(REPO_ROOT)]
     if dirty := subprocess.run([*git, "status", "--porcelain"], capture_output=True, text=True,
@@ -45,8 +51,7 @@ def main(workdir: Path, device: str, gid: str, variants: list[str]) -> int:
                 print(f"{variant}: began under other pins {before}; not resumed", file=sys.stderr)
                 return 2
         (work / "pins.json").write_text(json.dumps(pins, indent=1, sort_keys=True) + "\n", "utf-8")
-        script = "split.py" if variant in SPLITS else "variant.py"
-        cmd = ["python3", f"/work/src/experiments/depletion-shift/{script}", device, gid, variant,
+        cmd = ["python3", f"/work/src/experiments/depletion-shift/{script(variant)}", device, gid, variant,
                "/work/out"]  # fmt: skip
         argv = [str(REPO_ROOT / "tools" / "sandbox-run"), "--mem", JOB_MEM_2D, "--cpus",
                 str(JOB_CPUS), "--image", image, "--workdir", str(work.resolve()), "--", *cmd]  # fmt: skip

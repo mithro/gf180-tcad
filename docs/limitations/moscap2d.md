@@ -967,7 +967,7 @@ tolerance, and Σ|wᵢ| times it is most of the bound.
 The calibrated {term}`nfet_05v0` W10/L0.6 cell crosses its depletion midpoint
 {{ lim_dshift_committed_dep_mv }} mV from SPICE TT, a Disagree ({ref}`cv-agreement-validation`). The study in
 {repo}`experiments/depletion-shift <experiments/depletion-shift/README.md>` sweeps that cell
-four times over the whole bias grid. Each sweep removes the fitted poly length bias
+over the whole bias grid. Four sweeps remove the fitted poly length bias
 ({ref}`moscap2d-edge`), the source and drain, or both. Without the source and drain the cell
 has neither their doping nor their contacts.
 {numref}`fig-moscap2d-depletion-shift` shows the four curves.
@@ -1026,14 +1026,14 @@ both parts and neither, and {numref}`tab-moscap2d-dsplit-shifts` gives their shi
 :figclass: only-light
 :alt: Five capacitance curves against gate bias, in two close pairs and a dotted SPICE curve. The two cells with source/drain doping have a shallow minimum and cross left of SPICE; the two without it dip much lower and cross right of it. Within each pair the curves nearly coincide.
 
-Cgg of the {term}`nfet_05v0` W10/L0.6 cell at the drawn poly length against u, with the source/drain doping and contacts, either or neither, and of SPICE TT (dotted). Coloured: with the doping; grey: without. Solid: with the contacts; dashed: without. Each vertical line marks that curve's depletion crossing, and each dot its midpoint level.
+Cgg of the {term}`nfet_05v0` W10/L0.6 cell at the drawn poly length against u, with the source/drain doping and contacts, either or neither, and of SPICE TT (dotted). Coloured: with the doping; grey: without. Solid: with the contacts; dashed: without. Each vertical line marks that curve's depletion crossing, and each dot its midpoint level. Within each pair the crossings lie within 1 mV, so their lines coincide.
 ```
 
 ```{figure} /_generated/limitations/depletion-split-dark.svg
 :figclass: only-dark
 :alt: Five capacitance curves against gate bias, in two close pairs and a dotted SPICE curve. The two cells with source/drain doping have a shallow minimum and cross left of SPICE; the two without it dip much lower and cross right of it. Within each pair the curves nearly coincide.
 
-Cgg of the {term}`nfet_05v0` W10/L0.6 cell at the drawn poly length against u, with the source/drain doping and contacts, either or neither, and of SPICE TT (dotted). Coloured: with the doping; grey: without. Solid: with the contacts; dashed: without. Each vertical line marks that curve's depletion crossing, and each dot its midpoint level.
+Cgg of the {term}`nfet_05v0` W10/L0.6 cell at the drawn poly length against u, with the source/drain doping and contacts, either or neither, and of SPICE TT (dotted). Coloured: with the doping; grey: without. Solid: with the contacts; dashed: without. Each vertical line marks that curve's depletion crossing, and each dot its midpoint level. Within each pair the crossings lie within 1 mV, so their lines coincide.
 ```
 
 ~~~{table} The crossing shifts from SPICE TT of the nfet W10/L0.6 cell at the drawn poly length, with each source/drain part.

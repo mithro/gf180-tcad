@@ -81,6 +81,9 @@ def main(workdir: Path, device: str, gid: str, out: Path) -> int:
         if not (run / "result.json").is_file():
             continue
         result = json.loads((run / "result.json").read_text("utf-8"))
+        if result["variant"] != run.name:
+            print(f"{run}: result.json is of {result['variant']!r}", file=sys.stderr)
+            return 1
         pins = json.loads((run / "pins.json").read_text("utf-8"))
         variants[run.name] = {
             **crossings(device, gid, result),

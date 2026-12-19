@@ -4,12 +4,15 @@
 This directory runs the study of
 [issue #108](https://github.com/mithro/gf180-tcad/issues/108). A calibrated 2D MOS capacitor
 cell crosses its depletion midpoint at a more negative gate bias than the 1D stack and the SPICE
-model do. Each run removes one feature of the cell, the fitted poly length bias or the
-source/drain doping, or both, and sweeps it QS over the whole gate-bias grid as a 2D job does.
+model do. Each run sweeps one variant of the cell QS over the whole gate-bias grid, as a 2D
+job does. Four variants remove the fitted poly length bias, the source and drain, or both. Two
+splits at the drawn poly length keep one part of the source and drain: the doping without the
+contacts (`float`), or the contacts without the doping (`contacts`).
 
 | File | What it is |
 |---|---|
 | [`variant.py`](variant.py) | One variant's cross-section and QS sweep. It runs inside the sandbox. Its docstring lists the variants. |
+| [`split.py`](split.py) | One split's cross-section and QS sweep. It runs inside the sandbox. Its docstring lists the splits. |
 | [`run.py`](run.py) | Runs variants one after the other through [`tools/sandbox-run`](../../tools/sandbox-run) (16 GiB, one CPU). It refuses uncommitted changes and writes each run's pins. |
 | [`record.py`](record.py) | Writes one cell's record: each variant's crossings and their shifts from the SPICE TT curve, from the validation's own comparison. |
 
@@ -17,7 +20,7 @@ source/drain doping, or both, and sweeps it QS over the whole gate-bias grid as 
 
 ```sh
 uv run --locked python experiments/depletion-shift/run.py \
-    ~/.cache/gf180-tcad/depletion-shift nfet_05v0 w10p0_l0p60 nosd+nobias nobias nosd committed
+    ~/.cache/gf180-tcad/depletion-shift nfet_05v0 w10p0_l0p60 nosd+nobias nobias nosd committed float contacts
 uv run --locked python experiments/depletion-shift/record.py \
     ~/.cache/gf180-tcad/depletion-shift nfet_05v0 w10p0_l0p60 results/depletion-shift/nfet_05v0-w10p0_l0p60.json
 make manifest
@@ -25,4 +28,4 @@ make manifest
 
 The work directory must be outside the repository, because the sandbox refuses the repository. A
 variant whose `result.json` exists is skipped, and a cut-off variant resumes from its saved
-points. Each variant writes its log to `<workdir>/<device>/<gid>/<variant>/variant.log`.
+points under the same pins. Each variant writes its log to `<workdir>/<device>/<gid>/<variant>/variant.log`.

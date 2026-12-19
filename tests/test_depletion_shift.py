@@ -79,6 +79,49 @@ def test_record_holds_every_variant(device, gid):
             assert v["sd_doping"] == v["sd_contacts"] == v["with_sd"], name
 
 
+def test_run_picks_each_variants_script():
+    run, record = _module("run"), _module("record")
+    for name in [*_module("variant").VARIANTS, *_module("split").SPLITS]:
+        assert run.script(name) == record.script(name)
+    assert run.script("float") == run.script("contacts") == "split.py"
+    assert run.script("nobias") == "variant.py"
+
+
+def test_page_keys_name_the_right_variants():
+    """Each key of the page's substitutions names a variant with the parts the key says."""
+    from gf180tcad import limitations_figures as lf
+
+    rec = _record(*lf.DSHIFT_CELL)["variants"]
+    parts = {k: (rec[n]["with_bias"], rec[n]["sd_doping"], rec[n]["sd_contacts"])
+             for k, n in {**lf.DSHIFT_VARIANTS, **lf.DSHIFT_SPLITS}.items()}  # fmt: skip
+    assert parts == {
+        "committed": (True, True, True), "nobias": (False, True, True),
+        "nosd": (True, False, False), "bare": (False, False, False),
+        "both": (False, True, True), "float": (False, True, False),
+        "contacts": (False, False, True),
+    }  # fmt: skip
+
+
+def test_page_numbers_are_the_records():
+    """The split substitutions are the record's shifts and their differences, in mV."""
+    from gf180tcad import limitations_figures as lf
+
+    rec = _record(*lf.DSHIFT_CELL)["variants"]
+    subs = lf._dshift_substitutions(lf.DEFAULT_ROOTS)
+    dep = {n: v["u_dep_v"] * 1e3 for n, v in rec.items()}
+    want = {
+        "lim_dshift_float_dep_mv": rec["float"]["dv_dep_v"] * 1e3,
+        "lim_dshift_contacts_dep_mv": rec["contacts"]["dv_dep_v"] * 1e3,
+        "lim_dshift_doping_float_mv": dep["float"] - dep["nosd+nobias"],
+        "lim_dshift_contacts_doped_mv": dep["nobias"] - dep["float"],
+        "lim_dshift_contacts_undoped_mv": dep["contacts"] - dep["nosd+nobias"],
+        "lim_dshift_sd_nobias_mv": dep["nobias"] - dep["nosd+nobias"],
+        "lim_dshift_bias_mv": dep["committed"] - dep["nobias"],
+    }
+    for key, mv in want.items():
+        assert math.isclose(float(subs[key]), mv, abs_tol=0.05), (key, subs[key], mv)
+
+
 @pytest.mark.parametrize(("device", "gid"), CELLS)
 def test_record_pins_what_the_runs_used(device, gid):
     """Each run's commit is on this branch's history, and at it the image, the plugin commit,
