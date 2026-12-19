@@ -5,8 +5,9 @@ This directory runs the study of
 [issue #108](https://github.com/mithro/gf180-tcad/issues/108). A calibrated 2D MOS capacitor
 cell crosses its depletion midpoint at a more negative gate bias than the 1D stack and the SPICE
 model do. Each run sweeps one variant of the cell QS over the whole gate-bias grid, as a 2D
-job does. Four variants remove the fitted poly length bias, the source and drain, or both. Two
-splits at the drawn poly length keep one part of the source and drain. The `float` split keeps
+job does. Four variants remove the fitted poly length bias, the source and drain, or both.
+
+Two splits at the drawn poly length keep one part of the source and drain. The `float` split keeps
 the doping without the contacts, and `contacts` keeps the contacts without the doping.
 
 | File | What it is |
