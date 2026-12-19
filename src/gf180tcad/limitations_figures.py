@@ -1983,9 +1983,10 @@ DSHIFT_VARIANTS = {"committed": "committed", "nobias": "nobias", "nosd": "nosd",
 #: named in the substitutions, the record's variant.
 DSHIFT_SPLITS = {"both": "nobias", "float": "float", "contacts": "contacts",
                  "bare": "nosd+nobias"}  # fmt: skip
-#: The pfet cell of the study and its variants, as named in the substitutions
-#: (``lim_dshift_pfet_<key>_*``): the record's variant.
+#: The pfet cell of the depletion-shift study.
 DSHIFT_PFET_CELL = ("pfet_05v0", "w10p0_l0p70")
+#: Its variants, as named in the substitutions (``lim_dshift_pfet_<key>_*``): the record's
+#: variant.
 DSHIFT_PFET = {"committed": "committed", "nobias": "nobias", "float": "float",
                "bare": "nosd+nobias"}  # fmt: skip
 
