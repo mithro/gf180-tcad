@@ -887,8 +887,9 @@ def check_depletion_shift(fig):
     d.line("cgg spice", *shown(target.tt.vg, target.tt.cgg_ff), ax)
     rec = lf.depletion_shift()["variants"]
     d.vline("crossing spice", rec["committed"]["spice_u_dep_v"], ax)
-    c = [y for _, y in sorted(zip((pol * x for x in target.tt.vg), target.tt.cgg_ff))]
-    d.points("midpoint spice", [rec["committed"]["spice_u_dep_v"]], [(min(c) + c[0]) / 2], ax)
+    # the level the validation crosses at (calcv.regions), not the figure's own expression
+    u, c = zip(*sorted(zip((pol * x for x in target.tt.vg), target.tt.cgg_ff)))
+    d.points("midpoint spice", [rec["committed"]["spice_u_dep_v"]], [calcv.regions(u, c).c_mid], ax)
     for key, name in lf.DSHIFT_VARIANTS.items():
         d.line(f"cgg {key}", *shown(rec[name]["vg"], rec[name]["cgg_total_ff"]), ax)
         d.vline(f"crossing {key}", rec[name]["u_dep_v"], ax)
