@@ -1979,6 +1979,10 @@ DSHIFT_CELL = ("nfet_05v0", "w10p0_l0p60")
 #: Its variants, as named in the substitutions: the variant's name in the record.
 DSHIFT_VARIANTS = {"committed": "committed", "nobias": "nobias", "nosd": "nosd",
                    "bare": "nosd+nobias"}  # fmt: skip
+#: The cell at δ = 0 with the source/drain doping and contacts, either or neither: the key as
+#: named in the substitutions, the record's variant.
+DSHIFT_SPLITS = {"both": "nobias", "float": "float", "contacts": "contacts",
+                 "bare": "nosd+nobias"}  # fmt: skip
 
 
 def depletion_shift(roots: Roots = DEFAULT_ROOTS) -> dict:
@@ -1997,7 +2001,10 @@ def _dshift_substitutions(roots: Roots) -> dict[str, str]:
     for SPICE TT); the crossing check's tolerance (``lim_dshift_tol_mv``), the fitted
     poly length bias (``lim_dshift_bias_nm``) and the source/drain's shift with and without the
     bias (``lim_dshift_sd_mv``, ``lim_dshift_sd_nobias_mv``) and the bias's with and without the
-    source/drain (``lim_dshift_bias_mv``, ``lim_dshift_bias_nosd_mv``)."""
+    source/drain (``lim_dshift_bias_mv``, ``lim_dshift_bias_nosd_mv``). For the splits of
+    :data:`DSHIFT_SPLITS` (``float``, ``contacts``) the same shifts and least Cgg, and the
+    contacts' shift with and without the doping (``lim_dshift_contacts_doped_mv``,
+    ``lim_dshift_contacts_undoped_mv``) and the floating doping's (``lim_dshift_doping_float_mv``)."""
     rec = depletion_shift(roots)["variants"]
     digits = STYLE["dshift_digits"]
     mv = UNITS["mv_per_v"]
@@ -2017,52 +2024,78 @@ def _dshift_substitutions(roots: Roots) -> dict[str, str]:
     out["lim_dshift_sd_nobias_mv"] = f"{(dep['nobias'] - dep['bare']) * mv:+.{digits}f}"
     out["lim_dshift_bias_mv"] = f"{(dep['committed'] - dep['nobias']) * mv:+.{digits}f}"
     out["lim_dshift_bias_nosd_mv"] = f"{(dep['nosd'] - dep['bare']) * mv:+.{digits}f}"
+    for key in ("float", "contacts"):
+        v = rec[DSHIFT_SPLITS[key]]
+        out[f"lim_dshift_{key}_dep_mv"] = f"{v['dv_dep_v'] * mv:+.{digits}f}"
+        out[f"lim_dshift_{key}_inv_mv"] = f"{v['dv_inv_v'] * mv:+.{digits}f}"
+        out[f"lim_dshift_{key}_c_min"] = f"{min(v['cgg_total_ff']):.{c_digits}f}"
+    split = {k: rec[n]["u_dep_v"] for k, n in DSHIFT_SPLITS.items()}
+    out["lim_dshift_contacts_doped_mv"] = f"{(split['both'] - split['float']) * mv:+.{digits}f}"
+    out["lim_dshift_contacts_undoped_mv"] = (
+        f"{(split['contacts'] - split['bare']) * mv:+.{digits}f}"
+    )
+    out["lim_dshift_doping_float_mv"] = f"{(split['float'] - split['bare']) * mv:+.{digits}f}"
     return out
 
 
-def depletion_shift_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
-    """Cgg against u of each variant of :func:`depletion_shift` and of SPICE TT, around the
-    depletion crossings, each crossing marked by a vertical line and a dot at its midpoint level,
-    (least Cgg + Cgg at u = -5 V) / 2: the source/drain variants' curves left of the others."""
+def _dshift_draw(palette: str, roots: Roots, variants: dict[str, str], look: dict, labels: dict):
+    """Cgg against u of ``variants`` (key: record name) of :func:`depletion_shift` and of SPICE
+    TT around the depletion crossings, each crossing marked by a vertical line and a dot at its
+    midpoint level, (least Cgg + Cgg at u = -5 V) / 2; ``look`` gives each key's (colour key of
+    the palette, line style) and ``labels`` its legend label."""
     pal = ef.PALETTES[palette]
     lw = ef.STYLE["line_width"]
     device, gid = DSHIFT_CELL
     pol = DEVICES[device].polarity
     lo, hi = STYLE["dshift_u_v"]
     rec = depletion_shift(roots)["variants"]
-    look = {"committed": (pal["highlight"], "-"), "nobias": (pal["highlight"], "--"),
-            "nosd": (pal["muted"], "-"), "bare": (pal["muted"], "--")}  # fmt: skip
-    labels = {"committed": "committed cell", "nobias": "no poly bias",
-              "nosd": "no source/drain", "bare": "neither"}  # fmt: skip
     target = calcv.load_target(device, _geometry(device, gid), roots.spice)
+
+    def by_u(vg, c):
+        return [list(t) for t in zip(*sorted(zip((pol * x for x in vg), c)))]
+
     with matplotlib.rc_context(ef.palette_rc(palette)):
         fig = _figure(ef.STYLE["size_in"])
         ax = fig.subplots()
-        u = [pol * x for x in target.tt.vg]
-        keep = [i for i, x in enumerate(u) if lo <= x <= hi]
-        ax.plot([u[i] for i in keep], [target.tt.cgg_ff[i] for i in keep], color=pal["text"],
-                lw=lw, ls=":", label="SPICE TT", gid="cgg spice")  # fmt: skip
-        ax.axvline(rec["committed"]["spice_u_dep_v"], color=pal["text"], lw=lw / 2, ls=":",
-                   gid="crossing spice")  # fmt: skip
-        c = [y for _, y in sorted(zip((pol * x for x in target.tt.vg), target.tt.cgg_ff))]
-        ax.scatter([rec["committed"]["spice_u_dep_v"]], [(min(c) + c[0]) / 2], color=pal["text"],
-                   zorder=STYLE["dshift_dot_zorder"], gid="midpoint spice")  # fmt: skip
-        for key, name in DSHIFT_VARIANTS.items():
+        curves = {"spice": (pal["text"], ":", "SPICE TT", target.tt.vg, target.tt.cgg_ff,
+                            rec["committed"]["spice_u_dep_v"])}  # fmt: skip
+        for key, name in variants.items():
             v = rec[name]
             colour, ls = look[key]
-            u = [pol * x for x in v["vg"]]
+            curves[key] = (pal[colour], ls, labels[key], v["vg"], v["cgg_total_ff"], v["u_dep_v"])
+        for key, (colour, ls, label, vg, cgg, u_dep) in curves.items():
+            u, c = by_u(vg, cgg)
             keep = [i for i, x in enumerate(u) if lo <= x <= hi]
-            ax.plot([u[i] for i in keep], [v["cgg_total_ff"][i] for i in keep], color=colour,
-                    lw=lw, ls=ls, label=labels[key], gid=f"cgg {key}")  # fmt: skip
-            ax.axvline(v["u_dep_v"], color=colour, lw=lw / 2, ls=ls, gid=f"crossing {key}")
-            c = v["cgg_total_ff"]
-            ax.scatter([v["u_dep_v"]], [(min(c) + c[0]) / 2], color=colour,
+            ax.plot([u[i] for i in keep], [c[i] for i in keep], color=colour, lw=lw, ls=ls,
+                    label=label, gid=f"cgg {key}")  # fmt: skip
+            ax.axvline(u_dep, color=colour, lw=lw / 2, ls=ls, gid=f"crossing {key}")
+            ax.scatter([u_dep], [(min(c) + c[0]) / 2], color=colour,
                        zorder=STYLE["dshift_dot_zorder"], gid=f"midpoint {key}")  # fmt: skip
         ax.set_xlabel("u = polarity × Vg (V)")
         ax.set_ylabel("Cgg (fF)")
         ax.grid(True)
         fig.legend(loc="outside lower center", ncols=2, frameon=False)
         return fig
+
+
+def depletion_shift_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
+    """:func:`_dshift_draw` of :data:`DSHIFT_VARIANTS`: the source/drain variants' curves left
+    of the others."""
+    look = {"committed": ("highlight", "-"), "nobias": ("highlight", "--"),
+            "nosd": ("muted", "-"), "bare": ("muted", "--")}  # fmt: skip
+    labels = {"committed": "committed cell", "nobias": "no poly bias",
+              "nosd": "no source/drain", "bare": "neither"}  # fmt: skip
+    return _dshift_draw(palette, roots, DSHIFT_VARIANTS, look, labels)
+
+
+def depletion_split_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
+    """:func:`_dshift_draw` of :data:`DSHIFT_SPLITS`, the cell at δ = 0 with the source/drain
+    doping and contacts, either or neither: the doped curves left of the others."""
+    look = {"both": ("highlight", "-"), "float": ("highlight", "--"),
+            "contacts": ("muted", "-"), "bare": ("muted", "--")}  # fmt: skip
+    labels = {"both": "doping and contacts", "float": "doping only",
+              "contacts": "contacts only", "bare": "neither"}  # fmt: skip
+    return _dshift_draw(palette, roots, DSHIFT_SPLITS, look, labels)
 
 
 def _meshconv_fitted_substitutions(roots: Roots) -> dict[str, str]:
@@ -3337,6 +3370,7 @@ FIGURES: dict[str, Callable[[str, Roots], bytes]] = {
     "memory-repeats": _svg_of(memory_repeats_figure),
     "precision-timing": _svg_of(precision_timing_figure),
     "depletion-shift": _svg_of(depletion_shift_figure),
+    "depletion-split": _svg_of(depletion_split_figure),
     "sd-profile": _svg_of(sd_profile_figure),
     "mesh-grading": _svg_of(mesh_grading_figure),
     "meshconv-1d": _svg_of(meshconv_1d_figure),

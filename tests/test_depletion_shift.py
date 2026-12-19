@@ -133,10 +133,11 @@ def test_bias_raises_the_accumulation_cgg(device, gid):
 
 @pytest.mark.parametrize(("device", "gid"), CELLS)
 def test_source_and_drain_raise_the_least_cgg(device, gid):
-    """At equal bias, the variant with the source and drain has the larger least Cgg, so two
-    variants' curves relabelled across the source/drain fail."""
+    """At equal bias, the variant with the source/drain doping has the larger least Cgg, so two
+    variants' curves relabelled across the doping fail."""
     rec = _record(device, gid)["variants"]
-    for with_sd, without in (("committed", "nosd"), ("nobias", "nosd+nobias")):
+    for with_sd, without in (("committed", "nosd"), ("nobias", "nosd+nobias"),
+                             ("float", "contacts")):  # fmt: skip
         assert min(rec[with_sd]["cgg_total_ff"]) > min(rec[without]["cgg_total_ff"])
 
 
