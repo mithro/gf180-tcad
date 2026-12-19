@@ -749,7 +749,7 @@ def _scatter_marker(sc) -> str:
         style = matplotlib.markers.MarkerStyle(m)
         return style.get_path().transformed(style.get_transform()).vertices
 
-    found = [m for m in ("o", "s", "^", "D", "x")
+    found = [m for m in ("o", "s", "^", "D", "x", "v")
              if path(m).shape == verts.shape and np.allclose(path(m), verts)]  # fmt: skip
     assert len(found) == 1, found
     return found[0]
@@ -1605,8 +1605,19 @@ def _check_log_with_zeros(d, gid, x, rel, floor, ax):
     zero = rel == 0
     if zero.any():
         d.points(f"{gid} zeros", x[zero], np.full(int(zero.sum()), floor), ax)
+        # the captions' "triangles at the floor"
+        assert _scatter_marker(d(f"{gid} zeros", ax)) == "v", gid
     else:
         assert not [a for a in ax.collections if a.get_gid() == f"{gid} zeros"], gid
+
+
+def _check_zero_handle(fig, pal) -> None:
+    """The figure legend's entry for the exact zeros: a text-coloured downward triangle."""
+    (legend,) = fig.legends
+    keys = {t.get_text(): h for t, h in zip(legend.get_texts(), legend.legend_handles, strict=True)}
+    zero = keys["exactly zero (identical)"]
+    assert zero.get_marker() == "v", zero.get_marker()
+    assert matplotlib.colors.to_hex(zero.get_color()) == matplotlib.colors.to_hex(pal["text"])
 
 
 def check_charon_tolerance(fig):
@@ -1644,6 +1655,7 @@ def check_charon_tolerance(fig):
             assert {matplotlib.colors.to_hex(c) for c in zeros.get_facecolor()} == {
                 matplotlib.colors.to_hex(pal[colours[device, params]])}, gid  # fmt: skip
     assert len(set(colours.values())) == len(colours)
+    _check_zero_handle(fig, pal)
     default = runs[lf.CHARON_B7_PAIRS["pfet_05v0"]["start"][0]]
     names = [*lf.CHARON_STALL_STUDIES, "default"]
     stopped = {n: studies[n]["failed"] is not None for n in lf.CHARON_STALL_STUDIES}
@@ -1695,8 +1707,15 @@ def check_charon_doping(fig):
             return np.insert(np.asarray(rec[key], float)[semi], gap, np.nan)
 
         x = broken("x_um")
-        d.line(f"{tag} description", x, np.abs(broken("description_cm3")), axes[device])
-        d.line(f"{tag} charon", x, np.abs(broken("doping_cm3")), axes[device])
+        params = tag.rsplit("_", 1)[1]
+        colour = {"start": "highlight", "calibrated": "electron"}[params]
+        pal = _palette(d(f"{tag} description", axes[device]), colour)
+        d.line(f"{tag} description", x, np.abs(broken("description_cm3")), axes[device],
+               label=f"description, {params}", color=pal[colour], ls="-")  # fmt: skip
+        d.line(f"{tag} charon", x, np.abs(broken("doping_cm3")), axes[device],
+               label=f"Charon nodes, {params}", marker="o", filled=False, ls="None")  # fmt: skip
+        mec = d(f"{tag} charon", axes[device]).get_markeredgecolor()
+        assert matplotlib.colors.to_hex(mec) == matplotlib.colors.to_hex(pal[colour]), tag
         assert rec["max_rel_doping"] == 0.0, tag
     d.done()
 
