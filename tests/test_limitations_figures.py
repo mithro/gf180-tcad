@@ -1755,6 +1755,7 @@ def check_charon_checks(fig):
         lo, hi = rec["sweep_v"]
         end = rec["last_converged_v"] if rec["failed_at"] else hi
         d.line(f"solver {name}", [lo, end], [i, i], b3, color=pal["highlight"], ls="-")
+    assert [t.get_text() for t in b3.get_yticklabels()] == list(solvers)
     ok = [p for p in hard["nlp"]["points"] if p["ok"]]
     bad = [p for p in hard["nlp"]["points"] if not p["ok"]]
     # the caption: the nonlinear-Poisson C as circles, DEVSIM's C as squares, a dotted line
@@ -1803,9 +1804,12 @@ def check_charon_checks(fig):
     # the panel legend names each device's line style and the exact zeros
     keys6 = {t.get_text(): h for t, h in
              zip(b6.get_legend().get_texts(), b6.get_legend().legend_handles, strict=True)}  # fmt: skip
+    text = matplotlib.colors.to_hex(pal["text"])
     for device, ls in device_ls.items():
         assert keys6[device].get_linestyle() == ls, device
+        assert matplotlib.colors.to_hex(keys6[device].get_color()) == text, device
     assert keys6["exactly zero (identical)"].get_marker() == "v"
+    assert matplotlib.colors.to_hex(keys6["exactly zero (identical)"].get_color()) == text
     loose, ref = (runs[n] for n in lf.CHARON_LOOSE_PAIR)
     vg = [v for v in loose["vg"] if v in ref["vg"]]
     rel = [abs(loose["c_ff_um2"][loose["vg"].index(v)] / ref["c_ff_um2"][ref["vg"].index(v)] - 1)
@@ -1845,22 +1849,54 @@ def check_charon_newton(fig):
         (t,) = [t for t in r["solves"] if t != f"{r['search_rel']:g}"]
         return r["solves"][t]
 
+    pal = _palette(d("wrms limit", wr_it), "text")
+    # the caption: colour gives the device, dashes the project's lifetime, each solve its own
+    # (hollow) marker
+    carrier = {"nfet_05v0": "electron", "pfet_05v0": "hole"}
+    markers = []
     for name, r in stalled.items():
         sv = own(r)["iterations"]
         assert not own(r)["converged"], name
         x = [it["iteration"] for it in sv]
-        d.line(f"wrms {name}", x, [it["wrms"] for it in sv], wr_it)
-        d.line(f"cond {name}", x, [it["cond1"] for it in sv], cond_it)
+        look = {"color": pal[carrier[r["device"]]], "ls": "-" if r["tau"] else "--",
+                "filled": False}  # fmt: skip
+        d.line(f"wrms {name}", x, [it["wrms"] for it in sv], wr_it, **look)
+        d.line(f"cond {name}", x, [it["cond1"] for it in sv], cond_it, **look)
+        marker = d(f"wrms {name}", wr_it).get_marker()
+        assert d(f"cond {name}", cond_it).get_marker() == marker, name
+        markers.append(marker)
         if min(it["wrms"] for it in sv) < lf.STYLE["newton_inset_top"]:  # the inset's plateaus
             w = lf.STYLE["newton_cycle_window"]
-            d.line(f"plateau {name}", x[-w:], [it["wrms"] for it in sv][-w:], zoom)
+            d.line(f"plateau {name}", x[-w:], [it["wrms"] for it in sv][-w:], zoom, marker=marker,
+                   **look)  # fmt: skip
         else:
             assert not [ln for ln in zoom.get_lines() if ln.get_gid() == f"plateau {name}"]
-    d.hline("wrms limit", 1.0, wr_it)
+    assert len(set(markers)) == len(markers)  # each solve has its own marker
+    # each curve's legend label is its row's name in every row panel, and names its device
+    labels = [d(f"wrms {name}", wr_it).get_label() for name in stalled]
+    short = {"nfet_05v0": "nfet", "pfet_05v0": "pfet"}
+    for label, r in zip(labels, stalled.values(), strict=True):
+        assert short[r["device"]] in label, label
+    for ax in (wr, res, cond):
+        assert [t.get_text() for t in ax.get_yticklabels()] == labels
+    d.hline("wrms limit", 1.0, wr_it, color=pal["text"], ls=":", label="the WRMS test's limit")
+    # the rows: the failed solve's smallest WRMS filled, its floor_x a hollow square; in the
+    # residual and condition panels filled is the failed solve, hollow the other repeat
     d.points("smallest wrms failed", [min(it["wrms"] for it in own(r)["iterations"])
                                       for r in stalled.values()], rows, wr)  # fmt: skip
     d.points("floor_x failed", [own(r)["last"]["floor_x"] for r in stalled.values()], rows, wr)
-    d.vline("wrms limit rows", 1.0, wr)
+    hi = matplotlib.colors.to_hex(pal["highlight"])
+
+    def row_look(gid, ax, marker, hollow):
+        sc = d(gid, ax)
+        assert _scatter_marker(sc) == marker, gid
+        assert _hollow(sc) == [hollow] * len(rows), gid
+        colours = sc.get_edgecolor() if hollow else sc.get_facecolor()
+        assert {matplotlib.colors.to_hex(c) for c in colours} == {hi}, gid
+
+    row_look("smallest wrms failed", wr, "o", False)
+    row_look("floor_x failed", wr, "s", True)
+    d.vline("wrms limit rows", 1.0, wr, color=pal["text"], ls=":")
     for which, pick in (("failed", own), ("other", other)):
         d.points(f"residual ratio {which}",
                  [pick(r)["iterations"][-1]["f_2"] / pick(r)["last"]["f_roundoff_2"]
@@ -1868,7 +1904,10 @@ def check_charon_newton(fig):
         d.points(f"condition row scaled {which}",
                  [pick(r)["iterations"][-1]["cond1_row_scaled"] for r in stalled.values()], rows,
                  cond)  # fmt: skip
-    d.vline("inverse eps", 1 / np.finfo(float).eps, cond)
+        row_look(f"residual ratio {which}", res, "D", which == "other")
+        row_look(f"condition row scaled {which}", cond, "^", which == "other")
+    d.vline("inverse eps", 1 / np.finfo(float).eps, cond, color=pal["text"], ls="-.",
+            label="inverse of eps")  # fmt: skip
     d.done()
 
 
