@@ -1089,8 +1089,9 @@ At the drawn poly length the pfet source/drain moves the crossing by
 {{ lim_dshift_pfet_doping_float_mv }} mV. The contacts move it by
 {{ lim_dshift_pfet_contacts_doped_mv }} mV, and the bias by {{ lim_dshift_pfet_bias_mv }} mV with the
 source and drain.
-Without the source, the drain and the bias the pfet cell crosses {{ lim_dshift_pfet_bare_dep_mv }} mV from SPICE,
-beyond the {{ lim_dshift_tol_mv }} mV tolerance on the positive side.
+Without the source, the drain and the bias, the pfet cell crosses
+{{ lim_dshift_pfet_bare_dep_mv }} mV from SPICE. The depletion check's tolerance is
+{{ lim_dshift_tol_mv }} mV.
 
 The inversion shifts of the pfet variants are {{ lim_dshift_pfet_committed_inv_mv }},
 {{ lim_dshift_pfet_nobias_inv_mv }}, {{ lim_dshift_pfet_float_inv_mv }} and
