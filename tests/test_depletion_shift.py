@@ -103,29 +103,36 @@ def test_page_keys_name_the_right_variants():
 
 
 def test_page_numbers_are_the_records():
-    """The split substitutions are the record's shifts and their differences, in mV."""
+    """Every depletion-shift substitution is the record's value as printed: each variant's
+    shifts (mV) and least Cgg (fF), the differences of crossings, SPICE's least Cgg, the fitted
+    bias and the crossing tolerance. A key the test does not compute fails."""
     from gf180tcad import limitations_figures as lf
 
-    rec = _record(*lf.DSHIFT_CELL)["variants"]
-    subs = lf._dshift_substitutions(lf.DEFAULT_ROOTS)
+    device, gid = lf.DSHIFT_CELL
+    rec = _record(device, gid)["variants"]
+    subs = {k: v for k, v in lf._dshift_substitutions(lf.DEFAULT_ROOTS).items()
+            if k.startswith("lim_dshift_")}  # fmt: skip
+    digits, c_digits = lf.STYLE["dshift_digits"], lf.STYLE["dshift_c_digits"]
+    names = {**lf.DSHIFT_VARIANTS, "float": "float", "contacts": "contacts"}
+    want = {}
+    for key, name in names.items():
+        v = rec[name]
+        want[f"lim_dshift_{key}_dep_mv"] = f"{v['dv_dep_v'] * 1e3:+.{digits}f}"
+        want[f"lim_dshift_{key}_inv_mv"] = f"{v['dv_inv_v'] * 1e3:+.{digits}f}"
+        want[f"lim_dshift_{key}_c_min"] = f"{min(v['cgg_total_ff']):.{c_digits}f}"
     dep = {n: v["u_dep_v"] * 1e3 for n, v in rec.items()}
-    want = {
-        "lim_dshift_float_dep_mv": rec["float"]["dv_dep_v"] * 1e3,
-        "lim_dshift_contacts_dep_mv": rec["contacts"]["dv_dep_v"] * 1e3,
-        "lim_dshift_doping_float_mv": dep["float"] - dep["nosd+nobias"],
-        "lim_dshift_contacts_doped_mv": dep["nobias"] - dep["float"],
-        "lim_dshift_contacts_undoped_mv": dep["contacts"] - dep["nosd+nobias"],
-        "lim_dshift_sd_nobias_mv": dep["nobias"] - dep["nosd+nobias"],
-        "lim_dshift_bias_mv": dep["committed"] - dep["nobias"],
-    }
-    digits = lf.STYLE["dshift_digits"]
-    for key, mv in want.items():
-        assert subs[key] == f"{mv:+.{digits}f}", (key, subs[key], mv)
-    for key in ("float", "contacts"):
-        v = rec[key]
-        assert subs[f"lim_dshift_{key}_inv_mv"] == f"{v['dv_inv_v'] * 1e3:+.{digits}f}", key
-        c_digits = lf.STYLE["dshift_c_digits"]
-        assert subs[f"lim_dshift_{key}_c_min"] == f"{min(v['cgg_total_ff']):.{c_digits}f}", key
+    for key, (a, b) in {
+        "sd": ("committed", "nosd"), "sd_nobias": ("nobias", "nosd+nobias"),
+        "bias": ("committed", "nobias"), "bias_nosd": ("nosd", "nosd+nobias"),
+        "doping_float": ("float", "nosd+nobias"), "contacts_doped": ("nobias", "float"),
+        "contacts_undoped": ("contacts", "nosd+nobias"),
+    }.items():  # fmt: skip
+        want[f"lim_dshift_{key}_mv"] = f"{dep[a] - dep[b]:+.{digits}f}"
+    target = calcv.load_target(device, geometry_of(device, gid))
+    want["lim_dshift_spice_c_min"] = f"{min(target.tt.cgg_ff):.{c_digits}f}"
+    want["lim_dshift_bias_nm"] = f"{rec['committed']['poly_bias_nm']:g}"
+    want["lim_dshift_tol_mv"] = f"{calcv.DV_TOL_V * 1e3:g}"
+    assert subs == want
 
 
 @pytest.mark.parametrize(("device", "gid"), CELLS)
