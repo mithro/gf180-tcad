@@ -1697,6 +1697,9 @@ def check_charon_tolerance(fig):
 def check_charon_doping(fig):
     d = Drawn(fig)
     axes = dict(zip(DEVICES, fig.axes, strict=True))
+    # one palette for the figure, from the nfet start description; each line is then checked
+    # against it, so a line from the other palette fails
+    pal = _palette(d("nfet_05v0_start description", axes["nfet_05v0"]), "highlight")
     for tag, rec in _charon("probes")["doping"].items():
         device = tag.rsplit("_", 1)[0]
         semi = np.asarray(rec["semiconductor_nodes"])
@@ -1709,7 +1712,6 @@ def check_charon_doping(fig):
         x = broken("x_um")
         params = tag.rsplit("_", 1)[1]
         colour = {"start": "highlight", "calibrated": "electron"}[params]
-        pal = _palette(d(f"{tag} description", axes[device]), colour)
         d.line(f"{tag} description", x, np.abs(broken("description_cm3")), axes[device],
                label=f"description, {params}", color=pal[colour], ls="-")  # fmt: skip
         d.line(f"{tag} charon", x, np.abs(broken("doping_cm3")), axes[device],
@@ -1816,8 +1818,19 @@ def check_charon_traps(fig):
     for ax, block, sl, want in ((poly, "gate_poly", slice(0, bn[1]), rec["poly_description_cm3"]),
                                 (body, "body", slice(bn[2] + 1, len(x)),
                                  rec["body_description_cm3"])):  # fmt: skip
-        d.line(f"{block} description", x[sl], np.full(len(x[sl]), want), ax)
-        d.line(f"{block} charon", x[sl], dop[sl], ax)
+        # the caption: "Line: the description. Circles: Charon's nodal Doping"
+        d.line(f"{block} description", x[sl], np.full(len(x[sl]), want), ax,
+               label="description", ls="-")  # fmt: skip
+        d.line(f"{block} charon", x[sl], dop[sl], ax, label="Charon nodes", marker="o",
+               filled=False, ls="None")  # fmt: skip
+    # the palette from the poly description, then every line and circle against it
+    pal = _palette(d("gate_poly description", poly), "highlight")
+    for ax, block in ((poly, "gate_poly"), (body, "body")):
+        desc, nodes = d(f"{block} description", ax), d(f"{block} charon", ax)
+        assert matplotlib.colors.to_hex(desc.get_color()) == matplotlib.colors.to_hex(
+            pal["highlight"]), block  # fmt: skip
+        assert matplotlib.colors.to_hex(nodes.get_markeredgecolor()) == matplotlib.colors.to_hex(
+            pal["electron"]), block  # fmt: skip
     assert np.all(dop[bn[2] + 1 :] == 0.0)  # the page: the body is undoped
     d.done()
 
