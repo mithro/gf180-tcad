@@ -705,6 +705,11 @@ def check_two_d_validation(fig):
                marker="o", filled=False, ls="None")  # fmt: skip
         d.line("2D u_dep", [rec["tcad_crossings"]["u_dep"]], [c_mid], ax, color=pal["highlight"],
                marker="o", filled=True, ls="None")  # fmt: skip
+        # the caption: the crossings "labelled with their shift"
+        (text,) = ax.texts
+        assert text.get_text() == f"{rec['metrics']['dv_dep_v'] * 1e3:+.0f} mV ", text.get_text()
+        got = matplotlib.colors.to_hex(text.get_color())
+        assert got == matplotlib.colors.to_hex(pal["highlight"]), got
     d.done()
 
 
@@ -781,6 +786,11 @@ def check_two_d_metrics(fig):
         assert _scatter_marker(sc) == {"acc": "o", "inv": "s"}[part], part
         assert sc.get_label() == {"acc": "accumulation", "inv": "inversion"}[part]
     d.hline("zero plateau", 0, bottom, color=pal["text"], ls="-")
+    # the legend's key: a filled marker is Agree or Disagree, a hollow one Same process
+    (legend,) = fig.legends
+    keys = {t.get_text(): h for t, h in zip(legend.get_texts(), legend.legend_handles, strict=True)}
+    assert keys["Agree or Disagree"].get_markerfacecolor() != "none"
+    assert keys["Same process"].get_markerfacecolor() == "none"
     d.done()
 
 
@@ -1223,18 +1233,29 @@ def check_pn_slab(fig):
     recs = _plugin()
     w = lf.STYLE["bar_width"]
     slots = []
-    for name, rec in recs.items():
+    # the caption: the contact potential circles and the junction drop squares, solid at full
+    # mesh and dashed at half; the rib and slab bars, hatched at half mesh
+    assert [r["mesh_scale"] for r in recs.values()] == [1, 0.5]
+    first = next(iter(recs))
+    pal = _palette(d(f"{first} anode-cathode", top), "electron")
+    region_colour = {"core": "hole", "slab90": "electron"}
+    for (name, rec), ls, hatch in zip(recs.items(), ("-", "--"), (None, "//"), strict=True):
         dd = rec["ddcomponent"]
         steps = [{"v": 0.0, **dd["equilibrium"]}, *dd["bias"]]
         b = [s["v"] for s in steps]
-        d.line(f"{name} anode-cathode", b, [s["anode_minus_cathode_v"] for s in steps], top)
-        d.line(f"{name} drop", b, [s["junction"]["drop_v"] for s in steps], top)
+        d.line(f"{name} anode-cathode", b, [s["anode_minus_cathode_v"] for s in steps], top,
+               label=f"anode − cathode, {name}", color=pal["electron"], ls=ls, marker="o")  # fmt: skip
+        d.line(f"{name} drop", b, [s["junction"]["drop_v"] for s in steps], top,
+               label=f"junction drop, {name}", color=pal["hole"], ls=ls, marker="s")  # fmt: skip
         for region in ("core", "slab90"):
             for s in steps:
                 bar = d(f"{name} {region} {s['v']:g}", bottom)
                 lo, hi = s["potential_range_by_region"][region]
                 assert _close([bar.get_y(), bar.get_height(), bar.get_width()], [lo, hi - lo, w])
                 slots.append(round((bar.get_x() + w / 2 - s["v"]) / w, 9))
+                got = matplotlib.colors.to_hex(bar.get_facecolor())
+                assert got == matplotlib.colors.to_hex(pal[region_colour[region]]), (name, region)
+                assert (bar.get_hatch() or None) == hatch, (name, region, bar.get_hatch())
     # Each record and region has its own slot beside the bias, the same at every step.
     assert len(set(slots)) == len(recs) * 2
     # The latest-stack records (#162): the measured drop of the connected rib, each mesh.
@@ -1244,7 +1265,10 @@ def check_pn_slab(fig):
         scale = rec["mesh_scale"]
         name = rec["gplugins_tag"] + ("" if scale == 1 else f" × {scale:g}")
         drops = [s["junction"]["drop_v"] for s in (slab["equilibrium"], *slab["bias"])]
-        d.line(f"{name} drop", slab["bias_v"], drops, top)
+        # the caption: grey triangles, dotted at full mesh, dash-dotted at half
+        d.line(f"{name} drop", slab["bias_v"], drops, top, color=pal["muted"], marker="^",
+               ls=":" if scale == 1 else "-.",
+               label=f"junction drop, {name} (connected rib)")  # fmt: skip
     d.done()
 
 
