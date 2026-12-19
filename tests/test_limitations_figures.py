@@ -463,7 +463,7 @@ def _artists(fig) -> list:
     return [a for ax in fig.axes for a in (*ax.get_lines(), *ax.collections, *ax.patches)]
 
 
-def _look(ln, gid: str, *, label=None, color=None, ls=None) -> None:
+def _look(ln, gid: str, *, label=None, color=None, ls=None, marker=None, filled=None) -> None:
     """Check a line's legend label, colour (any matplotlib colour) and line style where
     given."""
     if label is not None:
@@ -473,6 +473,11 @@ def _look(ln, gid: str, *, label=None, color=None, ls=None) -> None:
         assert got == want, (gid, got, want)
     if ls is not None:
         assert ln.get_linestyle() == ls, (gid, ln.get_linestyle(), ls)
+    if marker is not None:
+        assert ln.get_marker() == marker, (gid, ln.get_marker(), marker)
+    if filled is not None:
+        face = ln.get_markerfacecolor()
+        assert (face != "none") == filled, (gid, face, filled)
 
 
 def _palette(artist, key: str) -> dict:
@@ -497,12 +502,13 @@ class Drawn:
         self.seen.add(id(found[0]))
         return found[0]
 
-    def line(self, gid: str, x, y, ax=None, *, label=None, color=None, ls=None):
-        """A line's points and, when given, its legend label, colour and line style."""
+    def line(self, gid: str, x, y, ax=None, **look):
+        """A line's points and, when given, its legend label, colour, line style, marker and
+        whether the marker is filled (keywords of :func:`_look`)."""
         ln = self(gid, ax)
         assert _close(ln.get_xdata(), x), (gid, "x")
         assert _close(ln.get_ydata(), y), (gid, "y")
-        _look(ln, gid, label=label, color=color, ls=ls)
+        _look(ln, gid, **look)
 
     def hline(self, gid: str, y, ax=None, *, label=None, color=None, ls=None):
         ln = self(gid, ax)
@@ -994,6 +1000,8 @@ def check_sd_profile(fig):
     top, bottom = fig.axes
     proc = process.load("pfet_05v0")
     v = proc.values()
+    pal = _palette(d("XJ", top), "text")
+    colours = []
     for f in lf.STYLE["sd_factors"]:
         peak = v["sd_peak_cm3"] * f
         s = stack.sd_straggle_um(proc, peak)
@@ -1001,14 +1009,21 @@ def check_sd_profile(fig):
         vert = d(f"vertical {peak:.0e}", top)
         y_um = np.asarray(vert.get_xdata(), float) / 1e3
         assert _close(vert.get_ydata(), peak * np.exp(-(y_um**2) / (2 * s**2)))
+        # the legend names each peak and its straggle, computed here from the process
+        _look(vert, f"vertical {peak:.0e}", ls="-",
+              label=f"peak {peak:.0e} cm⁻³, s = {s * 1e3:.1f} nm")  # fmt: skip
         surf = d(f"surface {peak:.0e}", bottom)
         x_um = np.asarray(surf.get_xdata(), float) / 1e3
         want = [peak * (1 - math.erf(x / (math.sqrt(2) * lat))) / 2 for x in x_um]
         assert _close(surf.get_ydata(), want)
+        # one colour per peak, the same in both panels
+        _look(surf, f"surface {peak:.0e}", color=vert.get_color(), ls="-")
+        colours.append(matplotlib.colors.to_hex(vert.get_color()))
+    assert len(set(colours)) == len(colours)
     for ax in (top, bottom):
-        d.hline("body doping", v["n_ch_cm3"], ax)
-    d.vline("XJ", v["xj_um"] * 1e3, top)
-    d.vline("gate edge", 0, bottom)
+        d.hline("body doping", v["n_ch_cm3"], ax, color=pal["muted"], ls="--")  # the caption
+    d.vline("XJ", v["xj_um"] * 1e3, top, color=pal["text"], ls=":")
+    d.vline("gate edge", 0, bottom, color=pal["text"], ls=":")
     d.done()
 
 
@@ -1159,21 +1174,37 @@ def check_edge_sensitivity(fig):
     """Per cell: each family's points are the record's gains, the target is SPICE minus 2D, the
     fit sits on the equal-gain line at slope × δ, and that line spans the largest value."""
     d = Drawn(fig)
+    # each family's legend label, marker and colour key; the alt text names the circles (a
+    # longer poly), the triangle (contact plugs) and the squares (an extension)
+    families = {
+        "plugs+bias": ("contact plugs and a longer poly", "D", "hole"),
+        "ldd": ("a longer poly over an extension", "s", "intrinsic"),
+        "bias": ("a longer poly", "o", "electron"),
+        "plugs": ("contact plugs", "^", "highlight"),
+    }  # fmt: skip
+    assert sorted(families) == sorted(p for p, *_ in lf._EDGE_FAMILIES)
+    pal = None
     for ax, (device, gid) in zip(fig.axes, lf.EDGE_CELLS, strict=True):
+        pal = pal or _palette(d(f"{device} target", ax), "text")
         gains = lf.edge_gains(device, gid)
         fit = lf.edge_fit(device, gid)
-        for prefix, *_ in lf._EDGE_FAMILIES:
+        for prefix, (label, marker, colour) in families.items():
             names = [n for n in gains if lf._edge_family(n) == prefix]
             if names:
                 d.line(f"{device} {prefix}", [gains[n][0] for n in names],
-                       [gains[n][1] for n in names], ax)  # fmt: skip
+                       [gains[n][1] for n in names], ax, label=label, marker=marker,
+                       color=pal[colour], ls="None", filled=True)  # fmt: skip
             else:
                 assert not _lines(fig, f"{device} {prefix}")
-        d.line(f"{device} target", [fit["targets"][0]], [fit["targets"][1]], ax)
+        # the caption: the star is the target, the open ring the fitted bias
+        d.line(f"{device} target", [fit["targets"][0]], [fit["targets"][1]], ax,
+               label="target: SPICE minus 2D", marker="*", color=pal["text"], ls="None")  # fmt: skip
         g = fit["slope"] * fit["delta_nm"]
-        d.line(f"{device} fit", [g], [g], ax)
+        d.line(f"{device} fit", [g], [g], ax, label="fitted poly length bias", marker="o",
+               filled=False, color=pal["text"], ls="None")  # fmt: skip
         top = lf.STYLE["edge_headroom"] * max([*fit["targets"], *np.ravel(list(gains.values()))])
-        d.line(f"{device} equal", [0, top], [0, top], ax)
+        d.line(f"{device} equal", [0, top], [0, top], ax, label="equal gain", color=pal["band"],
+               ls="-")  # fmt: skip
     d.done()
 
 
