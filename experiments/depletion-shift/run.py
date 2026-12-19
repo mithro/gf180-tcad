@@ -3,10 +3,11 @@
 
     uv run --locked python experiments/depletion-shift/run.py WORKDIR DEVICE GID VARIANT...
 
-On a clean checkout, with no other sandbox job running. Each variant is ``variant.py`` in the 2D
-results image (16 GiB, one CPU), in ``WORKDIR/DEVICE/GID/VARIANT``, which must be outside the
-repository. A variant whose ``result.json`` exists is skipped, and one that was cut off resumes
-from its saved points, only under the same pins. Each run's ``pins.json`` holds the commit and the image.
+On a clean checkout, with no other sandbox job running. Each variant is ``variant.py``
+(``split.py`` for one of :data:`SPLITS`) in the 2D results image (16 GiB, one CPU), in
+``WORKDIR/DEVICE/GID/VARIANT``, which must be outside the repository. A variant whose
+``result.json`` exists is skipped, and one that was cut off resumes from its saved points, only
+under the same pins. Each run's ``pins.json`` holds the commit and the image.
 """
 
 import json
@@ -17,6 +18,10 @@ from pathlib import Path
 from gf180tcad.sandbox import REPO_ROOT
 from gf180tcad.tcad import image_ref
 from gf180tcad.tcad.__main__ import JOB_CPUS, JOB_MEM_2D, job_image
+
+
+#: split.py's variants (they run split.py; every other name runs variant.py).
+SPLITS = ("float", "contacts")
 
 
 def main(workdir: Path, device: str, gid: str, variants: list[str]) -> int:
@@ -41,7 +46,8 @@ def main(workdir: Path, device: str, gid: str, variants: list[str]) -> int:
                 print(f"{variant}: began under other pins {before}; not resumed", file=sys.stderr)
                 return 2
         (work / "pins.json").write_text(json.dumps(pins, indent=1, sort_keys=True) + "\n", "utf-8")
-        cmd = ["python3", "/work/src/experiments/depletion-shift/variant.py", device, gid, variant,
+        script = "split.py" if variant in SPLITS else "variant.py"
+        cmd = ["python3", f"/work/src/experiments/depletion-shift/{script}", device, gid, variant,
                "/work/out"]  # fmt: skip
         argv = [str(REPO_ROOT / "tools" / "sandbox-run"), "--mem", JOB_MEM_2D, "--cpus",
                 str(JOB_CPUS), "--image", image, "--workdir", str(work.resolve()), "--", *cmd]  # fmt: skip
