@@ -606,13 +606,18 @@ def check_vertex_grid(fig):
     half = lf.STYLE["box_width"] / 2
     grids = {"default": lf.TOOLS["meshwell_point_tolerance_um"] * 1e3,
              "fix": stack.POINT_TOLERANCE_UM * 1e3}  # fmt: skip
+    pal = _palette(d("drawn default", ax), "text")
     for x0, (key, grid) in enumerate(grids.items()):
         d.fill(f"meshed {key}", [x0 - half, x0 + half], 0, round(t / grid) * grid, ax)
-        d.line(f"drawn {key}", [x0 - half, x0 + half], [t, t], ax)
+        fill = matplotlib.colors.to_hex(d(f"meshed {key}", ax).get_facecolor()[0])
+        assert fill == matplotlib.colors.to_hex(pal["highlight_oxide"]), (key, fill)
+        # the caption: the drawn thickness is the dashed line
+        d.line(f"drawn {key}", [x0 - half, x0 + half], [t, t], ax, color=pal["text"], ls="--")
     lo, hi = lf.STYLE["grid_span_nm"]
     g = grids["default"]
     for n in range(math.ceil(lo / g), math.floor(hi / g) + 1):
-        d.line(f"grid line {n * g:g}", [-half, half], [n * g] * 2, ax)
+        # the alt text: grey grid lines
+        d.line(f"grid line {n * g:g}", [-half, half], [n * g] * 2, ax, color=pal["muted"], ls="-")
     d.done()
 
 
@@ -623,19 +628,31 @@ def _cox_ff_um2(device: str) -> float:
 
 def check_c_over_cox(fig):
     d = Drawn(fig)
+    pal = _palette(d(f"{DEV[0]} 1D", fig.axes[0]), "text")
+    carrier = {"nfet_05v0": "electron", "pfet_05v0": "hole"}
     for ax, device in zip(fig.axes, DEV, strict=True):
         pol, cox = DEVICES[device].polarity, _cox_ff_um2(device)
         one = _csv("tcad", "moscap1d", device, "start", "per_area.csv")
-        d.line(f"{device} 1D", pol * one["vg"], one["c_per_area"] / cox, ax)
-        for gid in lf.CCOX_CELLS[device]:
-            l_um = _json("tcad", "moscap2d", device, "start", gid, "cv.meta.json")["l_um"]
+        # the caption: the 1D stack solid, Lmin dashed with its AC points, L = 2 um dotted
+        d.line(f"{device} 1D", pol * one["vg"], one["c_per_area"] / cox, ax, label="1D stack",
+               color=pal["text"], ls="-")  # fmt: skip
+        lmin, l2 = lf.CCOX_CELLS[device]
+        for gid, ls, colour in ((lmin, "--", pal[carrier[device]]), (l2, ":", pal["highlight"])):
+            meta = _json("tcad", "moscap2d", device, "start", gid, "cv.meta.json")
+            l_um = meta["l_um"]
             qs = _csv("tcad", "moscap2d", device, "start", gid, "cv.csv")
-            d.line(f"{device} {gid} QS", pol * qs["vg"], qs["cgg_per_um"] / l_um / cox, ax)
+            d.line(f"{device} {gid} QS", pol * qs["vg"], qs["cgg_per_um"] / l_um / cox, ax,
+                   label=f"2D L = {l_um:g} µm, QS", color=colour, ls=ls)  # fmt: skip
             cgx = REPO_ROOT / "results/tcad/moscap2d" / device / "start" / gid / "cgx.csv"
             if cgx.is_file():
                 ac = _csv("tcad", "moscap2d", device, "start", gid, "cgx.csv")
-                d.line(f"{device} {gid} AC", pol * ac["vg"], ac["cgg_per_um"] / l_um / cox, ax)
-        d.hline("C = Cox", 1, ax)
+                d.line(f"{device} {gid} AC", pol * ac["vg"], ac["cgg_per_um"] / l_um / cox, ax,
+                       color=colour, marker="o", ls="None")  # fmt: skip
+                assert (
+                    d(f"{device} {gid} AC", ax).get_label().startswith(f"2D L = {l_um:g} µm, ")
+                    and "MHz AC" in d(f"{device} {gid} AC", ax).get_label()
+                )
+        d.hline("C = Cox", 1, ax, color=pal["muted"], ls="-")
     d.done()
 
 
@@ -718,9 +735,15 @@ def check_roundoff(fig):
     psi = np.asarray(crit.get_xdata(), float)
     offset = lf.TOOLS["devsim_rel_offset_v"]
     assert _close(crit.get_ydata(), rep["settings"]["rel_tol"] * (psi + offset))
+    pal = _palette(crit, "text")
+    # the caption: the criterion solid, the accepted solves dots, the bound dashed
+    _look(crit, "criterion", label="update the criterion asks for", ls="-")
     (bound,) = {p["roundoff_bound"] for p in pts}
-    d.hline("roundoff bound", bound, ax)
-    d.line("accepted", [p["min_abs_psi"] for p in pts], [p["abs_error"] for p in pts], ax)
+    d.hline("roundoff bound", bound, ax, color=pal["muted"], ls="--")
+    assert d("roundoff bound", ax).get_label().startswith("acceptance bound, ")
+    d.line("accepted", [p["min_abs_psi"] for p in pts], [p["abs_error"] for p in pts], ax,
+           label="accepted solves (update, smallest |psi|)", color=pal["highlight"], marker="o",
+           ls="None")  # fmt: skip
     d.done()
 
 
@@ -926,7 +949,7 @@ def check_precision_timing(fig):
         d.line(f"seconds {mode} {run}", list(range(first, len(rec["vg"]) + 1)),
                rec["point_seconds"], ax, label=f"{mode} precision, run {run}",
                color=pal["highlight" if mode == "double" else "muted"],
-               ls="-" if run == 1 else "--")  # fmt: skip
+               ls="-" if run == 1 else "--", marker="o")  # fmt: skip
     d.done()
 
 
@@ -1078,7 +1101,7 @@ def _check_meshconv(fig, dim: int):
                 if cur:
                     d.line(f"{device} agreement {i}", pol * np.asarray(cur["vg"]),
                            np.abs(cur["rel"]), ax2, label=f"level {i}",
-                           color=pal[LEVEL_COLOURS[i]], marker="o")  # fmt: skip
+                           color=pal[LEVEL_COLOURS[i]], marker="o", ls="-")  # fmt: skip
             crit = rep["selected"]["criteria"]["agreement_1d"]["max"]
             d.hline("agreement criterion", crit, ax2, color=pal["text"], ls="--")
     d.done()
@@ -1118,7 +1141,8 @@ def check_meshconv_2d_fitted(fig):
         for i, lv in enumerate(rep["levels"]):
             cur = lv["agreement_1d_curve"]
             d.line(f"{device} agreement {i}", pol * np.asarray(cur["vg"]), np.abs(cur["rel"]), ax2,
-                   label=f"level {i}, against 1D", color=pal[LEVEL_COLOURS[i]], marker="o")  # fmt: skip
+                   label=f"level {i}, against 1D", color=pal[LEVEL_COLOURS[i]], marker="o",
+                   ls="-")  # fmt: skip
         d.hline(f"{device} agreement criterion", rec["check"]["agreement_criterion"], ax2,
                 color=pal["text"], ls="--")  # fmt: skip
     d.done()
