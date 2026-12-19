@@ -1019,7 +1019,7 @@ from a change of the curve's slope.
 Two more sweeps of the cell at the drawn poly length keep one part of the source and drain.
 One keeps the doping without the contacts, so the doped regions float. The other keeps the
 contacts on the undoped body. {numref}`fig-moscap2d-dsplit` shows them with the cells that have
-both parts and neither.
+both parts and neither, and {numref}`tab-moscap2d-dsplit-shifts` gives their shifts.
 
 ```{figure} /_generated/limitations/depletion-split-light.svg
 :name: fig-moscap2d-dsplit
