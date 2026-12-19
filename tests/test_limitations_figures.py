@@ -1247,11 +1247,15 @@ def check_abrupt_junction(fig):
     pct = f"{rec['fraction'] * 100:g} %"
     ticks = [t.get_text() for t in ax.get_yticklabels()]
     assert [b.get_gid() for b in bars] == ticks
-    assert ticks[0].startswith("v0.8.0 ") and ticks[0].endswith(", recorded")
-    assert ticks[1].startswith("v0.8.0 ") and ticks[1].endswith(", recorded")
+    words = {1: "full mesh", 0.5: "mesh × 0.5"}
+    assert ticks[:2] == [f"{r['gplugins_tag']} {words[r['mesh_scale']]}, recorded"
+                         for r in _plugin().values()]  # fmt: skip
     assert ticks[2:] == [f"approximation, n and p < {pct} |N|", "approximation, $x_n + x_p$"]
     digits = lf.STYLE["width_digits"]
     assert [t.get_text() for t in ax.texts] == [f"{w:.{digits}g}" for w in want]
+    for t in ax.texts:
+        got = matplotlib.colors.to_hex(t.get_color())
+        assert got == matplotlib.colors.to_hex(pal["text"]), (t.get_text(), got)
     d.done()
 
 
@@ -1314,7 +1318,8 @@ def check_edge_rerun(fig):
             lin = ((c30 - b) - quad * 30.0**2) / 30.0
             nonlin = max(nonlin, abs(lin * delta + quad * delta**2 - slope * delta))
         want = slope * delta
-        d.hline(f"{device} want", want, ax)
+        pal = _palette(d(f"{device} want", ax), "text")
+        d.hline(f"{device} want", want, ax, label="slope × δ", color=pal["text"], ls="-")
         lengths, gains, tols = [], [[], []], [[], []]
         for row in fit["cells"]:
             cols = io.read_csv(REPO_ROOT / "results" / "tcad" / "moscap2d" / device
@@ -1325,10 +1330,17 @@ def check_edge_rerun(fig):
                 c = float(np.asarray(cols["cgg_total"])[u == x][0]) / row["w_um"]
                 gains[i].append(c - row["two_d"][i])
                 tols[i].append(meshconv.CRITERION * c + nonlin)
-        for i in range(2):
-            d.line(f"{device} gain {i}", lengths, gains[i], ax)
+        # the caption: circles at u = −5 V, squares at +5 V; each band in its plateau's colour
+        sides = (("u = \u22125 V", "electron", "o"), ("u = +5 V", "hole", "s"))
+        for i, (side, colour, marker) in enumerate(sides):
+            d.line(f"{device} gain {i}", lengths, gains[i], ax, label=f"gain at {side}",
+                   color=pal[colour], marker=marker, ls="None")  # fmt: skip
             tol = np.array(tols[i])
             d.fill(f"{device} tol {i}", lengths, want - tol, want + tol, ax)
+            band = d(f"{device} tol {i}", ax)
+            assert band.get_label() == f"tolerance at {side}", band.get_label()
+            got = matplotlib.colors.to_hex(band.get_facecolor()[0])
+            assert got == matplotlib.colors.to_hex(pal[colour]), (device, i, got)
     d.done()
 
 
