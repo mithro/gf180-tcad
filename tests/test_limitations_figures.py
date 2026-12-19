@@ -482,7 +482,9 @@ def _look(ln, gid: str, *, label=None, color=None, ls=None, marker=None, filled=
 
 def _palette(artist, key: str) -> dict:
     """The palette (explain.figures.PALETTES) whose ``key`` colour ``artist`` is drawn in."""
-    colour = matplotlib.colors.to_hex(artist.get_color())
+    # a line's colour, else a patch's face colour
+    get = getattr(artist, "get_color", None) or artist.get_facecolor
+    colour = matplotlib.colors.to_hex(get())
     found = [p for p in ef.PALETTES.values() if matplotlib.colors.to_hex(p[key]) == colour]
     assert len(found) == 1, (artist.get_gid(), colour, key)
     return found[0]
@@ -1203,11 +1205,18 @@ def check_pn_slab(fig):
 
 
 def check_pin_depletion(fig):
+    """The caption: the full PN mesh solid, the half mesh dashed."""
     d = Drawn(fig)
     (ax,) = fig.axes
-    for name, rec in _plugin().items():
+    looks = [("electron", "-", "o"), ("hole", "--", "s")]
+    first = next(iter(_plugin()))
+    pal = _palette(d(first, ax), "electron")
+    recs = _plugin()
+    assert [r["mesh_scale"] for r in recs.values()] == [1, 0.5]  # full mesh first, then half
+    for (name, rec), (colour, ls, marker) in zip(recs.items(), looks, strict=True):
         pts = rec["pin"]["bias"]
-        d.line(name, [p["v"] for p in pts], [p["depletion_width_um"] for p in pts], ax)
+        d.line(name, [p["v"] for p in pts], [p["depletion_width_um"] for p in pts], ax,
+               label=name, color=pal[colour], ls=ls, marker=marker)  # fmt: skip
     d.done()
 
 
@@ -1228,6 +1237,21 @@ def check_abrupt_junction(fig):
         d(bar.get_gid(), ax)
         assert _close([bar.get_x(), bar.get_width(), bar.get_y() + bar.get_height() / 2],
                       [0.0, width, i]), bar.get_gid()  # fmt: skip
+    # each row's colour and label: the records in electron and hole, the approximation's span in
+    # highlight and its full width in muted; each bar's value written at its end
+    pal = _palette(bars[0], "electron")
+    colours = ["electron", "hole", "highlight", "muted"]
+    for bar, colour in zip(bars, colours, strict=True):
+        got = matplotlib.colors.to_hex(bar.get_facecolor())
+        assert got == matplotlib.colors.to_hex(pal[colour]), (bar.get_gid(), got, colour)
+    pct = f"{rec['fraction'] * 100:g} %"
+    ticks = [t.get_text() for t in ax.get_yticklabels()]
+    assert [b.get_gid() for b in bars] == ticks
+    assert ticks[0].startswith("v0.8.0 ") and ticks[0].endswith(", recorded")
+    assert ticks[1].startswith("v0.8.0 ") and ticks[1].endswith(", recorded")
+    assert ticks[2:] == [f"approximation, n and p < {pct} |N|", "approximation, $x_n + x_p$"]
+    digits = lf.STYLE["width_digits"]
+    assert [t.get_text() for t in ax.texts] == [f"{w:.{digits}g}" for w in want]
     d.done()
 
 
