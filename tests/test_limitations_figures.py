@@ -18,6 +18,7 @@ from optional import importorskip
 
 importorskip("matplotlib", reason="needs the docs dependency group")
 
+import matplotlib.colors
 import numpy as np
 import test_explained
 from matplotlib.collections import PathCollection, PolyCollection
@@ -462,6 +463,18 @@ def _artists(fig) -> list:
     return [a for ax in fig.axes for a in (*ax.get_lines(), *ax.collections, *ax.patches)]
 
 
+def _look(ln, gid: str, *, label=None, color=None, ls=None) -> None:
+    """Check a line's legend label, colour (any matplotlib colour) and line style where
+    given."""
+    if label is not None:
+        assert ln.get_label() == label, (gid, ln.get_label(), label)
+    if color is not None:
+        got, want = matplotlib.colors.to_hex(ln.get_color()), matplotlib.colors.to_hex(color)
+        assert got == want, (gid, got, want)
+    if ls is not None:
+        assert ln.get_linestyle() == ls, (gid, ln.get_linestyle(), ls)
+
+
 class Drawn:
     """The artists of a figure by gid, remembering which ones a check has compared."""
 
@@ -476,23 +489,30 @@ class Drawn:
         self.seen.add(id(found[0]))
         return found[0]
 
-    def line(self, gid: str, x, y, ax=None):
+    def line(self, gid: str, x, y, ax=None, *, label=None, color=None, ls=None):
+        """A line's points and, when given, its legend label, colour and line style."""
         ln = self(gid, ax)
         assert _close(ln.get_xdata(), x), (gid, "x")
         assert _close(ln.get_ydata(), y), (gid, "y")
+        _look(ln, gid, label=label, color=color, ls=ls)
 
     def hline(self, gid: str, y, ax=None):
         ln = self(gid, ax)
         assert _close(ln.get_ydata(), [y, y]), gid
 
-    def vline(self, gid: str, x, ax=None):
+    def vline(self, gid: str, x, ax=None, *, color=None, ls=None):
         ln = self(gid, ax)
         assert _close(ln.get_xdata(), [x, x]), gid
+        _look(ln, gid, color=color, ls=ls)
 
-    def points(self, gid: str, x, y, ax=None):
-        """A scatter's points."""
-        off = self(gid, ax).get_offsets()
+    def points(self, gid: str, x, y, ax=None, *, color=None):
+        """A scatter's points and, when given, their colour."""
+        sc = self(gid, ax)
+        off = sc.get_offsets()
         assert _close(off[:, 0], x) and _close(off[:, 1], y), gid
+        if color is not None:
+            want = matplotlib.colors.to_hex(color)
+            assert {matplotlib.colors.to_hex(c) for c in sc.get_facecolor()} == {want}, gid
 
     def hspan(self, gid: str, lo, hi, ax=None):
         r = self(gid, ax)
@@ -872,9 +892,12 @@ def check_precision_timing(fig):
     d.done()
 
 
-def _check_dshift(fig, variants, cell=None):
+def _check_dshift(fig, variants, looks, cell=None):
     """SPICE TT and each of ``variants``' Cgg against u inside the shown range, each depletion
-    crossing and its midpoint level (SPICE's from the validation's calcv.regions)."""
+    crossing and its midpoint level (SPICE's from the validation's calcv.regions). Each curve,
+    line and dot is coloured by whether its variant has the source/drain doping (the record's
+    ``sd_doping``: the palette's highlight, else muted; SPICE in the text colour), and ``looks``
+    gives each key's legend label and line style."""
     d = Drawn(fig)
     (ax,) = fig.axes
     cell = cell or lf.DSHIFT_CELL
@@ -889,31 +912,51 @@ def _check_dshift(fig, variants, cell=None):
         pts = [(x, y) for x, y in zip(u, c, strict=True) if lo <= x <= hi]
         return [x for x, _ in pts], [y for _, y in pts]
 
+    # the palette is the one whose text colour SPICE's curve has
+    spice_colour = matplotlib.colors.to_hex(d("cgg spice", ax).get_color())
+    (pal,) = [p for p in ef.PALETTES.values()
+              if matplotlib.colors.to_hex(p["text"]) == spice_colour]  # fmt: skip
     target = calcv.load_target(device, lf._geometry(device, gid))
     rec = lf.depletion_shift(cell=cell)["variants"]
     u, c = by_u(target.tt.vg, target.tt.cgg_ff)
-    d.line("cgg spice", *shown(u, c), ax)
-    d.vline("crossing spice", rec["committed"]["spice_u_dep_v"], ax)
-    d.points("midpoint spice", [rec["committed"]["spice_u_dep_v"]], [calcv.regions(u, c).c_mid], ax)
+    d.line("cgg spice", *shown(u, c), ax, label="SPICE TT", color=pal["text"], ls=":")
+    d.vline("crossing spice", rec["committed"]["spice_u_dep_v"], ax, color=pal["text"], ls=":")
+    d.points("midpoint spice", [rec["committed"]["spice_u_dep_v"]], [calcv.regions(u, c).c_mid], ax,
+             color=pal["text"])  # fmt: skip
+    assert sorted(looks) == sorted(variants)
     for key, name in variants.items():
         v = rec[name]
+        colour = pal["highlight"] if v["sd_doping"] else pal["muted"]
+        label, ls = looks[key]
         u, c = by_u(v["vg"], v["cgg_total_ff"])
-        d.line(f"cgg {key}", *shown(u, c), ax)
-        d.vline(f"crossing {key}", v["u_dep_v"], ax)
-        d.points(f"midpoint {key}", [v["u_dep_v"]], [calcv.regions(u, c).c_mid], ax)
+        d.line(f"cgg {key}", *shown(u, c), ax, label=label, color=colour, ls=ls)
+        d.vline(f"crossing {key}", v["u_dep_v"], ax, color=colour, ls=ls)
+        d.points(f"midpoint {key}", [v["u_dep_v"]], [calcv.regions(u, c).c_mid], ax, color=colour)
     d.done()
 
 
 def check_depletion_shift(fig):
-    _check_dshift(fig, lf.DSHIFT_VARIANTS)
+    """Solid: with the fitted poly length bias; dashed: without."""
+    _check_dshift(fig, lf.DSHIFT_VARIANTS, {
+        "committed": ("committed cell", "-"), "nobias": ("no poly bias", "--"),
+        "nosd": ("no source/drain", "-"), "bare": ("neither", "--"),
+    })  # fmt: skip
 
 
 def check_depletion_split(fig):
-    _check_dshift(fig, lf.DSHIFT_SPLITS)
+    """Solid: with the source/drain contacts; dashed: without."""
+    _check_dshift(fig, lf.DSHIFT_SPLITS, {
+        "both": ("doping and contacts", "-"), "float": ("doping only", "--"),
+        "contacts": ("contacts only", "-"), "bare": ("neither", "--"),
+    })  # fmt: skip
 
 
 def check_depletion_pfet(fig):
-    _check_dshift(fig, lf.DSHIFT_PFET, lf.DSHIFT_PFET_CELL)
+    """Solid: the committed cell; dashed: at the drawn poly length; dotted: the doping only."""
+    _check_dshift(fig, lf.DSHIFT_PFET, {
+        "committed": ("committed cell", "-"), "nobias": ("no poly bias", "--"),
+        "float": ("no bias, doping only", ":"), "bare": ("no bias, no source/drain", "--"),
+    }, lf.DSHIFT_PFET_CELL)  # fmt: skip
 
 
 def check_sd_profile(fig):
