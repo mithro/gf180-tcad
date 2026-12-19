@@ -54,6 +54,7 @@ FIGURES = [
     "precision-timing",
     "depletion-shift",
     "depletion-split",
+    "depletion-pfet",
     "sd-profile",
     "mesh-grading",
     "meshconv-1d",
@@ -871,12 +872,13 @@ def check_precision_timing(fig):
     d.done()
 
 
-def _check_dshift(fig, variants):
+def _check_dshift(fig, variants, cell=None):
     """SPICE TT and each of ``variants``' Cgg against u inside the shown range, each depletion
     crossing and its midpoint level (SPICE's from the validation's calcv.regions)."""
     d = Drawn(fig)
     (ax,) = fig.axes
-    device, gid = lf.DSHIFT_CELL
+    cell = cell or lf.DSHIFT_CELL
+    device, gid = cell
     pol = DEVICES[device].polarity
     lo, hi = lf.STYLE["dshift_u_v"]
 
@@ -888,7 +890,7 @@ def _check_dshift(fig, variants):
         return [x for x, _ in pts], [y for _, y in pts]
 
     target = calcv.load_target(device, lf._geometry(device, gid))
-    rec = lf.depletion_shift()["variants"]
+    rec = lf.depletion_shift(cell=cell)["variants"]
     u, c = by_u(target.tt.vg, target.tt.cgg_ff)
     d.line("cgg spice", *shown(u, c), ax)
     d.vline("crossing spice", rec["committed"]["spice_u_dep_v"], ax)
@@ -908,6 +910,10 @@ def check_depletion_shift(fig):
 
 def check_depletion_split(fig):
     _check_dshift(fig, lf.DSHIFT_SPLITS)
+
+
+def check_depletion_pfet(fig):
+    _check_dshift(fig, lf.DSHIFT_PFET, lf.DSHIFT_PFET_CELL)
 
 
 def check_sd_profile(fig):
@@ -1440,6 +1446,7 @@ CHECKS = {
     "precision-timing": (lf.precision_timing_figure, check_precision_timing),
     "depletion-shift": (lf.depletion_shift_figure, check_depletion_shift),
     "depletion-split": (lf.depletion_split_figure, check_depletion_split),
+    "depletion-pfet": (lf.depletion_pfet_figure, check_depletion_pfet),
     "sd-profile": (lf.sd_profile_figure, check_sd_profile),
     "mesh-grading": (lf.mesh_grading_figure, check_mesh_grading),
     "meshconv-1d": (lf.meshconv_1d_figure, check_meshconv_1d),

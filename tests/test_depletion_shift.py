@@ -20,7 +20,19 @@ from gf180tcad.tcad.__main__ import geometry_of
 
 HERE = REPO_ROOT / "experiments" / "depletion-shift"
 ROOT = REPO_ROOT / "results" / "depletion-shift"
-CELLS = [("nfet_05v0", "w10p0_l0p60")]
+CELLS = [("nfet_05v0", "w10p0_l0p60"), ("pfet_05v0", "w10p0_l0p70")]
+#: The variants each cell's record holds.
+CELL_VARIANTS = {
+    ("nfet_05v0", "w10p0_l0p60"): [
+        "committed",
+        "nobias",
+        "nosd",
+        "nosd+nobias",
+        "float",
+        "contacts",
+    ],
+    ("pfet_05v0", "w10p0_l0p70"): ["committed", "nobias", "nosd+nobias", "float"],
+}
 
 
 def _module(name: str):
@@ -68,7 +80,8 @@ def test_record_holds_every_variant(device, gid):
     variants = _module("variant").VARIANTS
     splits = _module("split").SPLITS
     assert tuple(splits) == _module("record").SPLITS == _module("run").SPLITS
-    assert sorted(rec["variants"]) == sorted([*variants, *splits])
+    assert sorted(rec["variants"]) == sorted(CELL_VARIANTS[(device, gid)])
+    assert set(rec["variants"]) <= {*variants, *splits}
     for name, v in rec["variants"].items():
         assert v["pins"]["variant"] == name
         if name in splits:
@@ -99,6 +112,13 @@ def test_page_keys_name_the_right_variants():
         "nosd": (True, False, False), "bare": (False, False, False),
         "both": (False, True, True), "float": (False, True, False),
         "contacts": (False, False, True),
+    }  # fmt: skip
+    prec = _record(*lf.DSHIFT_PFET_CELL)["variants"]
+    pparts = {k: (prec[n]["with_bias"], prec[n]["sd_doping"], prec[n]["sd_contacts"])
+              for k, n in lf.DSHIFT_PFET.items()}  # fmt: skip
+    assert pparts == {
+        "committed": (True, True, True), "nobias": (False, True, True),
+        "float": (False, True, False), "bare": (False, False, False),
     }  # fmt: skip
 
 
@@ -132,6 +152,21 @@ def test_page_numbers_are_the_records():
     want["lim_dshift_spice_c_min"] = f"{min(target.tt.cgg_ff):.{c_digits}f}"
     want["lim_dshift_bias_nm"] = f"{rec['committed']['poly_bias_nm']:g}"
     want["lim_dshift_tol_mv"] = f"{calcv.DV_TOL_V * 1e3:g}"
+    device, gid = lf.DSHIFT_PFET_CELL
+    prec = _record(device, gid)["variants"]
+    for key, name in lf.DSHIFT_PFET.items():
+        v = prec[name]
+        want[f"lim_dshift_pfet_{key}_dep_mv"] = f"{v['dv_dep_v'] * 1e3:+.{digits}f}"
+        want[f"lim_dshift_pfet_{key}_inv_mv"] = f"{v['dv_inv_v'] * 1e3:+.{digits}f}"
+        want[f"lim_dshift_pfet_{key}_c_min"] = f"{min(v['cgg_total_ff']):.{c_digits}f}"
+    pdep = {n: v["u_dep_v"] * 1e3 for n, v in prec.items()}
+    for key, (a, b) in {"sd_nobias": ("nobias", "nosd+nobias"), "bias": ("committed", "nobias"),
+                        "contacts_doped": ("nobias", "float"),
+                        "doping_float": ("float", "nosd+nobias")}.items():  # fmt: skip
+        want[f"lim_dshift_pfet_{key}_mv"] = f"{pdep[a] - pdep[b]:+.{digits}f}"
+    target = calcv.load_target(device, geometry_of(device, gid))
+    want["lim_dshift_pfet_spice_c_min"] = f"{min(target.tt.cgg_ff):.{c_digits}f}"
+    want["lim_dshift_pfet_bias_nm"] = f"{prec['committed']['poly_bias_nm']:g}"
     assert subs == want
 
 
@@ -181,7 +216,10 @@ def test_bias_raises_the_accumulation_cgg(device, gid):
     """At equal source/drain, the variant with the poly bias (a longer gate) has the larger Cgg at
     u = -5 V, so two variants' curves relabelled across the bias fail."""
     rec = _record(device, gid)["variants"]
-    for with_bias, without in (("committed", "nobias"), ("nosd", "nosd+nobias")):
+    pairs = [(a, b) for a, b in (("committed", "nobias"), ("nosd", "nosd+nobias"))
+             if a in rec and b in rec]  # fmt: skip
+    assert pairs
+    for with_bias, without in pairs:
         assert rec[with_bias]["cgg_total_ff"][0] > rec[without]["cgg_total_ff"][0]
     for v in rec.values():
         assert DEVICES[device].polarity * v["vg"][0] == -5.0
@@ -192,8 +230,11 @@ def test_source_and_drain_raise_the_least_cgg(device, gid):
     """At equal bias, the variant with the source/drain doping has the larger least Cgg, so two
     variants' curves relabelled across the doping fail."""
     rec = _record(device, gid)["variants"]
-    for with_sd, without in (("committed", "nosd"), ("nobias", "nosd+nobias"),
-                             ("float", "contacts")):  # fmt: skip
+    pairs = [(a, b) for a, b in (("committed", "nosd"), ("nobias", "nosd+nobias"),
+                                 ("float", "contacts"), ("float", "nosd+nobias"))
+             if a in rec and b in rec]  # fmt: skip
+    assert pairs
+    for with_sd, without in pairs:
         assert min(rec[with_sd]["cgg_total_ff"]) > min(rec[without]["cgg_total_ff"])
 
 
