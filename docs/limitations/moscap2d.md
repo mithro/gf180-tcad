@@ -1054,8 +1054,8 @@ with the doping and by {{ lim_dshift_contacts_undoped_mv }} mV without it. The l
 contacts only.
 
 The {term}`pfet_05v0` W10/L0.7 cell, a Same process cell, is swept the same way in four
-variants: the committed cell and, at the drawn poly length, with both source/drain parts, with
-the doping only, and with neither. {numref}`fig-moscap2d-dpfet` shows them, and
+variants. One is the committed cell. The others are at the drawn poly length, with both
+source/drain parts, with the doping only, and with neither. {numref}`fig-moscap2d-dpfet` shows them, and
 {numref}`tab-moscap2d-dpfet-shifts` gives their shifts.
 
 ```{figure} /_generated/limitations/depletion-pfet-light.svg
@@ -1093,7 +1093,7 @@ beyond the {{ lim_dshift_tol_mv }} mV tolerance on the positive side.
 
 The inversion shifts of the pfet variants are {{ lim_dshift_pfet_committed_inv_mv }},
 {{ lim_dshift_pfet_nobias_inv_mv }}, {{ lim_dshift_pfet_float_inv_mv }} and
-{{ lim_dshift_pfet_bare_inv_mv }} mV, in the table's order. Their least Cgg is
+{{ lim_dshift_pfet_bare_inv_mv }} mV, in the order of {numref}`tab-moscap2d-dpfet-shifts`. Their least Cgg is
 {{ lim_dshift_pfet_committed_c_min }}, {{ lim_dshift_pfet_nobias_c_min }},
 {{ lim_dshift_pfet_float_c_min }} and {{ lim_dshift_pfet_bare_c_min }} fF, and SPICE's is
 {{ lim_dshift_pfet_spice_c_min }} fF.
