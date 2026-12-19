@@ -66,10 +66,17 @@ def test_record_holds_every_variant(device, gid):
     rec = _record(device, gid)
     assert (rec["device"], rec["gid"]) == (device, gid)
     variants = _module("variant").VARIANTS
-    assert sorted(rec["variants"]) == sorted(variants)
+    splits = _module("split").SPLITS
+    assert tuple(splits) == _module("record").SPLITS == _module("run").SPLITS
+    assert sorted(rec["variants"]) == sorted([*variants, *splits])
     for name, v in rec["variants"].items():
-        assert (v["with_bias"], v["with_sd"]) == variants[name], name
         assert v["pins"]["variant"] == name
+        if name in splits:
+            assert (v["sd_doping"], v["sd_contacts"]) == splits[name], name
+            assert not v["with_bias"] and v["with_sd"], name
+        else:
+            assert (v["with_bias"], v["with_sd"]) == variants[name], name
+            assert v["sd_doping"] == v["sd_contacts"] == v["with_sd"], name
 
 
 @pytest.mark.parametrize(("device", "gid"), CELLS)
@@ -84,7 +91,8 @@ def test_record_pins_what_the_runs_used(device, gid):
         subprocess.run(["git", "merge-base", "--is-ancestor", commit, "HEAD"], cwd=REPO_ROOT,
                        check=True)  # fmt: skip
         assert v["pins"]["image"] == _at(commit, "docker/TCAD_IMAGE").decode("utf-8").strip()
-        assert {k: v["pins"][k] for k in record.pins_at(commit)} == record.pins_at(commit), name
+        pins = record.pins_at(commit, name)
+        assert {k: v["pins"][k] for k in pins} == pins, name
         assert v["calibration_sha256"] == calibration.sha256_file(calibration_file(device))
         if v["with_bias"]:
             assert v["edge_fit"] == {"poly_bias_nm": fit["poly_bias_nm"],
@@ -97,10 +105,11 @@ def test_record_pins_what_the_runs_used(device, gid):
 @pytest.mark.parametrize(("device", "gid"), CELLS)
 def test_record_is_what_todays_code_computes(device, gid):
     """What the runs depend on is unchanged since each run's commit: the TCAD code, the devices,
-    the plugin pin and the image by ``git diff``, and variant.py's code (its docstrings aside)."""
-    variant = "experiments/depletion-shift/variant.py"
-    now = _code((REPO_ROOT / variant).read_text("utf-8"))
+    the plugin pin and the image by ``git diff``, and the run's script's code (variant.py or
+    split.py, its docstrings aside)."""
     for name, v in _record(device, gid)["variants"].items():
+        script = f"experiments/depletion-shift/{v['pins']['script']}"
+        now = _code((REPO_ROOT / script).read_text("utf-8"))
         commit = v["pins"]["commit"]
         changed = subprocess.run(["git", "diff", "--name-only", commit, "HEAD", "--",
                                   "src/gf180tcad/tcad", "src/gf180tcad/devices.py",
@@ -108,7 +117,7 @@ def test_record_is_what_todays_code_computes(device, gid):
                                  cwd=REPO_ROOT, capture_output=True, text=True,
                                  check=True).stdout  # fmt: skip
         assert changed == "", (name, changed)
-        assert _code(_at(commit, variant).decode("utf-8")) == now, name
+        assert _code(_at(commit, script).decode("utf-8")) == now, name
 
 
 @pytest.mark.parametrize(("device", "gid"), CELLS)

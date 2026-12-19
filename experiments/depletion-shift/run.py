@@ -19,9 +19,8 @@ from gf180tcad.sandbox import REPO_ROOT
 from gf180tcad.tcad import image_ref
 from gf180tcad.tcad.__main__ import JOB_CPUS, JOB_MEM_2D, job_image
 
-
 #: split.py's variants (they run split.py; every other name runs variant.py).
-SPLITS = ("float", "contacts")
+SPLITS = ("float", "contacts")  # record.SPLITS
 
 
 def main(workdir: Path, device: str, gid: str, variants: list[str]) -> int:

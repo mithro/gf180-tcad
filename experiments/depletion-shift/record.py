@@ -21,7 +21,7 @@ from gf180tcad.tcad import moscap2d, process
 from gf180tcad.tcad.__main__ import geometry_of
 
 #: The keys variant.py adds to moscap2d.to_dict's data (its with_sd is the C-V's own field).
-EXTRA = ("variant", "gid", "with_bias", "poly_bias_nm", "calibration_sha256",
+EXTRA = ("variant", "gid", "with_bias", "sd_doping", "sd_contacts", "poly_bias_nm", "calibration_sha256",
          "edge_fit", "elapsed_s")  # fmt: skip
 
 
@@ -50,16 +50,27 @@ def _at(commit: str, path: str) -> bytes:
                           capture_output=True).stdout  # fmt: skip
 
 
-def pins_at(commit: str) -> dict:
-    """What a run at ``commit`` used, read from git: the plugin commit, variant.py's sha256 and
-    the 2D writer's generator_sha256 (the committed moscap2d provenance)."""
+#: split.py's variants (run.py's SPLITS); every other variant ran variant.py.
+SPLITS = ("float", "contacts")
+
+
+def script(variant: str) -> str:
+    """The experiment script ``variant`` ran: split.py for a split, else variant.py."""
+    return "split.py" if variant in SPLITS else "variant.py"
+
+
+def pins_at(commit: str, variant: str) -> dict:
+    """What a run of ``variant`` at ``commit`` used, read from git: the plugin commit, its
+    script's name and sha256 and the 2D writer's generator_sha256 (the committed moscap2d
+    provenance)."""
     tree = subprocess.run(["git", "ls-tree", commit, "third_party/gplugins"], cwd=REPO_ROOT,
                           check=True, capture_output=True, text=True).stdout.split()  # fmt: skip
     prov = json.loads(_at(commit, "results/tcad/moscap2d/provenance.json"))
-    variant = _at(commit, "experiments/depletion-shift/variant.py")
+    source = _at(commit, f"experiments/depletion-shift/{script(variant)}")
     return {
         "gplugins_commit": tree[2],
-        "variant_py_sha256": hashlib.sha256(variant).hexdigest(),
+        "script": script(variant),
+        "script_sha256": hashlib.sha256(source).hexdigest(),
         "generator_sha256": prov["generator_sha256"],
     }
 
@@ -74,10 +85,13 @@ def main(workdir: Path, device: str, gid: str, out: Path) -> int:
         variants[run.name] = {
             **crossings(device, gid, result),
             **{k: result[k] for k in ("with_bias", "with_sd", "poly_bias_nm")},
+            # variant.py's runs have both source/drain parts or neither
+            "sd_doping": result.get("sd_doping", result["with_sd"]),
+            "sd_contacts": result.get("sd_contacts", result["with_sd"]),
             "points": len(result["vg"]),
             "vg": result["vg"],
             "cgg_total_ff": [c * result["w_um"] for c in result["cgg_ff_per_um"]],
-            "pins": {**pins, **pins_at(pins["commit"])},
+            "pins": {**pins, **pins_at(pins["commit"], run.name)},
             "calibration_sha256": result["calibration_sha256"],
             "edge_fit": result["edge_fit"],
         }
