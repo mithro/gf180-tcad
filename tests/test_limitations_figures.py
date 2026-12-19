@@ -1523,7 +1523,8 @@ def check_charon_hard_range(fig):
     # converged bias, crosses where the equilibrium itself failed
     looks = {"reached the sweep end": ("o", False), "failed after its last converged bias": ("o", True),
              "equilibrium failed": ("x", None)}  # fmt: skip
-    pal = None
+    # the palette from the crosses, drawn in the text colour, not from the circles checked here
+    pal = _palette_of_colour(d("equilibrium failed").get_facecolor()[0], "text")
     for gid, picked in groups.items():
         xs = [variants[n]["last_converged_v"] if variants[n]["equilibrium_converged"] else 0.0
               for n in picked]  # fmt: skip
@@ -1536,9 +1537,11 @@ def check_charon_hard_range(fig):
         assert sc.get_label() == gid
         if hollow is not None:
             assert _hollow(sc) == [hollow] * len(picked), gid
-            pal = pal or _palette_of_colour(sc.get_edgecolor()[0], "highlight")
             assert {matplotlib.colors.to_hex(c) for c in sc.get_edgecolor()} == {
                 matplotlib.colors.to_hex(pal["highlight"])}, gid  # fmt: skip
+            if not hollow:  # the filled circles' face
+                assert {matplotlib.colors.to_hex(c) for c in sc.get_facecolor()} == {
+                    matplotlib.colors.to_hex(pal["highlight"])}, gid  # fmt: skip
     (ax,) = fig.axes
     assert [t.get_text() for t in ax.get_yticklabels()] == names
     d.done()
@@ -1626,8 +1629,21 @@ def check_charon_tolerance(fig):
     rel_all = np.asarray([v for _, r in pairs.values() for v in r], float)
     floor = np.nanmin(rel_all[rel_all > 0]) / lf.STYLE["zero_floor_factor"]
     assert np.sum(rel_all == 0) > 0  # the records have exact zeros: they must be drawn
+    colours = {("nfet_05v0", "calibrated"): "electron", ("nfet_05v0", "start"): "highlight",
+               ("pfet_05v0", "calibrated"): "hole", ("pfet_05v0", "start"): "highlight_oxide"}  # fmt: skip
+    pal = _palette(d("tolerance pair nfet_05v0 calibrated", top), "electron")
     for (device, params), (us, rels) in pairs.items():
-        _check_log_with_zeros(d, f"tolerance pair {device} {params}", us, rels, floor, top)
+        gid = f"tolerance pair {device} {params}"
+        _check_log_with_zeros(d, gid, us, rels, floor, top)
+        # each pair in its own colour, its exact zeros in the same colour
+        _look(d(gid, top), gid, label=f"{device} {params}", color=pal[colours[device, params]])
+        if _lines(fig, f"{gid} zeros") or any(
+            c.get_gid() == f"{gid} zeros" for c in top.collections
+        ):
+            zeros = d(f"{gid} zeros", top)
+            assert {matplotlib.colors.to_hex(c) for c in zeros.get_facecolor()} == {
+                matplotlib.colors.to_hex(pal[colours[device, params]])}, gid  # fmt: skip
+    assert len(set(colours.values())) == len(colours)
     default = runs[lf.CHARON_B7_PAIRS["pfet_05v0"]["start"][0]]
     names = [*lf.CHARON_STALL_STUDIES, "default"]
     stopped = {n: studies[n]["failed"] is not None for n in lf.CHARON_STALL_STUDIES}
@@ -1641,10 +1657,28 @@ def check_charon_tolerance(fig):
         "failed in the sweep": [n for n in names if stopped[n] and not on_ramp[n]],
         "ramp from equilibrium failed,\nsweep never started": [n for n in names if on_ramp[n]],
     }
+    # the caption: filled at the grid end, hollow where it stopped in the sweep, crosses where
+    # the ramp from equilibrium failed; all in highlight
+    looks = {"reached the grid end": ("o", False), "failed in the sweep": ("o", True),
+             "ramp from equilibrium failed,\nsweep never started": ("x", None)}  # fmt: skip
+    highlight = matplotlib.colors.to_hex(pal["highlight"])
     for gid, picked in groups.items():
         xs = [studies[n]["failed"]["last_converged_v"] if stopped[n] else default["vg"][-1]
               for n in picked]  # fmt: skip
         d.points(gid, xs, [names.index(n) for n in picked], bottom)
+        if not picked:
+            continue
+        sc = d(gid, bottom)
+        marker, hollow = looks[gid]
+        assert _scatter_marker(sc) == marker, gid
+        assert sc.get_label() == gid
+        if hollow is None:  # a cross has no edge: its colour is its face
+            assert {matplotlib.colors.to_hex(c) for c in sc.get_facecolor()} == {highlight}, gid
+            continue
+        assert _hollow(sc) == [hollow] * len(picked), gid
+        assert {matplotlib.colors.to_hex(c) for c in sc.get_edgecolor()} == {highlight}, gid
+        if not hollow:
+            assert {matplotlib.colors.to_hex(c) for c in sc.get_facecolor()} == {highlight}, gid
     d.done()
 
 
