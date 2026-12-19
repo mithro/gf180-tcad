@@ -1053,6 +1053,51 @@ with the doping and by {{ lim_dshift_contacts_undoped_mv }} mV without it. The l
 {{ lim_dshift_float_c_min }} fF with the doping only and {{ lim_dshift_contacts_c_min }} fF with the
 contacts only.
 
+The {term}`pfet_05v0` W10/L0.7 cell, a Same process cell, is swept the same way in four
+variants: the committed cell and, at the drawn poly length, with both source/drain parts, with
+the doping only, and with neither. {numref}`fig-moscap2d-dpfet` shows them, and
+{numref}`tab-moscap2d-dpfet-shifts` gives their shifts.
+
+```{figure} /_generated/limitations/depletion-pfet-light.svg
+:name: fig-moscap2d-dpfet
+:figclass: only-light
+:alt: Four capacitance curves against gate bias and a dotted SPICE curve. The three cells with source/drain doping have a shallow minimum and cross left of SPICE; the cell without it dips lower and crosses right of it. The doping-only and no-bias curves nearly coincide.
+
+Cgg of the {term}`pfet_05v0` W10/L0.7 cell against u in four variants, and of SPICE TT (dotted). Coloured: with the source/drain doping; grey: without. Solid: the committed cell; dashed: at the drawn poly length; dotted coloured: at the drawn length with the doping only. Each vertical line marks that curve's depletion crossing, and each dot its midpoint level.
+```
+
+```{figure} /_generated/limitations/depletion-pfet-dark.svg
+:figclass: only-dark
+:alt: Four capacitance curves against gate bias and a dotted SPICE curve. The three cells with source/drain doping have a shallow minimum and cross left of SPICE; the cell without it dips lower and crosses right of it. The doping-only and no-bias curves nearly coincide.
+
+Cgg of the {term}`pfet_05v0` W10/L0.7 cell against u in four variants, and of SPICE TT (dotted). Coloured: with the source/drain doping; grey: without. Solid: the committed cell; dashed: at the drawn poly length; dotted coloured: at the drawn length with the doping only. Each vertical line marks that curve's depletion crossing, and each dot its midpoint level.
+```
+
+~~~{table} The crossing shifts from SPICE TT of the pfet W10/L0.7 cell in each variant.
+:name: tab-moscap2d-dpfet-shifts
+
+| Variant | Bias (nm) | Doping | Contacts | Depletion (mV) |
+|---|---|---|---|---|
+| Committed cell | {{ lim_dshift_pfet_bias_nm }} | yes | yes | {{ lim_dshift_pfet_committed_dep_mv }} |
+| No poly bias | 0 | yes | yes | {{ lim_dshift_pfet_nobias_dep_mv }} |
+| Doping only | 0 | yes | no | {{ lim_dshift_pfet_float_dep_mv }} |
+| Neither | 0 | no | no | {{ lim_dshift_pfet_bare_dep_mv }} |
+~~~
+
+At the drawn poly length the pfet source/drain moves the crossing by
+{{ lim_dshift_pfet_sd_nobias_mv }} mV, and the floating doping alone by
+{{ lim_dshift_pfet_doping_float_mv }} mV. The contacts move it by
+{{ lim_dshift_pfet_contacts_doped_mv }} mV, and the bias by {{ lim_dshift_pfet_bias_mv }} mV.
+Without the source and drain the pfet cell crosses {{ lim_dshift_pfet_bare_dep_mv }} mV from SPICE,
+beyond the {{ lim_dshift_tol_mv }} mV tolerance on the positive side.
+
+The inversion shifts of the pfet variants are {{ lim_dshift_pfet_committed_inv_mv }},
+{{ lim_dshift_pfet_nobias_inv_mv }}, {{ lim_dshift_pfet_float_inv_mv }} and
+{{ lim_dshift_pfet_bare_inv_mv }} mV, in the table's order. Their least Cgg is
+{{ lim_dshift_pfet_committed_c_min }}, {{ lim_dshift_pfet_nobias_c_min }},
+{{ lim_dshift_pfet_float_c_min }} and {{ lim_dshift_pfet_bare_c_min }} fF, and SPICE's is
+{{ lim_dshift_pfet_spice_c_min }} fF.
+
 The doping is a modelled Gaussian ({ref}`moscap2d-sd`), and this study does not separate its
 peak, its depth and its reach under the gate. The other 2D cells are not swept
 (issue #108).
