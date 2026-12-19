@@ -1269,6 +1269,18 @@ def check_pn_slab(fig):
         d.line(f"{name} drop", slab["bias_v"], drops, top, color=pal["muted"], marker="^",
                ls=":" if scale == 1 else "-.",
                label=f"junction drop, {name} (connected rib)")  # fmt: skip
+    # the figure legend: one patch per region and record, its colour and hatch as its bars
+    (legend,) = fig.legends
+    keys = {t.get_text(): h for t, h in zip(legend.get_texts(), legend.legend_handles, strict=True)}
+    want = {}
+    for name, hatch in zip(recs, (None, "//"), strict=True):
+        want[f"rib (core), {name}"] = ("hole", hatch)
+        want[f"slab (slab90), {name}"] = ("electron", hatch)
+    assert sorted(keys) == sorted(want)
+    for label, (colour, hatch) in want.items():
+        got = matplotlib.colors.to_hex(keys[label].get_facecolor())
+        assert got == matplotlib.colors.to_hex(pal[colour]), (label, got)
+        assert (keys[label].get_hatch() or None) == hatch, (label, keys[label].get_hatch())
     d.done()
 
 
@@ -1422,6 +1434,9 @@ def check_charon_strip(fig):
     bn = run["boundary_nodes"]
     lo, hi = lf.STYLE["strip_span_nm"]
     d = Drawn(fig)
+    layer_colour = {"gate_poly": "electron", "oxide": "highlight_oxide", "body": "hole"}
+    assert sorted(layer_colour) == sorted(run["layers"])
+    pal = _palette(d("nodes gate_poly"), "electron")
     for i, layer in enumerate(run["layers"]):
         xs = x[bn[i] : bn[i + 1] + 1] - x[bn[1]]
         keep = xs[(xs >= lo) & (xs <= hi)]
@@ -1433,6 +1448,11 @@ def check_charon_strip(fig):
         assert _close([r.get_x(), r.get_x() + r.get_width()],
                       [max(xs[0], lo), min(xs[-1], hi)]), layer  # fmt: skip
         assert _close([r.get_y(), r.get_height()], [0, 1]), layer
+        # the caption: the shading marks each element block; its nodes in the same colour
+        colour = matplotlib.colors.to_hex(pal[layer_colour[layer]])
+        assert matplotlib.colors.to_hex(r.get_facecolor()) == colour, layer
+        assert r.get_label() == f"block {layer}", r.get_label()
+        _look(ln, f"nodes {layer}", color=colour, ls="-")
     d.done()
 
 
@@ -1440,21 +1460,36 @@ def check_charon_cv(fig):
     runs = _charon("cv")["runs"]
     d = Drawn(fig)
     refs = {"nfet_05v0": "cv-nfet-tau15-1e-10", "pfet_05v0": "cv-pfet-tau15-1e-10"}
+    pal = _palette(d("tolerance"), "text")
+    carrier = {"nfet_05v0": "electron", "pfet_05v0": "hole"}
+    short = {"nfet_05v0": "nfet", "pfet_05v0": "pfet"}
     for device, name in refs.items():
         r = runs[name]
         u = DEVICES[device].polarity * np.asarray(r["vg"])
         c, dv = np.asarray(r["c_ff_um2"]), np.asarray(r["c_devsim"])
-        d.line(f"{device} DEVSIM", u, dv)
-        d.line(f"{device} Charon", u, c)
-        d.line(f"{device} against DEVSIM", u, np.abs(c / dv - 1))
+        colour = pal[carrier[device]]
+        # the caption: Charon points on DEVSIM lines, in the device's colour
+        d.line(f"{device} DEVSIM", u, dv, label=f"{short[device]} DEVSIM", color=colour, ls="-")
+        d.line(f"{device} Charon", u, c, label=f"{short[device]} Charon", color=colour,
+               marker="o", filled=False, ls="None")  # fmt: skip
+        d.line(f"{device} against DEVSIM", u, np.abs(c / dv - 1), color=colour, ls="-",
+               label=f"{short[device]}: Charon against DEVSIM")  # fmt: skip
         assert np.all(np.abs(c / dv - 1) < meshconv.CRITERION), device
-    for name, (device, *_rest) in lf.CHARON_CHECKS.items():
+    colours = []
+    for name, (device, what, colour) in lf.CHARON_CHECKS.items():
         r, ref = runs[name], runs[refs[device]]
         vg = [v for v in r["vg"] if v in ref["vg"]]
         rel = [abs(r["c_ff_um2"][r["vg"].index(v)] / ref["c_ff_um2"][ref["vg"].index(v)] - 1)
                for v in vg]  # fmt: skip
-        d.line(name, DEVICES[device].polarity * np.asarray(vg), rel)
-    d.hline("tolerance", meshconv.CRITERION)
+        tau, tol = lf._setting(r, "CX_TAU"), lf._setting(r, "CX_REL")
+        d.line(name, DEVICES[device].polarity * np.asarray(vg), rel, color=pal[colour], ls="-",
+               label=f"{short[device]}: {what} (tau {tau} s, WRMS {tol}) against the reference")  # fmt: skip
+        colours.append(colour)
+    assert len(set(colours)) == len(colours)  # one colour per check
+    # the caption: the dashed line is the 1 % tolerance
+    d.hline(
+        "tolerance", meshconv.CRITERION, color=pal["text"], ls="--", label="comparison tolerance"
+    )
     d.done()
 
 
