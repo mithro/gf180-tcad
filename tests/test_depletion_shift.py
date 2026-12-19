@@ -118,8 +118,9 @@ def test_page_numbers_are_the_records():
         "lim_dshift_sd_nobias_mv": dep["nobias"] - dep["nosd+nobias"],
         "lim_dshift_bias_mv": dep["committed"] - dep["nobias"],
     }
+    digits = lf.STYLE["dshift_digits"]
     for key, mv in want.items():
-        assert math.isclose(float(subs[key]), mv, abs_tol=0.05), (key, subs[key], mv)
+        assert subs[key] == f"{mv:+.{digits}f}", (key, subs[key], mv)
 
 
 @pytest.mark.parametrize(("device", "gid"), CELLS)
