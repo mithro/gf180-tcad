@@ -1554,20 +1554,26 @@ def check_charon_structures(fig):
     top, mid, bottom = fig.axes
     d = Drawn(fig)
 
-    def pairs(gid, x, ax):
-        d.line(gid, np.repeat(x, 3), np.tile([0.0, w, np.nan], len(x)), ax)
+    # each block in its layer's colour (poly electron, oxide highlight_oxide, body hole); the
+    # gate-side contacts in highlight and the far contacts in the text colour
+    pal = _palette(d("plate contact bottom", top), "text")
+    block = {"gate_poly": "electron", "oxide": "highlight_oxide", "body": "hole"}
+    contact = {"gate": "highlight", "body_contact": "text", "top": "highlight", "bottom": "text"}
+
+    def pairs(gid, x, ax, colour):
+        d.line(gid, np.repeat(x, 3), np.tile([0.0, w, np.nan], len(x)), ax, color=pal[colour])
 
     x = np.asarray(hb["parallel_plate"]["x_um"]) * 1e3
-    pairs("plate oxide nodes", x, top)
-    d.vline("plate contact top", x[0], top)
-    d.vline("plate contact bottom", x[-1], top)
+    pairs("plate oxide nodes", x, top, "highlight_oxide")
+    d.vline("plate contact top", x[0], top, color=pal[contact["top"]])
+    d.vline("plate contact bottom", x[-1], top, color=pal[contact["bottom"]])
     mg = hb["metal_gate"]
     x = np.asarray(mg["x_um"]) * 1e3
     n = mg["oxide_nodes"]
-    pairs("metal oxide nodes", x[:n], mid)
-    pairs("metal body nodes", x[n - 1 :], mid)
-    d.vline("metal contact gate", x[0], mid)
-    d.vline("metal contact body_contact", x[-1], mid)
+    pairs("metal oxide nodes", x[:n], mid, "highlight_oxide")
+    pairs("metal body nodes", x[n - 1 :], mid, "hole")
+    d.vline("metal contact gate", x[0], mid, color=pal[contact["gate"]])
+    d.vline("metal contact body_contact", x[-1], mid, color=pal[contact["body_contact"]])
     xy = np.asarray(tri3["mesh2d_xy_um"])
     tris = []
     for name, blk in tri3["mesh2d_triangles"].items():
@@ -1578,12 +1584,14 @@ def check_charon_structures(fig):
         want = {frozenset((tuple(xy[t[i]].tolist()), tuple(xy[t[(i + 1) % 3]].tolist())))
                 for t in blk for i in range(3)}  # fmt: skip
         assert got_edges == want, name
+        _look(ln, f"mesh {name}", label=f"block {name}", color=pal[block[name]])
         tris += blk
     for name, ss in tri3["mesh2d_side_sets"].items():
         segs = [(xy[tris[e - 1][s - 1]], xy[tris[e - 1][s % 3]])
                 for e, s in zip(ss["elements"], ss["sides"], strict=True)]  # fmt: skip
         want = np.array([[a, b, (np.nan, np.nan)] for a, b in segs]).reshape(-1, 2)
-        d.line(f"side {name}", want[:, 0], want[:, 1], bottom)
+        d.line(f"side {name}", want[:, 0], want[:, 1], bottom, label=f"contact {name}",
+               color=pal[contact[name]])  # fmt: skip
     d.done()
 
 
