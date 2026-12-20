@@ -454,7 +454,7 @@ def test_cv_grid_draws_the_committed_curves(figure):
             # the dashed line the fitted 1D curve
             pal = fl.palette(line, "text")
             fl.look(line, "typical", label="SPICE, typical", color=pal["text"], ls="-")
-            fl.look(sim, "simulated", color=pal["highlight"], ls="--")
+            fl.look(sim, "simulated", label="simulated, fitted", color=pal["highlight"], ls="--")
             fill = _artist(fig, "corners", ax)
             assert fill.get_label() == "SPICE, all corners"
             got = matplotlib.colors.to_hex(fill.get_facecolor()[0])
