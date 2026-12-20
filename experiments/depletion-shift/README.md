@@ -11,8 +11,8 @@ Two splits at the drawn poly length keep one part of the source and drain. The `
 the doping without the contacts, and `contacts` keeps the contacts without the doping.
 
 Six doping changes at the drawn poly length keep both parts and change one property of the
-source/drain profile. The peak is halved or doubled, the junction depth taken to ¾ or 1¼, or the
-lateral straggle, how far the doping reaches under the gate, halved or doubled.
+source/drain profile. The peak is halved or doubled, or the junction depth taken to ¾ or 1¼.
+Or the lateral straggle, how far the doping reaches under the gate, is halved or doubled.
 
 | File | What it is |
 |---|---|
