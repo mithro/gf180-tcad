@@ -2268,11 +2268,65 @@ def test_corner_bounds_figure_draws_the_summaries():
                     assert [t["values"][c]] in xs, (device, name, c)
                 left, right = ax.get_xlim()
                 assert left < t["min"] and t["max"] < right, (palette, name)
+            _check_corner_bounds_looks(figures, ax, name, palette)
+        # the legend: the bar, the four corners, the typical fit (and the limit ring if any)
+        (legend,) = fig.legends
+        words = [t.get_text() for t in legend.get_texts()]
+        assert words[:6] == ["lowest to highest", *figures.STYLE["corner_markers"], "typical"]
+        # "on a limit" is in the legend exactly when some fit value sits on a limit (a ring)
+        rings = any(b.on_limit for d in _FITS for b in figures.numbers.corner_bounds(d))
+        assert words[6:] == ([figures.LIMIT_RING_LABEL] if rings else []), words
+        # the alt text's three panels, each with its unit, and one row per transistor
+        units = [unit for _w, unit, _d in numbers.TUNABLES.values()]
+        want = [f"{w} ({u})" for w, u in zip(_CORNER_PANEL_WORDS, units, strict=True)]
+        assert [ax.get_xlabel() for ax in fig.axes] == want
+        for ax in fig.axes:
+            assert [t.get_text() for t in ax.get_yticklabels()] == ["nfet", "pfet"]
     assert "corner-bounds" in figures.FIGURES
     light = figures.FIGURES["corner-bounds"]("light")
     assert light.startswith(b"<?xml") and light != figures.FIGURES["corner-bounds"]("dark")
     assert "x_fig_corner_bounds_scale" not in figures.substitutions()
     assert "/_generated/explained/corner-bounds-light.svg" in CALIBRATION_PAGE.read_text("utf-8")
+
+
+#: The panels of the corner-bounds figure, in the words of its alt text.
+_CORNER_PANEL_WORDS = ("oxide thickness", "body doping", "gate voltage shift")
+
+
+def _check_corner_bounds_looks(figures, ax, name, palette):
+    """The caption of the corner-bounds figure, in one panel: a grey bar per transistor from its
+    lowest to its highest value, a triangle at each of the four other corners (ff and ss in
+    colour, the mixed corners muted) and a filled diamond at the typical fit."""
+    import matplotlib.colors
+
+    pal = figures.PALETTES[palette]
+    hexed = matplotlib.colors.to_hex
+    lines = ax.get_lines()
+    for row, device in enumerate(_FITS):
+        t = _corners(device)["tunables"][name]
+        on_row = [ln for ln in lines if set(ln.get_ydata()) == {row}]
+        (bar,) = [ln for ln in on_row if ln.get_marker() in ("None", None, "")]
+        assert list(bar.get_xdata()) == [t["min"], t["max"]] and bar.get_linestyle() == "-"
+        assert hexed(bar.get_color()) == hexed(pal["band"]), (device, name)
+        # the bar's two end ticks in the text colour
+        (ticks,) = [ln for ln in on_row if ln.get_marker() == "|"]
+        assert list(ticks.get_xdata()) == [t["min"], t["max"]]
+        assert hexed(ticks.get_color()) == hexed(pal["text"]), (device, name)
+        # every triangle and the diamond outlined in the text colour
+        for ln in on_row:
+            if ln.get_marker() in ("^", "v", "<", ">", "D"):
+                assert hexed(ln.get_markeredgecolor()) == hexed(pal["text"]), ln.get_marker()
+        for corner, marker in figures.STYLE["corner_markers"].items():
+            assert marker in ("^", "v", "<", ">"), marker  # triangles, as the caption says
+            (mark,) = [ln for ln in on_row if ln.get_marker() == marker]
+            assert list(mark.get_xdata()) == [t["values"][corner]], (device, name, corner)
+            want = pal[figures.CORNER_HIGHLIGHT.get(corner, "muted")]
+            assert hexed(mark.get_markerfacecolor()) == hexed(want), (device, corner)
+        assert {c: figures.CORNER_HIGHLIGHT.get(c) for c in ("ff", "ss")} == {
+            "ff": "electron", "ss": "hole"}  # fmt: skip
+        (diamond,) = [ln for ln in on_row if ln.get_marker() == "D"]
+        assert list(diamond.get_xdata()) == [t["typical"]], (device, name)
+        assert hexed(diamond.get_markerfacecolor()) == hexed(pal["highlight"]), (device, name)
 
 
 LIMITS_CORNERS_PAGE = ROOT / "docs" / "limitations" / "corners.md"
