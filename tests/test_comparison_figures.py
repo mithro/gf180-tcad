@@ -797,6 +797,79 @@ def test_process_cell_marks_the_channel_and_the_doping(palette):
         assert ef._short(n, "cm⁻³", ef.STYLE["label_digits"]["doping"]) in text, (part, text)
     statement = model.exaggeration(c.scales, c.drawn)
     assert statement == ef.substitutions()["x_fig_parts_cell_scale"]
+    assert ax.get_title() == statement
+
+
+@pytest.mark.parametrize("palette", ["light", "dark"])
+def test_process_cell_draws_the_parts_in_place(palette):
+    """The alt text: a cross-section of the transistor, the gate on a thin oxide, the source
+    left, the drain right, the body below, each with its doping; the caption: the nfet's
+    w10p0_l0p70 cell cut along the gate's length, each doped part labelled with its type and
+    doping. Each part's extent is built here from the cell model's sizes (the oxide at its
+    scale factor, the poly longer than the gate by its bias at each end, the silicon surface at
+    0 and depth growing downwards), not read from the drawing code."""
+    from gf180tcad.explain import figures as ef
+
+    pal = ef.PALETTES[palette]
+    hexed = matplotlib.colors.to_hex
+    c = cf.process_cell_model()
+    assert (c.name, c.geometry, c.polarity) == ("nfet_05v0", "w10p0_l0p70", "n")
+    fig = cf.process_cell_figure(palette)
+    (ax,) = fig.axes
+    lo, hi = ax.get_ylim()
+    assert lo > hi  # depth grows downwards: the gate on top, the body below
+    half = c.l_um / 2 + c.poly_bias_um
+    t_ox = c.t_ox_um * c.scales["oxide"]
+    want = {  # part: (x0, x1, y0, y1, fill colour)
+        "body": (-half - c.source_um, half + c.drain_um, 0.0, c.body_um, pal["hole"]),
+        "source": (-half - c.source_um, -half, 0.0, c.xj_um, pal["electron"]),
+        "drain": (half, half + c.drain_um, 0.0, c.xj_um, pal["electron"]),
+        "oxide": (-half, half, -t_ox, 0.0, pal["highlight_oxide"]),
+        "gate": (-half, half, -t_ox - c.poly_um, -t_ox, pal["electron"]),
+    }
+    boxes = {}
+    for coll in ax.collections:
+        v = coll.get_paths()[0].vertices
+        box = tuple(round(float(x), 9) for x in (v[:, 0].min(), v[:, 0].max(),
+                                                 v[:, 1].min(), v[:, 1].max()))  # fmt: skip
+        boxes.setdefault(box, []).append(hexed(coll.get_facecolor()[0][:3]))
+    for part, (x0, x1, y0, y1, colour) in want.items():
+        key = tuple(round(v, 9) for v in (x0, x1, y0, y1))
+        assert key in boxes, (part, key, sorted(boxes))
+        assert hexed(colour) in boxes[key], (part, boxes[key])
+    # the source left of the gate, the drain right, the oxide thin under the gate
+    assert want["source"][1] <= want["gate"][0] and want["gate"][1] <= want["drain"][0]
+    assert want["oxide"][3] - want["oxide"][2] < want["gate"][3] - want["gate"][2]
+    # each part's name inside it, and its doping beside it: inside the body; just under the
+    # short source and drain, within their width; left of the gate, at its height
+    texts = [(t.get_text(), t.get_gid(), t.get_position()) for t in ax.texts]
+
+    def at(gid=None, text=None):
+        (pos,) = [
+            p for t, g, p in texts if (gid is None or g == gid) and (text is None or t == text)
+        ]
+        return pos
+
+    for part in ("source", "drain", "body", "gate"):
+        x0, x1, y0, y1, _c = want[part]
+        x, y = at(text=part)
+        assert x0 <= x <= x1 and y0 <= y <= y1, (part, (x, y), (x0, x1, y0, y1))
+    x0, x1, y0, y1, _c = want["body"]
+    x, y = at(gid="doping body")
+    assert x0 <= x <= x1 and y0 <= y <= y1
+    for part in ("source", "drain"):
+        x0, x1, _y0, y1, _c = want[part]
+        x, y = at(gid=f"doping {part}")
+        assert x0 <= x <= x1 and y1 < y < y1 + c.xj_um, (part, (x, y))
+    x0, _x1, y0, y1, _c = want["gate"]
+    x, y = at(gid="doping gate")
+    assert x < x0 and y0 <= y <= y1, (x, y)
+    # the arrow names the channel at the body's surface under the gate (its tip is checked
+    # above), its words below the tip
+    (arrow,) = [t for t in ax.texts if t.get_gid() == "channel"]
+    assert arrow.xyann[1] > arrow.xy[1] and -half < arrow.xyann[0] < half
+    (oxide_label,) = [pos for text, _g, pos in texts if text == "gate oxide"]
+    assert oxide_label[0] > half  # beside the thin oxide, which has no room inside
 
 
 def _fill_box(collection) -> tuple[float, float, float, float]:
