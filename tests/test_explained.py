@@ -2552,6 +2552,109 @@ def test_corner_figures_are_registered_and_drawn():
     for palette in figures.PALETTES:
         _check_corner_crosscheck_looks(figures, palette)
         _check_corner_crossing_looks(figures, palette)
+        _check_corner_limits_looks(figures, palette)
+        _check_corner_limits_marks_a_fit_on_a_limit(figures, palette)
+
+
+def _check_corner_limits_marks_a_fit_on_a_limit(figures, palette):
+    """With two fits moved next to a limit, inside it by 1e-4 of the limit width (within the
+    1e-3 a result file's ``bound_hits`` allow, so ``at_bound`` is set), one at an upper limit and
+    one at a lower, those two diamonds, and only those, are drawn in the hole colour: the orange
+    of the caption, which no committed fit shows. Being strictly inside, they fail a rule that
+    reads the position instead of ``at_bound``."""
+    import dataclasses
+    from unittest import mock
+
+    import matplotlib.colors
+
+    from gf180tcad.devices import CORNERS
+
+    hexed = matplotlib.colors.to_hex
+    pal = figures.PALETTES[palette]
+    numbers = figures.numbers
+    real = numbers.corner_fit_limits
+    targets = {("nfet_05v0", "ff", "t_ox_eff_nm"): "upper", ("pfet_05v0", "ss", "dv_fb_v"): "lower"}
+
+    def moved(device, *args, **kwargs):
+        out = []
+        for f in real(device, *args, **kwargs):
+            side = targets.get((f.device, f.corner, f.name))
+            if side is not None:
+                step = 1e-4 * (f.upper - f.lower)
+                near = f.upper - step if side == "upper" else f.lower + step
+                f = dataclasses.replace(f, fitted=near, at_bound=side)
+            out.append(f)
+        return out
+
+    with mock.patch.object(numbers, "corner_fit_limits", moved):
+        fig = figures.corner_limits_figure(palette)
+        fits = {(f.device, f.corner, f.name): f for d in _FITS for f in moved(d)}
+    for key, side in targets.items():
+        f = fits[key]
+        assert f.at_bound == side and f.lower < f.fitted < f.upper, key
+    rows = [(d, c) for d in ("nfet_05v0", "pfet_05v0") for c in CORNERS]
+    orange = []
+    for ax, name in zip(fig.axes, numbers.TUNABLES, strict=True):
+        for row, key in enumerate(rows):
+            (diamond,) = [ln for ln in ax.get_lines()
+                          if set(ln.get_ydata()) == {row} and ln.get_marker() == "D"]  # fmt: skip
+            assert list(diamond.get_xdata()) == [fits[(*key, name)].fitted]
+            if hexed(diamond.get_markerfacecolor()) == hexed(pal["hole"]):
+                orange.append((*key, name))
+    assert sorted(orange) == sorted(targets), orange
+
+
+def _check_corner_limits_looks(figures, palette):
+    """The alt text and caption of the corner-limits figure: three panels side by side, one per
+    fitted number, with ten rows, the nfet and pfet at each of five corners. Each row has a grey
+    bar between two tick marks at the fit's limits and a diamond at the fitted value, green inside
+    the bar and orange (the hole colour) on its end."""
+    import matplotlib.colors
+
+    from gf180tcad.devices import CORNERS
+
+    hexed = matplotlib.colors.to_hex
+    pal = figures.PALETTES[palette]
+    numbers = _numbers()
+    fig = figures.corner_limits_figure(palette)
+    fig.canvas.draw()
+    boxes = [ax.get_window_extent() for ax in fig.axes]
+    assert len(boxes) == 3
+    assert boxes[0].x1 <= boxes[1].x0 and boxes[1].x1 <= boxes[2].x0  # side by side
+    assert len(CORNERS) == 5
+    rows = [(d, c) for d in ("nfet_05v0", "pfet_05v0") for c in CORNERS]
+    labels = [t.get_text() for t in fig.axes[0].get_yticklabels()]
+    assert labels == [f"{d.split('_')[0]} {c}" for d, c in rows], labels
+    fits = {(f.device, f.corner, f.name): f for d in _FITS for f in numbers.corner_fit_limits(d)}
+    # one panel per fitted number, in the order and words of the corner-bounds figure
+    assert [w.lower() for w, _u, _d in numbers.TUNABLES.values()] == list(_CORNER_PANEL_WORDS)
+    for ax, (name, (words, _unit, _d)) in zip(fig.axes, numbers.TUNABLES.items(), strict=True):
+        assert ax.get_xlabel().startswith(f"{words.lower()}\n("), ax.get_xlabel()
+        for row, key in enumerate(rows):
+            f = fits[(*key, name)]
+            on_row = [ln for ln in ax.get_lines() if set(ln.get_ydata()) == {row}]
+            (bar,) = [ln for ln in on_row if ln.get_marker() in ("None", None, "")]
+            assert list(bar.get_xdata()) == [f.lower, f.upper] and bar.get_linestyle() == "-"
+            assert hexed(bar.get_color()) == hexed(pal["band"]), (key, name)
+            assert bar.get_linewidth() == figures.STYLE["limit_width"]  # a bar, not a thin line
+            (ticks,) = [ln for ln in on_row if ln.get_marker() == "|"]
+            assert ticks.get_markersize() == figures.STYLE["limit_tick_pt"] > 0
+            assert list(ticks.get_xdata()) == [f.lower, f.upper]
+            assert hexed(ticks.get_color()) == hexed(pal["text"]), (key, name)
+            (diamond,) = [ln for ln in on_row if ln.get_marker() == "D"]
+            assert list(diamond.get_xdata()) == [f.fitted], (key, name)
+            # green inside the limits, the hole colour on one: a value the result file's
+            # bound_hits name (within 1e-3 of the limit width), which sets at_bound
+            want = pal["highlight"] if f.at_bound is None else pal["hole"]
+            assert hexed(diamond.get_markerfacecolor()) == hexed(want), (key, name)
+            assert hexed(diamond.get_markeredgecolor()) == hexed(pal["text"]), (key, name)
+            assert len(on_row) == 3, (key, name)
+    (legend,) = fig.legends
+    assert [t.get_text() for t in legend.get_texts()] == ["limits", "fitted", "on a limit"]
+    swatch = [legend.legend_handles[0].get_color()] + [
+        h.get_markerfacecolor() for h in legend.legend_handles[1:]]  # fmt: skip
+    want = [pal["band"], pal["highlight"], pal["hole"]]
+    assert [hexed(c) for c in swatch] == [hexed(c) for c in want], swatch
 
 
 def _check_corner_crossing_looks(figures, palette):
