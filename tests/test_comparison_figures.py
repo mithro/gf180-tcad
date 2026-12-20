@@ -276,6 +276,18 @@ def test_metric_figure_draws_the_recorded_regions(palette):
     for gid, colour in (("accumulation plateau", "hole"), ("inversion plateau", "electron")):
         got = matplotlib.colors.to_hex(_artist(fig, gid).get_facecolor())
         assert got == matplotlib.colors.to_hex(pal[colour]), (gid, got)
+    # the words on the figure: each marker named where it is drawn, in its colour; the caption
+    # names the crossings u_dep and u_inv
+    (ax,) = fig.axes
+    texts = {t.get_text().strip(): t for t in ax.texts}
+    want = {"u_fb": (rec["u_fb"], "intrinsic"), "u_t": (rec["u_t"], "intrinsic"),
+            "u_dep": (rec["u_dep"], "highlight"), "u_inv": (rec["u_inv"], "highlight"),
+            "C_mid": (max(cols["vg"]), "highlight")}  # fmt: skip
+    assert sorted(texts) == sorted([*want, "accumulation\nplateau", "inversion\nplateau"])
+    for name, (x, colour) in want.items():
+        assert _close([texts[name].get_position()[0]], [x]), name
+        got = matplotlib.colors.to_hex(texts[name].get_color())
+        assert got == matplotlib.colors.to_hex(pal[colour]), (name, got)
 
 
 @pytest.mark.parametrize("palette", ["light", "dark"])
@@ -299,8 +311,11 @@ def test_meshconv_figure_draws_the_reports(palette):
             want = [max(abs(x) for x in lv["rel_change"]) for lv in levels]
             assert _close(line.get_ydata(), want)
             assert _close(_artist(fig, "criterion").get_ydata(), [report["criterion"]] * 2)
-            # the caption: the dotted line is the 1 % criterion
+            # the caption: the dotted line is the 1 % criterion, labelled with its value
             fl.look(_artist(fig, "criterion"), "criterion", color=pal["text"], ls=":")
+            (ax,) = fig.axes
+            (text,) = ax.texts
+            assert text.get_text() == f"criterion {report['criterion']:.0%}", text.get_text()
     # Every point lies above a labelled decade tick: the axis starts at the decade below the
     # smallest point.
     (ax,) = fig.axes
@@ -335,6 +350,18 @@ def test_centroid_figure_draws_the_allowance(palette):
         assert round(_artist(fig, f"inversion {device}").get_ydata()[0], 3) == inv[k]
         assert _span(_artist(fig, "accumulation window"))[1] == -edge
         assert _span(_artist(fig, "inversion window"))[0] == edge
+        # the alt text and caption: each device's rising line with its dot, its inversion
+        # supremum dotted, in its carrier colour; the windows shaded
+        line = _artist(fig, f"accumulation {device}")
+        pal = fl.palette(line, {"nfet_05v0": "electron", "pfet_05v0": "hole"}[device])
+        colour = pal[{"nfet_05v0": "electron", "pfet_05v0": "hole"}[device]]
+        fl.look(line, device, label={"nfet_05v0": "nfet", "pfet_05v0": "pfet"}[device],
+                color=colour, ls="-")  # fmt: skip
+        fl.look(dot, device, color=colour, marker="o", ls="None", filled=True)
+        fl.look(_artist(fig, f"inversion {device}"), device, color=colour, ls=":")
+        for gid in ("accumulation window", "inversion window"):
+            got = matplotlib.colors.to_hex(_artist(fig, gid).get_facecolor())
+            assert got == matplotlib.colors.to_hex(pal["muted"]), (gid, got)
 
 
 @pytest.mark.parametrize("palette", ["light", "dark"])
@@ -355,6 +382,15 @@ def test_pfet_edge_figure_draws_the_recorded_crossings(palette):
         c = cols["cgg"][order]
         line = _artist(fig, f"typical {gid}")
         assert _close(line.get_xdata(), -cols["vg"][order]) and _close(line.get_ydata(), c / c[0])
+        # the caption: SPICE solid with u_dep marked, the simulated cell dashed, each length in
+        # one colour of its own
+        colour = line.get_color()
+        l_um = next(g.l_um for g in wide if geometry_id(g) == gid)
+        fl.look(line, gid, label=f"L = {l_um:g} µm", ls="-")
+        fl.look(_artist(fig, f"simulated {gid}"), gid, color=colour, ls="--")
+        fl.look(_artist(fig, f"u_dep {gid}"), gid, color=colour, marker="o", ls="None")
+    colours = [matplotlib.colors.to_hex(_artist(fig, f"typical {g}").get_color()) for g in printed]
+    assert len(set(colours)) == len(colours)
 
 
 @pytest.mark.parametrize("palette", ["light", "dark"])

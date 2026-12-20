@@ -19,7 +19,6 @@ from optional import importorskip
 importorskip("matplotlib", reason="needs the docs dependency group")
 
 import matplotlib.colors
-import matplotlib.markers
 import numpy as np
 import test_explained
 from figure_looks import hollow as _hollow
