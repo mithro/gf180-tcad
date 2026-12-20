@@ -3763,6 +3763,84 @@ def test_degenerate_gate_uses_n_c_at_the_simulation_temperature():
     assert numbers.REGISTRY["degenerate_gate_nfet"].factor == 1e3
 
 
+@pytest.mark.parametrize("palette", ["light", "dark"])
+def test_silicon_figures_draw_what_the_alt_texts_say(palette):
+    """The alt texts. Resistivity: two panels; on top a log-log line of resistivity falling with
+    donor density, with a dot at its high end; below, two markers on a log resistivity axis, one
+    row each, the source and drain peak near the left and pure silicon near the right.
+    Degenerate gate: a line on a log density axis that stays near zero at low density and rises
+    steeply past a vertical line, with a dot on it at the gate doping."""
+    import figure_looks as fl
+    import matplotlib.colors
+    import numpy as np
+
+    from gf180tcad.explain import figures
+
+    pal = figures.PALETTES[palette]
+    hexed = matplotlib.colors.to_hex
+    fig = figures.silicon_resistivity_figure(palette)
+    fig.canvas.draw()
+    top, bottom = fig.axes
+    assert top.get_window_extent().y0 > bottom.get_window_extent().y1
+    assert (top.get_xscale(), top.get_yscale(), bottom.get_xscale()) == ("log", "log", "log")
+    assert (top.get_xlabel(), top.get_ylabel()) == ("donor density (cm⁻³)", "resistivity (Ω·cm)")
+    assert bottom.get_xlabel() == "resistivity (Ω·cm)"
+    lines = {ln.get_gid(): ln for ln in top.get_lines()}
+    doped, dot = lines["doped"], lines["sd-peak"]
+    fl.look(doped, "doped", label="n-type silicon, from the mobility fit", color=pal["electron"],
+            ls="-")  # fmt: skip
+    fl.look(dot, "sd-peak", label="nfet source and drain peak", color=pal["electron"],
+            marker="o", ls="None")  # fmt: skip
+    rho = doped.get_ydata()
+    assert np.all(np.diff(rho) < 0)  # falling with donor density
+    assert dot.get_xdata()[0] == doped.get_xdata()[-1]  # the dot at the line's high end
+    legend = top.get_legend()
+    assert [t.get_text() for t in legend.get_texts()] == [doped.get_label(), dot.get_label()]
+    rows = {ln.get_gid(): ln for ln in bottom.get_lines()}
+    peak, pure = rows["point-sd-peak"], rows["point-intrinsic"]
+    fl.look(peak, "point-sd-peak", color=pal["electron"], marker="o", ls="None")
+    fl.look(pure, "point-intrinsic", color=pal["intrinsic"], marker="o", ls="None")
+    # one row each, the peak's row first (on top: the rows run downwards)
+    assert list(peak.get_ydata()) == [0] and list(pure.get_ydata()) == [1]
+    assert bottom.get_ylim()[0] > bottom.get_ylim()[1]
+    # the peak near the left and pure silicon near the right: on this axis, autoscaled to the
+    # two points, that is their order; the page's "conduct far better" is the gap, at least
+    # six decades (today about 8.6)
+    rho_peak, rho_pure = peak.get_xdata()[0], pure.get_xdata()[0]
+    assert np.log10(rho_pure) - np.log10(rho_peak) >= 6, (rho_peak, rho_pure)
+    t_k = _numbers().value("t_tcad")  # the simulations' temperature, from the registry
+    ticks = [t.get_text() for t in bottom.get_yticklabels()]
+    assert ticks == ["nfet source and drain peak", f"pure silicon, $n_i$ at {t_k:g} K"]
+
+    fig = figures.silicon_degenerate_figure(palette)
+    (ax,) = fig.axes
+    assert ax.get_xscale() == "log"
+    assert (ax.get_xlabel(), ax.get_ylabel()) == (
+        "electron density (cm⁻³)",
+        "Fermi-level offset (mV)",
+    )
+    lines = {ln.get_gid(): ln for ln in ax.get_lines()}
+    offset, gate, nc = lines["offset"], lines["gate"], lines["nc"]
+    fl.look(offset, "offset", label="Fermi–Dirac minus Boltzmann Fermi level", color=pal["electron"],
+            ls="-")  # fmt: skip
+    fl.look(gate, "gate", label="nfet gate doping", color=pal["electron"], marker="o", ls="None")
+    assert hexed(nc.get_color()) == hexed(pal["muted"])
+    assert nc.get_label() == f"$N_c$ at {t_k:g} K"
+    x, y = offset.get_xdata(), offset.get_ydata()
+    n_c = nc.get_xdata()[0]
+    # near zero at low density, rising steeply past N_c
+    assert abs(y[0]) < 0.01 * y[-1] and np.all(np.diff(y) >= 0)
+    # "rises steeply past a vertical line": at least four fifths of the rise lies past N_c
+    # (today 89 %); an even rise per decade over this axis would give a third
+    at_nc = np.interp(np.log(n_c), np.log(x), y)
+    assert (y[-1] - at_nc) >= 0.8 * (y[-1] - y[0]), (at_nc, y[0], y[-1])
+    # the dot on the line, at the gate doping, past N_c
+    gx, gy = gate.get_xdata()[0], gate.get_ydata()[0]
+    assert gx > n_c and gy == pytest.approx(np.interp(np.log(gx), np.log(x), y), rel=1e-3)
+    assert [t.get_text() for t in ax.get_legend().get_texts()] == [
+        offset.get_label(), gate.get_label(), nc.get_label()]  # fmt: skip
+
+
 def test_silicon_degenerate_figure_draws_the_numbers():
     """The degenerate-gate figure: the offset curve from the registry's N_c and V_t, the dot of
     the page's degenerate_gate_nfet at the gate doping, and N_c as a vertical line."""
