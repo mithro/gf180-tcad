@@ -13,6 +13,7 @@ the doping without the contacts, and `contacts` keeps the contacts without the d
 Six doping changes at the drawn poly length keep both parts and change one property of the
 source/drain profile. The peak is halved or doubled, or the junction depth taken to ¾ or 1¼.
 Or the lateral straggle, how far the doping reaches under the gate, is halved or doubled.
+The peak and depth changes hold that lateral straggle, in µm, at the unchanged cell's.
 
 | File | What it is |
 |---|---|
