@@ -3201,6 +3201,104 @@ def test_lattice_panels_count_the_carriers(panel, bond_electrons, free, holes, i
     assert found["atom"] == n * n - ions
 
 
+@pytest.mark.parametrize("palette", ["light", "dark"])
+@pytest.mark.parametrize("panels", [("perfect crystal", "one broken bond"), ("donor", "acceptor")])
+def test_lattice_panels_draw_what_the_alt_texts_say(panels, palette):
+    """The alt texts of the bonds and dopants figures: two panels side by side of a
+    three-by-three grid of atoms, each joined to its neighbours by lines carrying two dots; a
+    broken bond shows an open circle in place of a dot and a larger coloured dot beside it; a
+    donor's centre atom is marked plus with a free electron near it, an acceptor's minus with an
+    open circle in a nearby bond."""
+    import matplotlib.colors
+    from matplotlib.patches import Circle
+
+    from gf180tcad.explain import figures
+
+    pal = figures.PALETTES[palette]
+    hexed = matplotlib.colors.to_hex
+    fig = figures.lattice_figure(panels, palette)
+    fig.canvas.draw()
+    left, right = fig.axes
+    assert left.get_window_extent().x1 <= right.get_window_extent().x0
+    assert [ax.get_title() for ax in (left, right)] == list(panels)
+    n = figures.STYLE["lattice_atoms"]
+    assert n == 3
+    for ax, name in zip((left, right), panels, strict=True):
+        spec = figures.LATTICE_PANELS[name]
+        # the grid of atoms: circles edged in the text colour, each labelled Si but the
+        # dopant at the centre, labelled + (donor) or − (acceptor) and filled in its carrier's
+        # colour
+        rings = [p for p in ax.patches if isinstance(p, Circle) and p.get_gid() in ("atom", "ion")]
+        assert sorted((round(p.center[0]), round(p.center[1])) for p in rings) == sorted(
+            (i, j) for i in range(n) for j in range(n))  # fmt: skip
+        for ring in rings:
+            assert hexed(ring.get_edgecolor()[:3]) == hexed(pal["text"])
+        words = {(round(t.get_position()[0]), round(t.get_position()[1])): t.get_text()
+                 for t in ax.texts}  # fmt: skip
+        centre = (n // 2, n // 2)
+        want = {"donor": "+", "acceptor": "−", None: "Si"}[spec["centre"]]
+        assert words[centre] == want, (name, words[centre])
+        assert {w for at, w in words.items() if at != centre} == {"Si"}
+        if spec["centre"]:
+            carrier = {"donor": "electron", "acceptor": "hole"}[spec["centre"]]
+            fills = [p for p in ax.patches if isinstance(p, Circle) and p.get_gid() is None
+                     and tuple(round(v) for v in p.center) == centre
+                     and p.get_facecolor()[3] < 1]  # fmt: skip
+            assert [hexed(p.get_facecolor()[:3]) for p in fills] == [hexed(pal[carrier])], name
+        # each bond's two dots in the text colour; a free electron a larger dot in the electron
+        # colour; a hole an open circle in the hole colour, in place of a bond's dot
+        lines = ax.get_lines()
+        bond_dots = [ln for ln in lines if ln.get_gid() == "bond-electron"]
+        frees = [ln for ln in lines if ln.get_gid() == "free-electron"]
+        holes = [ln for ln in lines if ln.get_gid() == "hole"]
+        for ln in bond_dots:
+            assert ln.get_marker() == "o" and hexed(ln.get_markerfacecolor()) == hexed(pal["text"])
+        assert len(frees) == int(spec["free"]) and len(holes) == int(spec["hole"]), name
+        for ln in frees:
+            assert hexed(ln.get_markerfacecolor()) == hexed(pal["electron"])
+            assert hexed(ln.get_markeredgecolor()) == hexed(pal["text"])
+            assert ln.get_markersize() > bond_dots[0].get_markersize()  # larger
+        for ln in holes:
+            assert ln.get_markerfacecolor() == "none"  # open
+            assert hexed(ln.get_markeredgecolor()) == hexed(pal["hole"])
+        # where they sit: an open circle on a bond, in place of one of its dots; the free
+        # electron beside the broken bond, or near the donor; the acceptor's hole in a bond
+        # next to it
+        import numpy as np
+
+        def on_bond(x, y):
+            for (x0, y0), (x1, y1) in figures.lattice_bonds(n):
+                d = np.array([x1 - x0, y1 - y0])
+                t = np.dot([x - x0, y - y0], d) / np.dot(d, d)
+                foot = np.array([x0, y0]) + np.clip(t, 0, 1) * d
+                # a bond's two dots sit either side of its line, bond_pair_gap apart
+                off = np.hypot(*(np.array([x, y]) - foot))
+                if off <= figures.STYLE["bond_pair_gap"] * 1.01 and 0 < t < 1:
+                    return True
+            return False
+
+        for ln in holes:
+            x, y = ln.get_xdata()[0], ln.get_ydata()[0]
+            assert on_bond(x, y), (name, x, y)
+            if spec["centre"] == "acceptor":
+                # on a bond of a neighbouring atom, within 1.5 grid spacings of the acceptor
+                assert np.hypot(x - centre[0], y - centre[1]) < 1.5, (name, x, y)
+        for ln in frees:
+            x, y = ln.get_xdata()[0], ln.get_ydata()[0]
+            near = (holes[0].get_xdata()[0], holes[0].get_ydata()[0]) if holes else centre
+            assert np.hypot(x - near[0], y - near[1]) < 1, (name, x, y, near)
+    # the legend: each key drawn like the dots its words name
+    (legend,) = fig.legends
+    keys = list(zip(legend.get_texts(), legend.legend_handles, strict=True))
+    assert [t.get_text() for t, _h in keys] == ["electron in a bond", "free electron", "hole"]
+    (_t, bond), (_t2, free), (_t3, hole) = keys
+    assert hexed(bond.get_markerfacecolor()) == hexed(pal["text"])
+    assert hexed(free.get_markerfacecolor()) == hexed(pal["electron"])
+    assert free.get_markersize() > bond.get_markersize()
+    assert hole.get_markerfacecolor() == "none"
+    assert hexed(hole.get_markeredgecolor()) == hexed(pal["hole"])
+
+
 def test_lattice_figures_are_registered():
     from gf180tcad.explain import figures
 
