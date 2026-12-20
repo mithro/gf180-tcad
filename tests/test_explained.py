@@ -1602,6 +1602,21 @@ def test_regions_follow_the_committed_crossings():
         assert [a for a, _b in spans[1:]] == edges
         labels = [t.get_text() for t in ax.texts]
         assert labels == list(figures.REGIONS)
+        # the alt text: orange accumulation (holes), a grey dip in depletion, blue inversion
+        # (electrons); SPICE solid, the simulated stack dashed
+        import figure_looks as fl
+        import matplotlib.colors
+
+        lines = {ln.get_label(): ln for ln in ax.get_lines()}
+        pal = fl.palette(lines["SPICE, typical"], "text")
+        fl.look(lines["SPICE, typical"], "SPICE", color=pal["text"], ls="-")
+        fl.look(lines["simulated, fitted"], "simulated", color=pal["highlight"], ls="--")
+        shades = [p for p in sorted(ax.patches, key=lambda p: p.get_x()) if p.get_width() > 0]
+        for patch, colour in zip(shades, ("hole", "muted", "electron"), strict=True):
+            got = matplotlib.colors.to_hex(patch.get_facecolor())
+            assert got == matplotlib.colors.to_hex(pal[colour]), (palette, got, colour)
+        for t in ax.texts:
+            assert matplotlib.colors.to_hex(t.get_color()) == matplotlib.colors.to_hex(pal["text"])
 
 
 def test_regions_follow_an_edited_result_file(monkeypatch):
