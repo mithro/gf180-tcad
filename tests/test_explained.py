@@ -2551,6 +2551,49 @@ def test_corner_figures_are_registered_and_drawn():
                     assert [f.lower, f.upper] in drawn and [f.fitted] in drawn
     for palette in figures.PALETTES:
         _check_corner_crosscheck_looks(figures, palette)
+        _check_corner_crossing_looks(figures, palette)
+
+
+def _check_corner_crossing_looks(figures, palette):
+    """The alt text and caption of the corner-crossing figure: two panels, nfet above pfet, of
+    the depletion crossing shift (mV, simulated minus SPICE) against gate length on a log axis,
+    one line per fit: solid typical in the text colour, dashed ff and ss in colour, dotted fs and
+    dash-dotted sf in grey, every W = 10 µm gate drawn."""
+    import matplotlib.colors
+
+    from gf180tcad.devices import DEVICES
+
+    hexed = matplotlib.colors.to_hex
+    pal = figures.PALETTES[palette]
+    numbers = _numbers()
+    fig = figures.corner_crossing_figure(palette)
+    fig.canvas.draw()
+    top, bottom = fig.axes
+    assert top.get_window_extent().y0 > bottom.get_window_extent().y1  # nfet above pfet
+    assert figures.CORNER_MIXED_STYLE == {"fs": ":", "sf": "-."}
+    want_look = {figures.TYPICAL: ("text", "-"), "ff": ("electron", "--"), "ss": ("hole", "--"),
+                 "fs": ("muted", ":"), "sf": ("muted", "-.")}  # fmt: skip
+    for ax, device in zip((top, bottom), ("nfet_05v0", "pfet_05v0"), strict=True):
+        assert ax.get_title() == device
+        assert ax.get_xscale() == "log"
+        assert ax.get_ylabel() == "depletion crossing shift (mV)"
+        lines = {ln.get_label(): ln for ln in ax.get_lines()}
+        gaps = numbers.corner_crossing_gaps(device)
+        lengths = sorted(g.l_um for g in DEVICES[device].geometries if g.w_um == 10)
+        # the lines in the caption's order: typical, ff, ss, fs, sf
+        assert [ln.get_label() for ln in ax.get_lines()] == list(want_look), device
+        assert set(lines) == set(gaps) == set(want_look), (device, sorted(lines))
+        for corner, g in gaps.items():
+            ln = lines[corner]
+            colour, ls = want_look[corner]
+            assert hexed(ln.get_color()) == hexed(pal[colour]), (device, corner)
+            assert ln.get_linestyle() == ls, (device, corner)
+            # every W = 10 µm gate of the device, fitted and held out (the caption)
+            assert list(ln.get_xdata()) == lengths, (device, corner)
+            assert list(ln.get_ydata()) == [v * 1e3 for v in g.values()], (device, corner)
+    assert bottom.get_xlabel() == "gate length (µm)"
+    (legend,) = fig.legends
+    assert [t.get_text() for t in legend.get_texts()] == list(want_look)
 
 
 def _check_corner_crosscheck_looks(figures, palette):
