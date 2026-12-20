@@ -3287,13 +3287,23 @@ def test_junction_profile_draws_what_the_alt_text_says(palette):
     (junction,) = [ln for ln in ax.lines if ln.get_label().startswith("_")]
     assert list(junction.get_xdata()) == pytest.approx([c.xj_um, c.xj_um])
     assert hexed(junction.get_color()) == hexed(pal["text"])
-    assert [t.get_text() for t in ax.texts] == [" junction"]
-    # the donor curve falls from a high value at the surface through the acceptor line at
-    # the junction depth
-    y = lines[figures.PROFILE_LINES["gaussian"]].get_xdata()
-    n = np.asarray(c.sd_doping(y))
+    (word,) = ax.texts
+    assert word.get_text() == " junction" and word.get_position()[0] == pytest.approx(c.xj_um)
+    # the donor curve, as drawn, falls from a high value at the surface through the flat
+    # acceptor line, which spans the panel, at the junction depth
+    donor = lines[figures.PROFILE_LINES["gaussian"]]
+    y, n = donor.get_xdata(), np.asarray(donor.get_ydata())
+    assert list(n) == pytest.approx(list(c.sd_doping(y)))
     assert y[0] == 0 and n[0] == pytest.approx(c.n_sd_cm3) and np.all(np.diff(n) <= 0)
-    assert c.sd_doping(np.asarray([c.xj_um]))[0] == pytest.approx(c.n_body_cm3, rel=1e-6)
+    flat = lines[figures.PROFILE_LINES["body"]]
+    assert list(flat.get_xdata()) == [y[0], y[-1]] and set(flat.get_ydata()) == {c.n_body_cm3}
+    cross = np.interp(c.n_body_cm3, n[::-1], y[::-1])  # where the drawn curve meets the line
+    assert cross == pytest.approx(c.xj_um, rel=1e-3)
+    # the dashed step: flat at the peak to the junction depth, then dropping below the body
+    step = lines[figures.PROFILE_LINES["step"]]
+    assert list(step.get_xdata()) == pytest.approx([0.0, c.xj_um, c.xj_um])
+    sy = step.get_ydata()
+    assert sy[0] == sy[1] == pytest.approx(c.n_sd_cm3) and sy[2] < c.n_body_cm3
     # bottom: the donor curve electron, the body hole, the gate edge in the text colour
     (lateral,) = [ln for ln in ax_lat.lines if ln.get_gid() == "lateral"]
     fl.look(lateral, "lateral", color=pal["electron"], ls="-")
@@ -3304,12 +3314,22 @@ def test_junction_profile_draws_what_the_alt_text_says(palette):
     assert set(body.get_ydata()) == {c.n_body_cm3}
     assert list(edge.get_xdata()) == [0.0, 0.0]
     assert hexed(edge.get_color()) == hexed(pal["text"])
-    # the donor curve halves at the gate edge and falls through the acceptor line under it
-    x = lateral.get_xdata()
-    side = np.asarray(c.sd_doping(0.0, x))
-    assert c.sd_doping(0.0, np.asarray([0.0]))[0] == pytest.approx(side[0] / 2, rel=1e-3)
+    # the donor curve, as drawn, halves at the gate edge and falls through the acceptor line
+    # under the gate, inside the panel
+    x, side = lateral.get_xdata(), np.asarray(lateral.get_ydata())
+    assert list(side) == pytest.approx(list(c.sd_doping(0.0, x)))
+    at_edge = np.interp(0.0, x, side)
+    assert at_edge == pytest.approx(side[0] / 2, rel=1e-3)
     under = side[x > 0]
     assert under[0] > c.n_body_cm3 > under[-1]
+    lo_x, hi_x = ax_lat.get_xlim()
+    crossing = x[x > 0][np.argmax(under < c.n_body_cm3)]
+    assert lo_x <= x[0] < 0 < crossing <= x[-1] <= hi_x
+    # the words either side of the gate edge: the source on its left, "under the gate" right
+    words = {t.get_gid(): t for t in ax_lat.texts}
+    assert words["label-source"].get_text() == "source"
+    assert words["label-gate"].get_text() == "under the gate"
+    assert words["label-source"].get_position()[0] < 0 < words["label-gate"].get_position()[0]
     # the legend: each key drawn like its line
     (legend,) = fig.legends
     keys = list(zip(legend.get_texts(), legend.legend_handles, strict=True))
