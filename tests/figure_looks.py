@@ -14,13 +14,14 @@ def look(ln, gid: str, *, label=None, color=None, ls=None, marker=None, filled=N
     """Check a line's legend label, colour (any matplotlib colour), line style, marker and
     whether its marker is filled, each where given. ``gid`` only names the line in a failure.
 
-    A call that checks the look of a line with a legend entry (a label not starting with
-    ``_``) must also give its ``label``, so a line drawn right is drawn under the right words.
+    A call that checks the look of a line with a legend entry (a label that is not empty and
+    does not start with ``_``) must also give its ``label``, so a line drawn right is drawn under the right words.
     The second argument is not checked: a label passed there would check nothing (issue #324,
     the review of #343)."""
     styled = (color, ls, marker, filled) != (None, None, None, None)
     if label is None:
-        assert not styled or ln.get_label().startswith("_"), (
+        # no legend entry: an empty label, or one starting with "_" (matplotlib's _childN)
+        assert not styled or not ln.get_label() or ln.get_label().startswith("_"), (
             gid, "a legend line: pass label=", ln.get_label())  # fmt: skip
     else:
         assert ln.get_label() == label, (gid, ln.get_label(), label)
