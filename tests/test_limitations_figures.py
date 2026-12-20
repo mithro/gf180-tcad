@@ -1872,11 +1872,17 @@ def check_charon_newton(fig):
         else:
             assert not [ln for ln in zoom.get_lines() if ln.get_gid() == f"plateau {name}"]
     assert len(set(markers)) == len(markers)  # each solve has its own marker
-    # each curve's legend label is its row's name in every row panel, and names its device
+    # each curve's legend label is its row's name in every row panel: the caption's "device,
+    # lifetime, sweep tolerance and failed bias", built here from the record
     labels = [d(f"wrms {name}", wr_it).get_label() for name in stalled]
     short = {"nfet_05v0": "nfet", "pfet_05v0": "pfet"}
     for label, r in zip(labels, stalled.values(), strict=True):
-        assert short[r["device"]] in label, label
+        tau = f"τ {r['tau']} s" if r["tau"] else "project τ"
+        where = "equilibrium" if r["deck"] == "eq" else f"{r['failed_at_v']:g} V"
+        want = (
+            f"{short[r['device']]}, {tau}, {r['search_rel']:g}, {where.replace('-', chr(0x2212))}"
+        )
+        assert label == want, (label, want)
     for ax in (wr, res, cond):
         assert [t.get_text() for t in ax.get_yticklabels()] == labels
     d.hline("wrms limit", 1.0, wr_it, color=pal["text"], ls=":", label="the WRMS test's limit")
