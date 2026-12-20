@@ -693,6 +693,62 @@ def test_start_stack_labels_are_the_process_file():
 
 
 @pytest.mark.parametrize("palette", ["light", "dark"])
+def test_start_stack_draws_the_three_layers(palette):
+    """The alt text: three stacked layers, a muted gate on top, a thin shaded oxide and a tall
+    shaded body, each labelled with its material, thickness and doping; the caption: the nfet
+    at the start values, gate on top, the oxide and body shaded."""
+    from gf180tcad.explain import model
+
+    pal = cf.ef.PALETTES[palette]
+    hexed = matplotlib.colors.to_hex
+    fig = cf.start_stack_figure(palette)
+    (ax,) = fig.axes
+    dev = model.device("nfet_05v0", "start", scales=cf.ef.STYLE["scales"])
+    layers = cf.ef.stack_extents(dev)
+    assert [layer.part for layer, _a, _b in layers] == ["gate", "oxide", "body"]
+    # depth grows downwards: the gate is drawn on top
+    lo, hi = ax.get_ylim()
+    assert lo > hi
+    fills = ax.collections
+    assert len(fills) == 3
+    spans = []
+    for fill in fills:
+        (path,) = fill.get_paths()
+        ys = path.vertices[:, 1]
+        spans.append((min(ys), max(ys)))
+    assert spans == sorted(spans)  # gate, oxide, body from the top down
+    for (lo_y, hi_y), (_layer, a, b) in zip(spans, layers, strict=True):
+        assert (lo_y, hi_y) == pytest.approx((a, b))
+    heights = [hi_y - lo_y for lo_y, hi_y in spans]
+    assert heights[1] < heights[2]  # a thin oxide and a tall body
+    # the gate muted; the oxide and the (p-type) body shaded, the body in the hole colour
+    assert hexed(fills[0].get_facecolor()[0][:3]) == hexed(pal.get("muted_gate", pal["muted"]))
+    assert fills[0].get_alpha() == cf.ef.STYLE["band_alpha"]["muted"]
+    assert hexed(fills[1].get_facecolor()[0][:3]) == hexed(
+        pal.get("highlight_oxide", pal["highlight"])
+    )
+    assert hexed(fills[2].get_facecolor()[0][:3]) == hexed(pal["hole"])
+    for fill in fills[1:]:
+        assert fill.get_alpha() == cf.ef.STYLE["band_alpha"]["highlight"]
+    assert cf.ef.STYLE["band_alpha"]["highlight"] > cf.ef.STYLE["band_alpha"]["muted"]
+    # each layer outlined in the text colour
+    assert len(ax.get_lines()) == 3
+    for ln in ax.get_lines():
+        fl.look(ln, "outline", color=pal["text"], ls="-")
+    # each label beside its layer's middle, naming its material, thickness and doping; the
+    # shaded layers' labels bold
+    texts = sorted(ax.texts, key=lambda t: t.get_position()[1])
+    words = [t.get_text().replace("\xa0", " ") for t in texts]
+    assert words[0].startswith("gate: poly-silicon, ") and words[0].endswith(" donors")
+    assert words[1].startswith("gate oxide: silicon dioxide, ") and words[1].endswith(" nm")
+    assert words[2].startswith("body: silicon, ") and words[2].endswith(" acceptors")
+    for t, (_layer, a, b), bold in zip(texts, layers, (False, True, True), strict=True):
+        assert t.get_position()[1] == pytest.approx((a + b) / 2)
+        assert (t.get_fontweight() == "bold") == bold, t.get_text()
+    assert ax.get_title() == model.exaggeration(dev.scales)
+
+
+@pytest.mark.parametrize("palette", ["light", "dark"])
 def test_process_cell_marks_the_channel_and_the_doping(palette):
     """The arrow points at the body's surface under the gate, and each doped part's label gives
     its type and doping from the cell model; the cell is drawn at the scales of the parts-cell
