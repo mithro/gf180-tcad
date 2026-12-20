@@ -697,6 +697,8 @@ def test_start_stack_draws_the_three_layers(palette):
     """The alt text: three stacked layers, a muted gate on top, a thin shaded oxide and a tall
     shaded body, each labelled with its material, thickness and doping; the caption: the nfet
     at the start values, gate on top, the oxide and body shaded."""
+    import tomllib
+
     from gf180tcad.explain import model
 
     pal = cf.ef.PALETTES[palette]
@@ -704,8 +706,19 @@ def test_start_stack_draws_the_three_layers(palette):
     fig = cf.start_stack_figure(palette)
     (ax,) = fig.axes
     dev = model.device("nfet_05v0", "start", scales=cf.ef.STYLE["scales"])
-    layers = cf.ef.stack_extents(dev)
-    assert [layer.part for layer, _a, _b in layers] == ["gate", "oxide", "body"]
+    # the expected drawing, built here rather than read from the drawing code: the model's
+    # layers, the oxide and the body doping at the process file's start values, the oxide
+    # drawn at its scale factor, the silicon surface at 0 and depth growing downwards
+    toml = tomllib.loads((REPO_ROOT / "data/process/nfet_05v0.toml").read_text("utf-8"))
+    gate, oxide, body = dev.layers
+    assert [ly.part for ly in dev.layers] == ["gate", "oxide", "body"]
+    assert oxide.thickness_um == pytest.approx(toml["param"]["t_ox_eff_nm"]["value"] * 1e-3)
+    assert body.doping_cm3 == toml["param"]["n_ch_cm3"]["value"]
+    scale = cf.ef.STYLE["scales"]["oxide"]
+    assert scale == 5.0 and model.exaggeration(dev.scales).startswith("Oxide thickness ×5")
+    t_ox = oxide.thickness_um * scale
+    layers = [(gate, -t_ox - gate.thickness_um, -t_ox), (oxide, -t_ox, 0.0),
+              (body, 0.0, body.thickness_um)]  # fmt: skip
     # depth grows downwards: the gate is drawn on top
     lo, hi = ax.get_ylim()
     assert lo > hi
@@ -717,10 +730,14 @@ def test_start_stack_draws_the_three_layers(palette):
         ys = path.vertices[:, 1]
         spans.append((min(ys), max(ys)))
     assert spans == sorted(spans)  # gate, oxide, body from the top down
-    for (lo_y, hi_y), (_layer, a, b) in zip(spans, layers, strict=True):
+    width = cf.ef.STYLE["stack_width"]
+    for fill, (lo_y, hi_y), (_layer, a, b) in zip(fills, spans, layers, strict=True):
         assert (lo_y, hi_y) == pytest.approx((a, b))
+        (path,) = fill.get_paths()
+        xs = path.vertices[:, 0]
+        assert (min(xs), max(xs)) == pytest.approx((0, width))  # the stack's full width
     heights = [hi_y - lo_y for lo_y, hi_y in spans]
-    assert heights[1] < heights[2]  # a thin oxide and a tall body
+    assert heights[1] < min(heights[0], heights[2])  # the thinnest layer: a thin oxide
     # the gate muted; the oxide and the (p-type) body shaded, the body in the hole colour
     assert hexed(fills[0].get_facecolor()[0][:3]) == hexed(pal.get("muted_gate", pal["muted"]))
     assert fills[0].get_alpha() == cf.ef.STYLE["band_alpha"]["muted"]
@@ -733,17 +750,24 @@ def test_start_stack_draws_the_three_layers(palette):
     assert cf.ef.STYLE["band_alpha"]["highlight"] > cf.ef.STYLE["band_alpha"]["muted"]
     # each layer outlined in the text colour
     assert len(ax.get_lines()) == 3
-    for ln in ax.get_lines():
-        fl.look(ln, "outline", color=pal["text"], ls="-")
+    for ln, (layer, a, b) in zip(ax.get_lines(), layers, strict=True):
+        fl.look(ln, f"{layer.part} outline", color=pal["text"], ls="-")
+        assert list(ln.get_xdata()) == pytest.approx([0, width, width, 0, 0]), layer.part
+        assert list(ln.get_ydata()) == pytest.approx([a, a, b, b, a]), layer.part
     # each label beside its layer's middle, naming its material, thickness and doping; the
     # shaded layers' labels bold
     texts = sorted(ax.texts, key=lambda t: t.get_position()[1])
     words = [t.get_text().replace("\xa0", " ") for t in texts]
-    assert words[0].startswith("gate: poly-silicon, ") and words[0].endswith(" donors")
-    assert words[1].startswith("gate oxide: silicon dioxide, ") and words[1].endswith(" nm")
-    assert words[2].startswith("body: silicon, ") and words[2].endswith(" acceptors")
+    assert words == [
+        "gate: poly-silicon, 0.2 µm\n1 × 10²⁰ cm⁻³ donors",
+        "gate oxide: silicon dioxide, 15.2 nm",
+        "body: silicon, 1 µm\n1.7 × 10¹⁷ cm⁻³ acceptors",
+    ], words
+    assert (gate.thickness_um, gate.doping_cm3, body.thickness_um) == (0.2, 1e20, 1.0)
     for t, (_layer, a, b), bold in zip(texts, layers, (False, True, True), strict=True):
-        assert t.get_position()[1] == pytest.approx((a + b) / 2)
+        x, y = t.get_position()
+        assert y == pytest.approx((a + b) / 2)
+        assert width < x < ax.get_xlim()[1]  # beside the stack, inside the axes
         assert (t.get_fontweight() == "bold") == bold, t.get_text()
     assert ax.get_title() == model.exaggeration(dev.scales)
 
