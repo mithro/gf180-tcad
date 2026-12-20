@@ -29,7 +29,7 @@ uv run --locked python experiments/depletion-shift/run.py \
 uv run --locked python experiments/depletion-shift/record.py \
     ~/.cache/gf180-tcad/depletion-shift pfet_05v0 w10p0_l0p70 results/depletion-shift/pfet_05v0-w10p0_l0p70.json
 uv run --locked python experiments/depletion-shift/run.py \
-    ~/.cache/gf180-tcad/depletion-shift nfet_05v0 w10p0_l0p70 nosd+nobias nobias committed
+    ~/.cache/gf180-tcad/depletion-shift nfet_05v0 w10p0_l0p70 nosd+nobias nobias committed float
 uv run --locked python experiments/depletion-shift/record.py \
     ~/.cache/gf180-tcad/depletion-shift nfet_05v0 w10p0_l0p70 results/depletion-shift/nfet_05v0-w10p0_l0p70.json
 make manifest
