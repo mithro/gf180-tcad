@@ -70,6 +70,13 @@ STYLE = {
     "channel_tip": 0.15,
     "channel_text": 4,
     "body_doping_drop": 1.5,
+    # Inside the source and drain: the name and the doping, as fractions of the part's depth
+    # from the surface, and the doping's type size (pt); the gate's doping and name inside the
+    # gate, in label gaps either side of its middle.
+    "sd_name_at": 0.27,
+    "sd_doping_at": 0.73,
+    "sd_doping_pt": 8.5,
+    "gate_line_step": 0.9,
     # The base of the decades of a log axis.
     "decade": 10,
     # The six-panel C-V grids: at most this many capacitance ticks per panel.
@@ -177,13 +184,24 @@ def process_cell_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
         return f"{_DOPED[dopant]}, {ef._short(n, 'cm⁻³', digits)}"
 
     with matplotlib.rc_context(ef.palette_rc(palette)):
+        # Each of the shallow source and drain holds its doping under its name, in a smaller
+        # type, so no n-type words sit on the p-type body or under the gate.
         for side in ("source", "drain"):
             box = ext[side]
-            ax.text((box.x0 + box.x1) / 2, box.y1 + gap, doping(c.sd_dopant, c.n_sd_cm3),
-                    ha="center", va="top", gid=f"doping {side}")  # fmt: skip
+            (name,) = [t for t in ax.texts if t.get_text() == side]
+            name.set_y(box.y0 + (box.y1 - box.y0) * STYLE["sd_name_at"])
+            ax.text((box.x0 + box.x1) / 2, box.y0 + (box.y1 - box.y0) * STYLE["sd_doping_at"],
+                    doping(c.sd_dopant, c.n_sd_cm3), ha="center", va="center",
+                    fontsize=STYLE["sd_doping_pt"], gid=f"doping {side}")  # fmt: skip
+        # The gate's doping inside the gate, under its name.
         gate = ext["gate"]
-        ax.text(gate.x0 - gap, (gate.y0 + gate.y1) / 2, doping(c.sd_dopant, c.n_gate_cm3),
-                ha="right", va="center", gid="doping gate")  # fmt: skip
+        mid = (gate.y0 + gate.y1) / 2
+        step = gap * STYLE["gate_line_step"]
+        (name,) = [t for t in ax.texts if t.get_text() == "gate"]
+        name.set_y(mid - step)
+        ax.text((gate.x0 + gate.x1) / 2, mid + step, doping(c.sd_dopant, c.n_gate_cm3),
+                ha="center", va="center", gid="doping gate")  # fmt: skip
+
         body = ext["body"]
         ax.text(0.0, (ext["source"].y1 + body.y1) / 2 + gap * STYLE["body_doping_drop"],
                 doping(c.body_dopant, c.n_body_cm3), ha="center", va="top",

@@ -803,73 +803,116 @@ def test_process_cell_marks_the_channel_and_the_doping(palette):
 @pytest.mark.parametrize("palette", ["light", "dark"])
 def test_process_cell_draws_the_parts_in_place(palette):
     """The alt text: a cross-section of the transistor, the gate on a thin oxide, the source
-    left, the drain right, the body below, each with its doping; the caption: the nfet's
-    w10p0_l0p70 cell cut along the gate's length, each doped part labelled with its type and
-    doping. Each part's extent is built here from the cell model's sizes (the oxide at its
-    scale factor, the poly longer than the gate by its bias at each end, the silicon surface at
-    0 and depth growing downwards), not read from the drawing code."""
+    left, the drain right, the body below, each with its doping, an arrow marking the channel;
+    the caption: the nfet's w10p0_l0p70 cell cut along the gate's length, one process
+    description setting each part's doping, the oxide and the contacts, each doped part
+    labelled with its type and doping. Each part's extent is built here from the cell model's
+    sizes (the oxide at its scale factor, the poly longer than the drawn L by its bias at each
+    end, the silicon surface at 0 and depth growing downwards), not read from the drawing
+    code."""
     from gf180tcad.explain import figures as ef
 
     pal = ef.PALETTES[palette]
     hexed = matplotlib.colors.to_hex
     c = cf.process_cell_model()
-    assert (c.name, c.geometry, c.polarity) == ("nfet_05v0", "w10p0_l0p70", "n")
+    assert (c.name, c.geometry, c.polarity, c.l_um) == ("nfet_05v0", "w10p0_l0p70", "n", 0.7)
+    assert c.scales == {"oxide": 5.0}  # the title's "Oxide thickness ×5"
     fig = cf.process_cell_figure(palette)
     (ax,) = fig.axes
+    assert ax.get_title().startswith("Oxide thickness ×5")
     lo, hi = ax.get_ylim()
     assert lo > hi  # depth grows downwards: the gate on top, the body below
     half = c.l_um / 2 + c.poly_bias_um
     t_ox = c.t_ox_um * c.scales["oxide"]
-    want = {  # part: (x0, x1, y0, y1, fill colour)
+    want = {  # part: (x0, x1, y0, y1, fill colour), in drawing order
         "body": (-half - c.source_um, half + c.drain_um, 0.0, c.body_um, pal["hole"]),
         "source": (-half - c.source_um, -half, 0.0, c.xj_um, pal["electron"]),
         "drain": (half, half + c.drain_um, 0.0, c.xj_um, pal["electron"]),
         "oxide": (-half, half, -t_ox, 0.0, pal["highlight_oxide"]),
         "gate": (-half, half, -t_ox - c.poly_um, -t_ox, pal["electron"]),
     }
-    boxes = {}
-    for coll in ax.collections:
-        v = coll.get_paths()[0].vertices
-        box = tuple(round(float(x), 9) for x in (v[:, 0].min(), v[:, 0].max(),
-                                                 v[:, 1].min(), v[:, 1].max()))  # fmt: skip
-        boxes.setdefault(box, []).append(hexed(coll.get_facecolor()[0][:3]))
-    for part, (x0, x1, y0, y1, colour) in want.items():
-        key = tuple(round(v, 9) for v in (x0, x1, y0, y1))
-        assert key in boxes, (part, key, sorted(boxes))
-        assert hexed(colour) in boxes[key], (part, boxes[key])
+
+    def box_of(artist_xy):
+        xs, ys = artist_xy
+        return tuple(round(float(v), 9) for v in (min(xs), max(xs), min(ys), max(ys)))
+
+    def key(part):
+        return tuple(round(v, 9) for v in want[part][:4])
+
+    # each part filled in its doping colour over an opaque background, in drawing order, then
+    # the four contacts in the text colour: on the gate, under the body, on the drain and source
+    colls = ax.collections
+    assert len(colls) == 2 * len(want) + 4
+    for n, part in enumerate(want):
+        bg, fill = colls[2 * n], colls[2 * n + 1]
+        for co in (bg, fill):
+            v = co.get_paths()[0].vertices
+            assert box_of((v[:, 0], v[:, 1])) == key(part), part
+        assert hexed(bg.get_facecolor()[0][:3]) == hexed(pal["background"]), part
+        assert hexed(fill.get_facecolor()[0][:3]) == hexed(want[part][4]), part
+        assert fill.get_alpha() == ef.STYLE["cell_alpha"] > 0.5, part
+    contacts = [box_of((co.get_paths()[0].vertices[:, 0], co.get_paths()[0].vertices[:, 1]))
+                for co in colls[2 * len(want):]]  # fmt: skip
+    for co in colls[2 * len(want) :]:
+        assert hexed(co.get_facecolor()[0][:3]) == hexed(pal["text"])
+    gx0, gx1, gy0, _gy1 = key("gate")
+    bx0, bx1, _by0, by1 = key("body")
+    assert contacts[0][:2] == (gx0, gx1) and contacts[0][3] == gy0  # on top of the gate
+    assert contacts[1][:2] == (bx0, bx1) and contacts[1][2] == by1  # under the body
+    for contact, part in zip(contacts[2:], ("drain", "source"), strict=True):
+        x0, x1, y0, _y1 = key(part)
+        assert x0 < contact[0] < contact[1] < x1 and contact[3] == y0, part  # on the part
+    # each part outlined in the text colour
+    outlines = {box_of(ln.get_data()) for ln in ax.get_lines()}
+    assert outlines == {key(part) for part in want}
+    for ln in ax.get_lines():
+        fl.look(ln, "outline", color=pal["text"], ls="-")
     # the source left of the gate, the drain right, the oxide thin under the gate
     assert want["source"][1] <= want["gate"][0] and want["gate"][1] <= want["drain"][0]
     assert want["oxide"][3] - want["oxide"][2] < want["gate"][3] - want["gate"][2]
-    # each part's name inside it, and its doping beside it: inside the body; just under the
-    # short source and drain, within their width; left of the gate, at its height
-    texts = [(t.get_text(), t.get_gid(), t.get_position()) for t in ax.texts]
+    # each doped part's name and its type and doping drawn inside it (rendered extents), so no
+    # label of one doping sits on another; the body's clear of the source and drain
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    inv = ax.transData.inverted()
 
-    def at(gid=None, text=None):
-        (pos,) = [
-            p for t, g, p in texts if (gid is None or g == gid) and (text is None or t == text)
-        ]
-        return pos
+    def drawn(text):
+        b = text.get_window_extent(renderer).transformed(inv)
+        return min(b.x0, b.x1), max(b.x0, b.x1), min(b.y0, b.y1), max(b.y0, b.y1)
 
-    for part in ("source", "drain", "body", "gate"):
-        x0, x1, y0, y1, _c = want[part]
-        x, y = at(text=part)
-        assert x0 <= x <= x1 and y0 <= y <= y1, (part, (x, y), (x0, x1, y0, y1))
-    x0, x1, y0, y1, _c = want["body"]
-    x, y = at(gid="doping body")
-    assert x0 <= x <= x1 and y0 <= y <= y1
-    for part in ("source", "drain"):
-        x0, x1, _y0, y1, _c = want[part]
-        x, y = at(gid=f"doping {part}")
-        assert x0 <= x <= x1 and y1 < y < y1 + c.xj_um, (part, (x, y))
-    x0, _x1, y0, y1, _c = want["gate"]
-    x, y = at(gid="doping gate")
-    assert x < x0 and y0 <= y <= y1, (x, y)
-    # the arrow names the channel at the body's surface under the gate (its tip is checked
-    # above), its words below the tip
-    (arrow,) = [t for t in ax.texts if t.get_gid() == "channel"]
+    def inside(text, part):
+        x0, x1, y0, y1 = drawn(text)
+        p0, p1, q0, q1 = want[part][:4]
+        return p0 <= x0 and x1 <= p1 and q0 <= y0 and y1 <= q1
+
+    by_gid = {t.get_gid(): t for t in ax.texts if t.get_gid()}
+    names = {t.get_text(): t for t in ax.texts}
+    for part in ("source", "drain", "gate", "body"):
+        assert inside(names[part], part), (part, drawn(names[part]))
+        assert inside(by_gid[f"doping {part}"], part), (part, drawn(by_gid[f"doping {part}"]))
+    for label in (names["body"], by_gid["doping body"]):
+        assert drawn(label)[2] > c.xj_um  # below the source and drain
+    # the oxide's label beside it, its leader ending on the oxide's right edge at mid-height
+    (oxide,) = [t for t in ax.texts if t.get_text() == "gate oxide"]
+    assert oxide.xy == pytest.approx((half, -t_ox / 2))
+    assert drawn(oxide)[0] > half and drawn(oxide)[3] < 0  # right of the gate, above the surface
+    # the "contact" words above the source and drain contacts
+    for contact in contacts[2:]:
+        (word,) = [t for t in ax.texts if t.get_text() == "contact"
+                   and contact[0] <= t.get_position()[0] <= contact[1]]  # fmt: skip
+        assert drawn(word)[3] <= contact[2]
+    # the arrow: drawn with a head, in the highlight colour, its words in that colour
+    arrow = by_gid["channel"]
+    assert arrow.arrow_patch is not None
+    assert type(arrow.arrow_patch.get_arrowstyle()).__name__ == "CurveB"  # "->"
+    assert hexed(arrow.arrow_patch.get_edgecolor()[:3]) == hexed(pal["highlight"])
+    assert hexed(arrow.get_color()) == hexed(pal["highlight"])
     assert arrow.xyann[1] > arrow.xy[1] and -half < arrow.xyann[0] < half
-    (oxide_label,) = [pos for text, _g, pos in texts if text == "gate oxide"]
-    assert oxide_label[0] > half  # beside the thin oxide, which has no room inside
+    # every word inside the figure
+    w, h = fig.bbox.width, fig.bbox.height
+    for t in ax.texts:
+        b = t.get_window_extent(renderer)
+        assert 0 <= b.x0 and b.x1 <= w and 0 <= b.y0 and b.y1 <= h, t.get_text()
 
 
 def _fill_box(collection) -> tuple[float, float, float, float]:
