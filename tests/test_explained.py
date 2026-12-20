@@ -1706,6 +1706,22 @@ def test_band_regimes_draw_the_idealised_bending():
         assert list(top - mid) == pytest.approx([half] * len(mid))
     # Inversion: the surface is as n-type as the body is p-type.
     assert axes[-1].get_lines()[1].get_data()[1][0] == pytest.approx(-psi_b)
+    # the alt text: four panels in this order; flat bands in accumulation and at flat band,
+    # bands bending down near the surface in depletion and further in inversion, read from the
+    # drawn middle of the gap
+    assert [ax.get_title() for ax in axes] == [
+        "accumulation",
+        "flat band",
+        "depletion",
+        "inversion",
+    ]
+    drop = []
+    for ax in axes:
+        (mid,) = [ln for ln in ax.get_lines() if ln.get_label() == "middle of the gap"]
+        y = mid.get_ydata()
+        drop.append(y[-1] - y[0])  # how far the surface lies below the bulk
+    assert drop[0] == pytest.approx(0, abs=1e-12) and drop[1] == pytest.approx(0, abs=1e-12)
+    assert 0 < drop[2] < drop[3], drop
 
 
 def test_band_regimes_sheets_stand_apart_from_the_band_edges():
