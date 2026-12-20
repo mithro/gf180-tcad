@@ -572,7 +572,7 @@ def test_cgg_split_draws_the_bookkeeping(palette):
     keys = list(zip(legend.get_texts(), legend.legend_handles, strict=True))
     assert [t.get_text() for t, _h in keys] == [v[2] for v in looks.values()]
     for (text, handle), (colour, ls, label) in zip(keys, looks.values(), strict=True):
-        fl.look(handle, text.get_text(), color=pal[colour], ls=ls)
+        fl.look(handle, text.get_text(), label=label, color=pal[colour], ls=ls)
     i_vals, p_vals = list(intr.values()), list(par.values())
     ends = (intr[min(u)], intr[max(u)])
     assert min(i_vals) < min(ends) / 2  # the intrinsic part's deep dip
