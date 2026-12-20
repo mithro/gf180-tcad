@@ -52,11 +52,16 @@ def _at(commit: str, path: str) -> bytes:
 
 #: split.py's variants (run.py's SPLITS); every other variant ran variant.py.
 SPLITS = ("float", "contacts")
+#: doping.py's variants (run.py's DOPING).
+DOPING = ("peak-half", "peak-double", "depth-shallow", "depth-deep", "reach-half", "reach-double")
 
 
 def script(variant: str) -> str:
-    """The experiment script ``variant`` ran: split.py for a split, else variant.py."""
-    return "split.py" if variant in SPLITS else "variant.py"
+    """The experiment script ``variant`` ran: split.py for a split, doping.py for a doping
+    change, else variant.py."""
+    if variant in SPLITS:
+        return "split.py"
+    return "doping.py" if variant in DOPING else "variant.py"
 
 
 def pins_at(commit: str, variant: str) -> dict:

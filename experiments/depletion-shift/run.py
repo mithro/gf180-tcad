@@ -21,12 +21,16 @@ from gf180tcad.tcad.__main__ import JOB_CPUS, JOB_MEM_2D, job_image
 
 #: split.py's variants (they run split.py; every other name runs variant.py).
 SPLITS = ("float", "contacts")  # record.SPLITS
+#: doping.py's variants (record.DOPING).
+DOPING = ("peak-half", "peak-double", "depth-shallow", "depth-deep", "reach-half", "reach-double")
 
 
 def script(variant: str) -> str:
-    """The experiment script ``variant`` runs: split.py for one of :data:`SPLITS`, else
-    variant.py."""
-    return "split.py" if variant in SPLITS else "variant.py"
+    """The experiment script ``variant`` runs: split.py for one of :data:`SPLITS`, doping.py
+    for one of :data:`DOPING`, else variant.py."""
+    if variant in SPLITS:
+        return "split.py"
+    return "doping.py" if variant in DOPING else "variant.py"
 
 
 def main(workdir: Path, device: str, gid: str, variants: list[str]) -> int:

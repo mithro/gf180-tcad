@@ -80,12 +80,18 @@ def test_record_holds_every_variant(device, gid):
     assert (rec["device"], rec["gid"]) == (device, gid)
     variants = _module("variant").VARIANTS
     splits = _module("split").SPLITS
+    doping = _module("doping").DOPING
     assert tuple(splits) == _module("record").SPLITS == _module("run").SPLITS
+    assert tuple(doping) == _module("record").DOPING == _module("run").DOPING
     assert sorted(rec["variants"]) == sorted(CELL_VARIANTS[(device, gid)])
-    assert set(rec["variants"]) <= {*variants, *splits}
+    assert set(rec["variants"]) <= {*variants, *splits, *doping}
     for name, v in rec["variants"].items():
         assert v["pins"]["variant"] == name
-        if name in splits:
+        if name in doping:
+            prop, factor = doping[name]
+            assert (v["doping_change"]["property"], v["doping_change"]["factor"]) == (prop, factor)
+            assert v["sd_doping"] and v["sd_contacts"] and not v["with_bias"], name
+        elif name in splits:
             assert (v["sd_doping"], v["sd_contacts"]) == splits[name], name
             assert not v["with_bias"] and v["with_sd"], name
         else:
@@ -95,10 +101,48 @@ def test_record_holds_every_variant(device, gid):
 
 def test_run_picks_each_variants_script():
     run, record = _module("run"), _module("record")
-    for name in [*_module("variant").VARIANTS, *_module("split").SPLITS]:
+    doping = _module("doping").DOPING
+    for name in [*_module("variant").VARIANTS, *_module("split").SPLITS, *doping]:
         assert run.script(name) == record.script(name)
     assert run.script("float") == run.script("contacts") == "split.py"
     assert run.script("nobias") == "variant.py"
+    assert {run.script(name) for name in doping} == {"doping.py"}
+
+
+def test_doping_variants_change_one_property():
+    """Each doping variant changes one property of the source/drain profile by its factor and
+    keeps the other two: the peak (stack.build's override), the junction depth (a copy of the
+    process description, the file untouched) or the lateral straggle ratio (the stack
+    module's constant); the vertical straggle follows the peak and the depth."""
+    from gf180tcad.tcad import stack as st
+    from gf180tcad.tcad.__main__ import load_params
+
+    doping = _module("doping")
+    assert doping.DOPING == {
+        "peak-half": ("sd_peak_cm3", 0.5), "peak-double": ("sd_peak_cm3", 2.0),
+        "depth-shallow": ("xj_um", 0.75), "depth-deep": ("xj_um", 1.25),
+        "reach-half": ("lateral_straggle_ratio", 0.5),
+        "reach-double": ("lateral_straggle_ratio", 2.0),
+    }  # fmt: skip
+    proc, _sha = load_params("nfet_05v0", "calibrated")
+    base = proc.values()
+    ratio0 = st.LATERAL_STRAGGLE_RATIO
+    for name, (prop, factor) in doping.DOPING.items():
+        new, ratio, peak, value = doping.changed(proc, name)
+        got = {"sd_peak_cm3": peak, "xj_um": new.values()["xj_um"],
+               "lateral_straggle_ratio": ratio}  # fmt: skip
+        want = {"sd_peak_cm3": base["sd_peak_cm3"], "xj_um": base["xj_um"],
+                "lateral_straggle_ratio": ratio0}  # fmt: skip
+        want[prop] *= factor
+        assert got == pytest.approx(want), name
+        assert value == pytest.approx(want[prop]), name
+        # everything else in the process description is unchanged
+        rest = {k: v for k, v in new.values().items() if k != "xj_um"}
+        assert rest == {k: v for k, v in base.items() if k != "xj_um"}, name
+        assert st.sd_straggle_um(new, peak) == pytest.approx(
+            want["xj_um"] / math.sqrt(2 * math.log(want["sd_peak_cm3"] / base["n_ch_cm3"]))
+        ), name
+    assert proc.values() == base and st.LATERAL_STRAGGLE_RATIO == ratio0  # nothing changed
 
 
 def test_page_keys_name_the_right_variants():

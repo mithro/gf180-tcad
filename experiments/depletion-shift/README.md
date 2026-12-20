@@ -10,10 +10,15 @@ job does. Four variants remove the fitted poly length bias, the source and drain
 Two splits at the drawn poly length keep one part of the source and drain. The `float` split keeps
 the doping without the contacts, and `contacts` keeps the contacts without the doping.
 
+Six doping changes at the drawn poly length keep both parts and change one property of the
+source/drain profile. The peak is halved or doubled, the junction depth taken to ¾ or 1¼, or the
+lateral straggle, how far the doping reaches under the gate, halved or doubled.
+
 | File | What it is |
 |---|---|
 | [`variant.py`](variant.py) | One variant's cross-section and QS sweep. It runs inside the sandbox. Its docstring lists the variants. |
 | [`split.py`](split.py) | One split's cross-section and QS sweep. It runs inside the sandbox. Its docstring lists the splits. |
+| [`doping.py`](doping.py) | One doping change's cross-section and QS sweep. It runs inside the sandbox. Its docstring lists the changes. |
 | [`run.py`](run.py) | Runs variants one after the other through [`tools/sandbox-run`](../../tools/sandbox-run) (16 GiB, one CPU). It refuses uncommitted changes and writes each run's pins. |
 | [`record.py`](record.py) | Writes one cell's record: each variant's crossings and their shifts from the SPICE TT curve, from the validation's own comparison. |
 
