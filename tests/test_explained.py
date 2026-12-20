@@ -1706,12 +1706,29 @@ def test_band_regimes_sheets_stand_apart_from_the_band_edges():
     """The carrier sheets (holes in accumulation, electrons in inversion) are circles edged in the
     text colour beyond their band edge, so at 400 px the accumulation panel differs from the
     flat-band panel, whose bands are the same."""
-    from gf180tcad.explain import figures
+    import matplotlib.colors
 
+    from gf180tcad.explain import figures, idealised
+
+    numbers = _numbers()
+    na = numbers.value("n_ch_nfet_cal")
+    consts = (numbers.value("eps_si_tcad"), numbers.value("eps0_tcad"), numbers.value("q_tcad"))
+    psi_b = idealised.bulk_potential(na, numbers.value("n_i_tcad"), numbers.value("vt_tcad"))
     for palette in figures.PALETTES:
         pal = figures.PALETTES[palette]
         axes = figures.band_regimes_figure(palette).axes
-        for ax in axes:
+        for ax, k in zip(axes, figures.REGIMES.values(), strict=True):
+            # the depleted depth: one muted span from the oxide to the depletion depth, labelled
+            # "no free carriers", only where the surface bends down (depletion and inversion)
+            spans = [p for p in ax.patches if p.get_label() == "no free carriers"]
+            assert len(spans) == (1 if k > 0 else 0), ax.get_title()
+            assert len(ax.patches) == len(spans), ax.get_title()
+            for span in spans:
+                got = matplotlib.colors.to_hex(span.get_facecolor())
+                assert got == matplotlib.colors.to_hex(pal["muted"]), got
+                w = idealised.depletion_depth(k * psi_b, na, *consts) * figures.UNITS["um_per_cm"]
+                assert span.get_x() == pytest.approx(0)
+                assert span.get_width() == pytest.approx(w), ax.get_title()
             lines = {ln.get_label(): ln for ln in ax.get_lines()}
             sheets = [lab for lab in lines if lab.endswith("at the surface")]
             want = {"accumulation": ["holes at the surface"],
@@ -1726,6 +1743,17 @@ def test_band_regimes_sheets_stand_apart_from_the_band_edges():
                 e0 = edge.get_ydata()[0]
                 gap = sheet.get_ydata() - e0
                 assert all(gap < 0) if lab.startswith("holes") else all(gap > 0)
+                # each sheet filled in its carrier's colour, as its band edge is drawn
+                carrier = "hole" if lab.startswith("holes") else "electron"
+                assert sheet.get_markerfacecolor() == pal[carrier], lab
+            # the band edges solid in their carrier's colour, the middle of the gap dotted, the
+            # Fermi level dashed
+            import figure_looks as fl
+
+            looks = {"conduction band edge": ("electron", "-"), "middle of the gap": ("intrinsic", ":"),
+                     "valence band edge": ("hole", "-"), "Fermi level": ("highlight", "--")}  # fmt: skip
+            for label, (colour, ls) in looks.items():
+                fl.look(lines[label], label, color=pal[colour], ls=ls)
 
 
 def test_regions_figures_are_registered():
@@ -1913,6 +1941,9 @@ def _check_cv_parts_labels(figures, numbers, palette):
     assert figures.CV_PARTS == {"accumulation": "oxide thickness", "dip": "body doping",
                                 "inversion": "oxide thickness\nand gate doping",
                                 "position": "voltage shift"}  # fmt: skip
+    # the flat-end and dip labels each point at the curve with a leader line
+    for part in ("accumulation", "inversion", "dip"):
+        assert texts[figures.CV_PARTS[part]].arrow_patch is not None, part
     # every leader line and the shift arrow in the text colour
     text = matplotlib.colors.to_hex(figures.PALETTES[palette]["text"])
     for t in ax.texts:
