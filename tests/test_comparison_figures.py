@@ -589,6 +589,39 @@ def test_geometry_markers_are_the_roles(palette):
             got = sorted(zip(line.get_xdata(), line.get_ydata(), strict=True))
             want = sorted((g.l_um, g.w_um) for g in dev.geometries if g.role == role)
             assert got == want
+    # the alt text: two panels, nfet above pfet, of W against L; filled circles for the
+    # calibration geometries, open for the held-out ones, each in its device's carrier colour
+    pal = cf.ef.PALETTES[palette]
+    hexed = matplotlib.colors.to_hex
+    fig.canvas.draw()
+    top, bottom = fig.axes
+    assert top.get_window_extent().y0 > bottom.get_window_extent().y1
+    carrier = {"nfet_05v0": "electron", "pfet_05v0": "hole"}
+    words = {"calibration": "calibration", "validation": "held out"}
+    for ax, (device, short) in zip((top, bottom), (("nfet_05v0", "nfet"), ("pfet_05v0", "pfet")),
+                                   strict=True):  # fmt: skip
+        assert ax.get_title() == short
+        assert ax.get_xscale() == "log"
+        assert (ax.get_xlabel(), ax.get_ylabel()) == ("L (µm)", "W (µm)")
+        colour = pal[carrier[device]]
+        assert len(ax.get_lines()) == 2
+        for role, label in words.items():
+            line = _artist(fig, f"{device} {role}")
+            assert line.axes is ax, (device, role)
+            fl.look(line, f"{device} {role}", label=label, marker="o", ls="None",
+                    filled=role == "calibration")  # fmt: skip
+            # the markers are coloured by their edge and, when filled, their face
+            assert hexed(line.get_markeredgecolor()) == hexed(colour), (device, role)
+            if role == "calibration":
+                assert hexed(line.get_markerfacecolor()) == hexed(colour), (device, role)
+        # the panel's legend: each key drawn like the markers its words name
+        legend = ax.get_legend()
+        keys = list(zip(legend.get_texts(), legend.legend_handles, strict=True))
+        assert [t.get_text() for t, _h in keys] == list(words.values())
+        for (text, handle), role in zip(keys, words, strict=True):
+            fl.look(handle, text.get_text(), label=text.get_text(), marker="o",
+                    filled=role == "calibration")  # fmt: skip
+            assert hexed(handle.get_markeredgecolor()) == hexed(colour), text.get_text()
 
 
 @pytest.mark.parametrize("palette", ["light", "dark"])
