@@ -565,10 +565,14 @@ def test_cgg_split_draws_the_bookkeeping(palette):
     looks = {"total": ("text", "-", "total"), "intrinsic": ("highlight", "--", "intrinsic"),
              "parasitic": ("hole", ":", "overlap, fringe, gate-bulk")}  # fmt: skip
     for gid, (colour, ls, label) in looks.items():
-        fl.look(_artist(fig, gid), label, color=pal[colour], ls=ls)
+        fl.look(_artist(fig, gid), gid, label=label, color=pal[colour], ls=ls)
     assert len(ax.get_lines()) == 3
+    # each legend entry's key is drawn like the line its words name
     (legend,) = fig.legends
-    assert [t.get_text() for t in legend.get_texts()] == [v[2] for v in looks.values()]
+    keys = list(zip(legend.get_texts(), legend.legend_handles, strict=True))
+    assert [t.get_text() for t, _h in keys] == [v[2] for v in looks.values()]
+    for (text, handle), (colour, ls, label) in zip(keys, looks.values(), strict=True):
+        fl.look(handle, text.get_text(), color=pal[colour], ls=ls)
     i_vals, p_vals = list(intr.values()), list(par.values())
     ends = (intr[min(u)], intr[max(u)])
     assert min(i_vals) < min(ends) / 2  # the intrinsic part's deep dip
