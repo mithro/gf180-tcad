@@ -3269,6 +3269,9 @@ def test_lattice_panels_draw_what_the_alt_texts_say(panels, palette):
         gap = figures.STYLE["bond_pair_gap"]
         segments = {tuple(sorted(map(tuple, zip(ln.get_xdata(), ln.get_ydata()))))
                     for ln in lines if ln.get_gid() is None and len(ln.get_xdata()) == 2}  # fmt: skip
+        for ln in lines:
+            if ln.get_gid() is None and len(ln.get_xdata()) == 2:
+                assert hexed(ln.get_color()) == hexed(pal["muted"]), name
         dots = [(ln.get_xdata()[0], ln.get_ydata()[0]) for ln in bond_dots]
         hole_at = [(ln.get_xdata()[0], ln.get_ydata()[0]) for ln in holes]
         broken = []
