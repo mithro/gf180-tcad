@@ -420,6 +420,36 @@ def test_instance_plan_draws_the_template_extents(palette):
     assert math.isclose(max(gate) - min(gate), g.l_um, rel_tol=1e-12)
     src, drn = _artist(fig, "source").get_xdata(), _artist(fig, "drain").get_xdata()
     assert math.isclose(max(src), min(gate)) and math.isclose(min(drn), max(gate))
+    # the caption and alt text: the nfet at W = 1.6 µm, L = 0.7 µm seen from above to scale, a
+    # grey gate strip with a dashed source on its left and a dashed drain on its right, the
+    # source and drain AS / W = 0.18 µm long, and W, L and the source length marked
+    pal = cf.ef.PALETTES[palette]
+    hexed = matplotlib.colors.to_hex
+    assert (g.w_um, g.l_um, float(_DIFF)) == (1.6, 0.7, 0.18)
+    (ax,) = fig.axes
+    assert ax.get_aspect() == 1.0  # to scale
+    assert max(src) <= min(gate) < max(gate) <= min(drn)  # source left, drain right
+    for name in ("source", "drain"):
+        fl.look(_artist(fig, name), name, color=pal["text"], ls="--")
+    fl.look(_artist(fig, "gate"), "gate", color=pal["text"], ls="-")
+    # the gate strip filled grey, the source and drain in the nfet's carrier colour
+    fills = {}
+    for coll in ax.collections:
+        (path,) = coll.get_paths()
+        xs = path.vertices[:, 0]
+        fills[(round(min(xs), 9), round(max(xs), 9))] = hexed(coll.get_facecolor()[0][:3])
+    assert fills[(round(min(gate), 9), round(max(gate), 9))] == hexed(pal["muted"])
+    for name in ("source", "drain"):
+        xs = _artist(fig, name).get_xdata()
+        assert fills[(round(min(xs), 9), round(max(xs), 9))] == hexed(pal["electron"]), name
+    assert len(fills) == 3
+    texts = {t.get_text() for t in ax.texts}
+    assert {"source\n(AS, PS)", "drain\n(AD, PD)", "gate", "W = 1.6 µm", "L = 0.7 µm",
+            "0.18 µm"} <= texts, texts  # fmt: skip
+    arrows = [t for t in ax.texts if getattr(t, "arrow_patch", None) is not None]
+    assert len(arrows) == 3  # W, L and the source length
+    for t in arrows:
+        assert hexed(t.arrow_patch.get_edgecolor()[:3]) == hexed(pal["text"])
 
 
 @pytest.mark.parametrize("figure", ["cv_fit_figure", "cv_validation_figure"])
