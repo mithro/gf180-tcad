@@ -1853,6 +1853,14 @@ def test_cv_parts_draws_the_start_and_fitted_curves():
                 assert list(x) == list(want["u_spice"]) and list(y) == list(want["spice_tt"])
             else:
                 assert list(x) == list(want["u"]) and list(y) == list(want["tcad"])
+        # the caption: SPICE solid, the start values dotted, the fitted values dashed
+        import figure_looks as fl
+
+        pal = figures.PALETTES[palette]
+        looks = {"spice": ("text", "-"), "start": ("muted", ":"), "calibrated": ("highlight", "--")}
+        for params, (colour, ls) in looks.items():
+            label = figures.CV_PARTS_LINES[params]
+            fl.look(lines[label], label, color=pal[colour], ls=ls)
     start = figures.cv_curves("nfet_05v0", "start", _L10)["tcad"]
     fitted = figures.cv_curves("nfet_05v0", "calibrated", _L10)["tcad"]
     assert list(start) != list(fitted)
@@ -1885,6 +1893,10 @@ def test_cv_parts_labels_name_the_parameters_at_the_committed_marks():
     acc = texts[figures.CV_PARTS["accumulation"]]
     inv = texts[figures.CV_PARTS["inversion"]]
     assert acc.xy[0] < lo and inv.xy[0] > hi
+    # the four labels each name the parameter the caption gives for that part
+    assert figures.CV_PARTS == {"accumulation": "oxide thickness", "dip": "body doping",
+                                "inversion": "oxide thickness\nand gate doping",
+                                "position": "voltage shift"}  # fmt: skip
 
 
 def test_cv_page_dip_order_is_the_curves():
