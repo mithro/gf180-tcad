@@ -1853,21 +1853,45 @@ def test_cv_parts_draws_the_start_and_fitted_curves():
                 assert list(x) == list(want["u_spice"]) and list(y) == list(want["spice_tt"])
             else:
                 assert list(x) == list(want["u"]) and list(y) == list(want["tcad"])
+        # the caption: SPICE solid, the start values dotted, the fitted values dashed
+        import figure_looks as fl
+
+        pal = figures.PALETTES[palette]
+        # the legend's words, pinned here rather than read back from the figure's own table
+        assert figures.CV_PARTS_LINES == {"spice": "SPICE, typical",
+                                          "start": "simulated, start values",
+                                          "calibrated": "simulated, fitted"}  # fmt: skip
+        looks = {"spice": ("text", "-"), "start": ("muted", ":"), "calibrated": ("highlight", "--")}
+        for params, (colour, ls) in looks.items():
+            label = figures.CV_PARTS_LINES[params]
+            fl.look(lines[label], label, color=pal[colour], ls=ls)
     start = figures.cv_curves("nfet_05v0", "start", _L10)["tcad"]
     fitted = figures.cv_curves("nfet_05v0", "calibrated", _L10)["tcad"]
     assert list(start) != list(fitted)
+    # the alt text: the dotted start curve has higher flat ends than the fitted and SPICE curves
+    spice = figures.cv_curves("nfet_05v0", "calibrated", _L10)["spice_tt"]
+    for end in (0, -1):
+        assert start[end] > max(fitted[end], spice[end]), end
 
 
 def test_cv_parts_labels_name_the_parameters_at_the_committed_marks():
     """Each part of the curve carries the parameter that sets it; the dip label points at the
     SPICE minimum and the shift arrow sits on the SPICE falling-side crossing, from the result
     file."""
-    from matplotlib.patches import ArrowStyle
 
     from gf180tcad.explain import figures
 
     numbers = _numbers()
-    (ax,) = figures.cv_parts_figure("light").axes
+    for palette in figures.PALETTES:
+        _check_cv_parts_labels(figures, numbers, palette)
+
+
+def _check_cv_parts_labels(figures, numbers, palette):
+    """One palette of :func:`test_cv_parts_labels_name_the_parameters_at_the_committed_marks`."""
+    import matplotlib.colors
+    from matplotlib.patches import ArrowStyle
+
+    (ax,) = figures.cv_parts_figure(palette).axes
     texts = {t.get_text(): t for t in ax.texts}
     assert set(figures.CV_PARTS.values()) <= set(texts)
     dip = texts[figures.CV_PARTS["dip"]]
@@ -1885,6 +1909,15 @@ def test_cv_parts_labels_name_the_parameters_at_the_committed_marks():
     acc = texts[figures.CV_PARTS["accumulation"]]
     inv = texts[figures.CV_PARTS["inversion"]]
     assert acc.xy[0] < lo and inv.xy[0] > hi
+    # the four labels each name the parameter the caption gives for that part
+    assert figures.CV_PARTS == {"accumulation": "oxide thickness", "dip": "body doping",
+                                "inversion": "oxide thickness\nand gate doping",
+                                "position": "voltage shift"}  # fmt: skip
+    # every leader line and the shift arrow in the text colour
+    text = matplotlib.colors.to_hex(figures.PALETTES[palette]["text"])
+    for t in ax.texts:
+        if getattr(t, "arrow_patch", None) is not None:
+            assert matplotlib.colors.to_hex(t.arrow_patch.get_edgecolor()) == text, t.get_text()
 
 
 def test_cv_page_dip_order_is_the_curves():
