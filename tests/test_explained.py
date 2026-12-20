@@ -1726,6 +1726,17 @@ def test_band_regimes_sheets_stand_apart_from_the_band_edges():
                 e0 = edge.get_ydata()[0]
                 gap = sheet.get_ydata() - e0
                 assert all(gap < 0) if lab.startswith("holes") else all(gap > 0)
+                # each sheet filled in its carrier's colour, as its band edge is drawn
+                carrier = "hole" if lab.startswith("holes") else "electron"
+                assert sheet.get_markerfacecolor() == pal[carrier], lab
+            # the band edges solid in their carrier's colour, the middle of the gap dotted, the
+            # Fermi level dashed
+            import figure_looks as fl
+
+            looks = {"conduction band edge": ("electron", "-"), "middle of the gap": ("intrinsic", ":"),
+                     "valence band edge": ("hole", "-"), "Fermi level": ("highlight", "--")}  # fmt: skip
+            for label, (colour, ls) in looks.items():
+                fl.look(lines[label], label, color=pal[colour], ls=ls)
 
 
 def test_regions_figures_are_registered():
@@ -1913,6 +1924,9 @@ def _check_cv_parts_labels(figures, numbers, palette):
     assert figures.CV_PARTS == {"accumulation": "oxide thickness", "dip": "body doping",
                                 "inversion": "oxide thickness\nand gate doping",
                                 "position": "voltage shift"}  # fmt: skip
+    # the flat-end and dip labels each point at the curve with a leader line
+    for part in ("accumulation", "inversion", "dip"):
+        assert texts[figures.CV_PARTS[part]].arrow_patch is not None, part
     # every leader line and the shift arrow in the text colour
     text = matplotlib.colors.to_hex(figures.PALETTES[palette]["text"])
     for t in ax.texts:
