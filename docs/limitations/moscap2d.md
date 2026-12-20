@@ -1100,10 +1100,10 @@ The inversion shifts of the pfet variants are {{ lim_dshift_pfet_committed_inv_m
 {{ lim_dshift_pfet_float_c_min }} and {{ lim_dshift_pfet_bare_c_min }} fF, and SPICE's is
 {{ lim_dshift_pfet_spice_c_min }} fF.
 
-The {term}`nfet_05v0` W10/L0.7 cell, one gate length up from the first, is a
-{{ lim_v2d_nfet_w10p0_l0p70_dv_dep_verdict }} cell on its depletion crossing. It is swept in three variants:
-the committed cell, the cell at the drawn poly length, and that cell without its source and
-drain. {numref}`fig-moscap2d-dnfet07` shows them, and {numref}`tab-moscap2d-dnfet07-shifts` gives
+The {term}`nfet_05v0` W10/L0.7 cell is one gate length longer than the W10/L0.6 cell. It is a
+{{ lim_v2d_nfet_w10p0_l0p70_dv_dep_verdict }} cell on its depletion crossing. Three variants of it are
+swept: the committed cell, the cell at the drawn poly length, and that cell without its source
+and drain. {numref}`fig-moscap2d-dnfet07` shows them, and {numref}`tab-moscap2d-dnfet07-shifts` gives
 their shifts.
 
 ```{figure} /_generated/limitations/depletion-nfet07-light.svg
@@ -1132,10 +1132,11 @@ Cgg of the {term}`nfet_05v0` W10/L0.7 cell against u in three variants, and of S
 ~~~
 
 At the drawn poly length the source and drain move this cell's crossing by
-{{ lim_dshift_nfet07_sd_nobias_mv }} mV, and the bias moves it by {{ lim_dshift_nfet07_bias_mv }} mV
-with them. The least Cgg of the three variants is {{ lim_dshift_nfet07_committed_c_min }},
-{{ lim_dshift_nfet07_nobias_c_min }} and {{ lim_dshift_nfet07_bare_c_min }} fF, in the order of
-{numref}`tab-moscap2d-dnfet07-shifts`, and SPICE's is {{ lim_dshift_nfet07_spice_c_min }} fF.
+{{ lim_dshift_nfet07_sd_nobias_mv }} mV. With them, the bias moves it by
+{{ lim_dshift_nfet07_bias_mv }} mV. The least Cgg of the three variants is
+{{ lim_dshift_nfet07_committed_c_min }}, {{ lim_dshift_nfet07_nobias_c_min }} and
+{{ lim_dshift_nfet07_bare_c_min }} fF, in the order of {numref}`tab-moscap2d-dnfet07-shifts`.
+SPICE's is {{ lim_dshift_nfet07_spice_c_min }} fF.
 
 The doping is a modelled Gaussian ({ref}`moscap2d-sd`), and this study does not separate its
 peak, its depth and its reach under the gate. The other 2D cells are not swept
