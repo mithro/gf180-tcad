@@ -2552,6 +2552,58 @@ def test_corner_figures_are_registered_and_drawn():
     for palette in figures.PALETTES:
         _check_corner_crosscheck_looks(figures, palette)
         _check_corner_crossing_looks(figures, palette)
+        _check_corner_limits_looks(figures, palette)
+
+
+def _check_corner_limits_looks(figures, palette):
+    """The alt text and caption of the corner-limits figure: three panels side by side, one per
+    fitted number, with ten rows, the nfet and pfet at each of five corners. Each row has a grey
+    bar between two tick marks at the fit's limits and a diamond at the fitted value, green inside
+    the bar and orange (the hole colour) on its end."""
+    import matplotlib.colors
+
+    from gf180tcad.devices import CORNERS
+
+    hexed = matplotlib.colors.to_hex
+    pal = figures.PALETTES[palette]
+    numbers = _numbers()
+    fig = figures.corner_limits_figure(palette)
+    fig.canvas.draw()
+    boxes = [ax.get_window_extent() for ax in fig.axes]
+    assert len(boxes) == 3
+    assert boxes[0].x1 <= boxes[1].x0 and boxes[1].x1 <= boxes[2].x0  # side by side
+    assert len(CORNERS) == 5
+    rows = [(d, c) for d in ("nfet_05v0", "pfet_05v0") for c in CORNERS]
+    labels = [t.get_text() for t in fig.axes[0].get_yticklabels()]
+    assert labels == [f"{d.split('_')[0]} {c}" for d, c in rows], labels
+    fits = {(f.device, f.corner, f.name): f for d in _FITS for f in numbers.corner_fit_limits(d)}
+    # one panel per fitted number, in the order and words of the corner-bounds figure
+    assert [w.lower() for w, _u, _d in numbers.TUNABLES.values()] == list(_CORNER_PANEL_WORDS)
+    for ax, (name, (words, _unit, _d)) in zip(fig.axes, numbers.TUNABLES.items(), strict=True):
+        assert ax.get_xlabel().startswith(f"{words.lower()}\n("), ax.get_xlabel()
+        for row, key in enumerate(rows):
+            f = fits[(*key, name)]
+            on_row = [ln for ln in ax.get_lines() if set(ln.get_ydata()) == {row}]
+            (bar,) = [ln for ln in on_row if ln.get_marker() in ("None", None, "")]
+            assert list(bar.get_xdata()) == [f.lower, f.upper] and bar.get_linestyle() == "-"
+            assert hexed(bar.get_color()) == hexed(pal["band"]), (key, name)
+            (ticks,) = [ln for ln in on_row if ln.get_marker() == "|"]
+            assert list(ticks.get_xdata()) == [f.lower, f.upper]
+            assert hexed(ticks.get_color()) == hexed(pal["text"]), (key, name)
+            (diamond,) = [ln for ln in on_row if ln.get_marker() == "D"]
+            assert list(diamond.get_xdata()) == [f.fitted], (key, name)
+            # green strictly inside the limits, the hole colour on an end
+            inside = f.lower < f.fitted < f.upper
+            want = pal["highlight"] if inside else pal["hole"]
+            assert hexed(diamond.get_markerfacecolor()) == hexed(want), (key, name)
+            assert hexed(diamond.get_markeredgecolor()) == hexed(pal["text"]), (key, name)
+            assert len(on_row) == 3, (key, name)
+    (legend,) = fig.legends
+    assert [t.get_text() for t in legend.get_texts()] == ["limits", "fitted", "on a limit"]
+    swatch = [legend.legend_handles[0].get_color()] + [
+        h.get_markerfacecolor() for h in legend.legend_handles[1:]]  # fmt: skip
+    want = [pal["band"], pal["highlight"], pal["hole"]]
+    assert [hexed(c) for c in swatch] == [hexed(c) for c in want], swatch
 
 
 def _check_corner_crossing_looks(figures, palette):
