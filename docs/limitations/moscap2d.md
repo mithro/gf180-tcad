@@ -1101,8 +1101,9 @@ The inversion shifts of the pfet variants are {{ lim_dshift_pfet_committed_inv_m
 {{ lim_dshift_pfet_spice_c_min }} fF.
 
 The {term}`nfet_05v0` W10/L0.7 cell has a gate 0.1 µm longer than the W10/L0.6 cell's. It is a
-{{ lim_v2d_nfet_w10p0_l0p70_dv_dep_verdict }} cell on its depletion crossing. Four variants of it are
-swept. One is the committed cell. The others are at the drawn poly length, with both source/drain
+{{ lim_v2d_nfet_w10p0_l0p70_dv_dep_verdict }} cell on its depletion crossing.
+
+Four variants of it are swept. One is the committed cell. The others are at the drawn poly length, with both source/drain
 parts, with the doping only, and with neither. {numref}`fig-moscap2d-dnfet07` shows them, and {numref}`tab-moscap2d-dnfet07-shifts` gives
 their shifts.
 
@@ -1133,8 +1134,8 @@ Cgg of the {term}`nfet_05v0` W10/L0.7 cell against u in four variants, and of SP
 ~~~
 
 At the drawn poly length the source and drain move this cell's crossing by
-{{ lim_dshift_nfet07_sd_nobias_mv }} mV, and the floating doping alone by
-{{ lim_dshift_nfet07_doping_float_mv }} mV. The contacts move it by
+{{ lim_dshift_nfet07_sd_nobias_mv }} mV. The floating doping alone moves it by
+{{ lim_dshift_nfet07_doping_float_mv }} mV, and the contacts by
 {{ lim_dshift_nfet07_contacts_doped_mv }} mV. With the source and drain, the bias moves it by
 {{ lim_dshift_nfet07_bias_mv }} mV.
 
