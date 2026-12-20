@@ -18,7 +18,8 @@ Each VARIANT changes one of three properties and keeps the other two:
 The vertical straggle follows from the peak and the depth (the Gaussian meets the body doping
 at the junction depth), and the stack's lateral straggle is the ratio times it. So the peak and
 depth variants set the ratio to keep the lateral straggle, in µm, at the reference's; only the
-reach variants move it.
+reach variants move it. A peak change still moves where the doping meets the body doping under
+the gate a little, since the profile there scales with the peak.
 
 Each is swept as variant.py sweeps (``moscap2d.simulate`` with ``state_dir``, the mesh a 2D job
 uses, the job's gate biases) and writes ``OUT_DIR/result.json`` in variant.py's form, with the
@@ -43,8 +44,8 @@ DOPING = {
     "peak-double": ("sd_peak_cm3", 2.0),
     "depth-shallow": ("xj_um", 0.75),
     "depth-deep": ("xj_um", 1.25),
-    "reach-half": ("lateral_straggle_ratio", 0.5),
-    "reach-double": ("lateral_straggle_ratio", 2.0),
+    "reach-half": ("lateral_straggle_um", 0.5),
+    "reach-double": ("lateral_straggle_um", 2.0),
 }
 
 
@@ -68,11 +69,11 @@ def changed(proc, variant: str):
         )
         new = dataclasses.replace(proc, params=params)
     vertical = st.sd_straggle_um(new, peak)
-    lateral = lateral0 * factor if name == "lateral_straggle_ratio" else lateral0
+    lateral = lateral0 * factor if name == "lateral_straggle_um" else lateral0
     value = {
         "sd_peak_cm3": peak,
         "xj_um": new.values()["xj_um"],
-        "lateral_straggle_ratio": lateral,
+        "lateral_straggle_um": lateral,
     }[name]
     return new, lateral / vertical, peak, value
 

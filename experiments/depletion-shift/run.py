@@ -4,7 +4,8 @@
     uv run --locked python experiments/depletion-shift/run.py WORKDIR DEVICE GID VARIANT...
 
 On a clean checkout, with no other sandbox job running. Each variant is ``variant.py``
-(``split.py`` for one of :data:`SPLITS`, ``doping.py`` for one of :data:`DOPING`) in the 2D results image (16 GiB, one CPU), in
+(``split.py`` for one of :data:`SPLITS`,
+``doping.py`` for one of :data:`DOPING`) in the 2D results image (16 GiB, one CPU), in
 ``WORKDIR/DEVICE/GID/VARIANT``, which must be outside the repository. A variant whose
 ``result.json`` exists is skipped, and one that was cut off resumes from its saved points, only
 under the same pins. Each run's ``pins.json`` holds the commit and the image.

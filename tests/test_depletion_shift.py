@@ -122,8 +122,8 @@ def test_doping_variants_change_one_property():
     assert doping.DOPING == {
         "peak-half": ("sd_peak_cm3", 0.5), "peak-double": ("sd_peak_cm3", 2.0),
         "depth-shallow": ("xj_um", 0.75), "depth-deep": ("xj_um", 1.25),
-        "reach-half": ("lateral_straggle_ratio", 0.5),
-        "reach-double": ("lateral_straggle_ratio", 2.0),
+        "reach-half": ("lateral_straggle_um", 0.5),
+        "reach-double": ("lateral_straggle_um", 2.0),
     }  # fmt: skip
     proc, _sha = load_params("nfet_05v0", "calibrated")
     base = proc.values()
@@ -135,13 +135,13 @@ def test_doping_variants_change_one_property():
         and lateral straggle (µm)."""
         s = st.sd_straggle_um(new, peak)
         xj = s * math.sqrt(2 * math.log(peak / body))  # peak * exp(-xj² / 2s²) = body
-        return {"sd_peak_cm3": peak, "xj_um": xj, "lateral_straggle_ratio": ratio * s}
+        return {"sd_peak_cm3": peak, "xj_um": xj, "lateral_straggle_um": ratio * s}
 
-    lateral0 = profile(proc, ratio0, peak0)["lateral_straggle_ratio"]
+    lateral0 = profile(proc, ratio0, peak0)["lateral_straggle_um"]
     assert profile(proc, ratio0, peak0)["xj_um"] == pytest.approx(xj0)
     for name, (prop, factor) in doping.DOPING.items():
         new, ratio, peak, value = doping.changed(proc, name)
-        want = {"sd_peak_cm3": peak0, "xj_um": xj0, "lateral_straggle_ratio": lateral0}
+        want = {"sd_peak_cm3": peak0, "xj_um": xj0, "lateral_straggle_um": lateral0}
         want[prop] *= factor
         assert profile(new, ratio, peak) == pytest.approx(want), name
         assert value == pytest.approx(want[prop]), name
@@ -183,6 +183,15 @@ def test_doping_run_builds_the_changed_cell(monkeypatch, tmp_path):
             assert seen["build"] == (new.values()["xj_um"], peak, ratio, True), name
             assert seen["simulate"] == (new.values()["xj_um"], "cross-section", True), name
             assert set(d) - {"cv"} <= set(record.EXTRA), name
+            # the recorded straggles are the built profile's: the vertical one puts the body
+            # doping at the junction depth, the lateral one is the ratio in force times it
+            ch = d["doping_change"]
+            v, body = ch["vertical_straggle_um"], new.values()["n_ch_cm3"]
+            assert peak * math.exp(-(new.values()["xj_um"] ** 2) / (2 * v * v)) == pytest.approx(
+                body
+            )
+            assert ch["lateral_straggle_um"] == pytest.approx(ratio * v), name
+            assert (ch["property"], ch["factor"]) == doping.DOPING[name], name
             st.LATERAL_STRAGGLE_RATIO = ratio0
     finally:
         st.LATERAL_STRAGGLE_RATIO = ratio0
@@ -213,6 +222,18 @@ def test_record_carries_a_doping_change(monkeypatch, tmp_path):
     out = tmp_path / "record.json"
     assert record.main(tmp_path, "nfet_05v0", "w10p0_l0p60", out) == 0
     assert "doping_change" not in seen["keys"]
+    # and the real reader filters with EXTRA: moscap2d.from_dict sees none of the added keys
+    monkeypatch.undo()
+    given = {}
+
+    def from_dict(d):
+        given.update(d)
+        raise LookupError("stop: only the reader's input is checked")
+
+    monkeypatch.setattr(record.moscap2d, "from_dict", from_dict)
+    with pytest.raises(LookupError, match="stop"):
+        record.crossings("nfet_05v0", "w10p0_l0p60", result)
+    assert not set(given) & set(record.EXTRA) and "vg" in given
     assert json.loads(out.read_text("utf-8"))["variants"]["peak-half"]["doping_change"] == change
 
 
