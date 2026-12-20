@@ -391,6 +391,16 @@ def test_pfet_edge_figure_draws_the_recorded_crossings(palette):
         fl.look(_artist(fig, f"u_dep {gid}"), gid, color=colour, marker="o", ls="None")
     colours = [matplotlib.colors.to_hex(_artist(fig, f"typical {g}").get_color()) for g in printed]
     assert len(set(colours)) == len(colours)
+    # each length in the next colour of the series (electron, hole, highlight, highlight_oxide,
+    # intrinsic), in the figure's order; every u_dep marker filled
+    series = ("electron", "hole", "highlight", "highlight_oxide", "intrinsic")
+    pal = fl.palette(_artist(fig, f"typical {next(iter(printed))}"), "electron")
+    drawn = [a.get_gid()[len("typical "):] for a in fig.axes[0].get_lines()
+             if (a.get_gid() or "").startswith("typical ")]  # fmt: skip
+    for gid, key in zip(drawn, series, strict=False):
+        got = matplotlib.colors.to_hex(_artist(fig, f"typical {gid}").get_color())
+        assert got == matplotlib.colors.to_hex(pal[key]), (gid, got, key)
+        fl.look(_artist(fig, f"u_dep {gid}"), gid, filled=True)
 
 
 @pytest.mark.parametrize("palette", ["light", "dark"])
@@ -582,6 +592,19 @@ def test_poly_bias_figure_draws_the_bias(palette):
     assert _close(_fill_box(_artist(fig, "drawn gate"))[1], half)
     (label,) = [t for t in fig.axes[0].texts if t.get_gid() == "bias label"]
     assert label.get_text() == f"δ = {bias_um * 1e3:g} nm"
+    # the alt text: the drawn poly and oxide end at a dashed line; the bias strip is
+    # highlighted; the drain beside the channel in the device's carrier colour
+    end = _artist(fig, "drawn end")
+    pal = fl.palette(end, "text")
+    fl.look(end, "drawn end", color=pal["text"], ls="--")
+    fl.look(_artist(fig, "surface"), "surface", color=pal["text"], ls="-")
+    regions = {"drawn gate": "muted", "drawn oxide": "text", "bias gate": "highlight",
+               "bias oxide": "highlight_oxide", "drain": "electron"}  # fmt: skip
+    for gid, colour in regions.items():
+        got = matplotlib.colors.to_hex(_artist(fig, gid).get_facecolor()[0])
+        assert got == matplotlib.colors.to_hex(pal[colour]), (gid, got)
+    words = {t.get_text().strip() for t in fig.axes[0].texts}
+    assert {"drawn poly", "drawn gate end", "drain", "channel"} <= words, words
     page = (REPO_ROOT / "docs/comparison/process-data.md").read_text("utf-8")
     assert page.count(f"strip of poly and oxide {bias_um * 1e3:g} nm wide") == 2
 
