@@ -209,6 +209,8 @@ STYLE = {
     "bounds_legend_cols": 3,
     # The card cross-check of the corner limitations page: one marker shape per transistor.
     "device_markers": {"nfet_05v0": "o", "pfet_05v0": "s"},
+    # The card cross-check's size (in): two square panels side by side and the legend below.
+    "crosscheck_size_in": (6.4, 4.2),
     # The corner limits figure: one row per fit (two transistors by five corners), so taller.
     "corner_limits_size_in": (6.4, 7.2),
     # The project's flow (the landing page): a figure this size, in axes units 0 to 1. The two
@@ -2079,7 +2081,7 @@ def corner_crosscheck_figure(palette: str):
     colour = {c: pal[CORNER_HIGHLIGHT[c]] if c in CORNER_HIGHLIGHT else pal["muted"] for c in marks}
     shapes = STYLE["device_markers"]
     with matplotlib.rc_context(palette_rc(palette)):
-        fig = Figure(figsize=STYLE["limits_size_in"], layout="constrained")
+        fig = Figure(figsize=STYLE["crosscheck_size_in"], layout="constrained")
         FigureCanvasAgg(fig)
         axes = fig.subplots(1, len(CROSSCHECK))
         hits = False
@@ -2102,6 +2104,7 @@ def corner_crosscheck_figure(palette: str):
             pad = STYLE["limit_margin"] * (hi - lo)
             ax.set_xlim(lo - pad, hi + pad)
             ax.set_ylim(lo - pad, hi + pad)
+            ax.set_box_aspect(1)  # square, so the fit = card line runs at 45°
             ax.grid(True)
             ax.set_xlabel(f"card {words} ({unit})")
             ax.set_ylabel(f"fitted {words} ({unit})")

@@ -2564,15 +2564,32 @@ def _check_corner_crosscheck_looks(figures, palette):
     assert figures.STYLE["device_markers"] == {"nfet_05v0": "o", "pfet_05v0": "s"}
     assert {k: (w, u) for k, (w, u, _f) in figures.CROSSCHECK.items()} == {
         "t_ox_eff_nm": ("oxide thickness shift", "nm"), "dv_fb_v": ("gate voltage shift", "V")}  # fmt: skip
+    # the caption: the oxide on the left, the gate voltage shift on the right
+    assert list(figures.CROSSCHECK) == ["t_ox_eff_nm", "dv_fb_v"]
     fig = figures.corner_crosscheck_figure(palette)
+    fig.canvas.draw()
+    left, right = (ax.get_window_extent() for ax in fig.axes)
+    assert left.x1 <= right.x0
     hits = False
     for ax, (name, (words, unit, factor)) in zip(fig.axes, figures.CROSSCHECK.items(), strict=True):
         assert ax.get_xlabel() == f"card {words} ({unit})"
         assert ax.get_ylabel() == f"fitted {words} ({unit})"
-        assert ax.get_xlim() == ax.get_ylim(), name  # square: the same range on both axes
+        # square: the same range on both axes and a square box, so the diagonal is at 45°
+        assert ax.get_xlim() == ax.get_ylim(), name
+        box = ax.get_window_extent()
+        assert box.width == pytest.approx(box.height, rel=1e-3), (name, box.width, box.height)
         (diagonal,) = [ln for ln in ax.get_lines() if ln.get_linestyle() == "--"]
         assert list(diagonal.get_xdata()) == list(diagonal.get_ydata())
         assert hexed(diagonal.get_color()) == hexed(pal["text"])
+        # the diagonal spans every point (and zero)
+        pts = [
+            ln for ln in ax.get_lines() if ln.get_marker() in ("o", "s") and ln.get_mfc() != "none"
+        ]
+        xy = [v for ln in pts for v in (ln.get_xdata()[0], ln.get_ydata()[0])] + [0.0]
+        assert list(diagonal.get_xdata()) == [min(xy), max(xy)], name
+        # one point per device and corner, no more
+        n = len(figures.STYLE["device_markers"]) * len(figures.STYLE["corner_markers"])
+        assert len(pts) == n, (name, len(pts))
         for device, shape in figures.STYLE["device_markers"].items():
             doc = _corners(device)
             t = doc["tunables"][name]
@@ -2588,6 +2605,11 @@ def _check_corner_crosscheck_looks(figures, palette):
     words = [tx.get_text() for tx in legend.get_texts()]
     tail = [figures.LIMIT_RING_LABEL] if hits else []
     assert words == ["ff", "ss", "fs or sf", "nfet", "pfet", "fit = card", *tail], words
+    # the legend's corner swatches in the points' colours, its device markers the points' shapes
+    handles = legend.legend_handles
+    swatch = [hexed(h.get_color()) for h in handles[:3]]
+    assert swatch == [hexed(pal["electron"]), hexed(pal["hole"]), hexed(pal["muted"])], swatch
+    assert [h.get_marker() for h in handles[3:5]] == ["o", "s"]
 
 
 def test_calibration_counts_are_derived():
