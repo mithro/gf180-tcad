@@ -1277,6 +1277,54 @@ def test_edge_figure_draws_the_split(palette):
                 assert art.get_ydata().tolist() == s[line][key].tolist()
         art = _artist(fig, f"{device} extrinsic edge")
         assert art.get_ydata().tolist() == s["extrinsic"]["edge"].tolist()
+    # the alt text and caption: four panels, nfet left and pfet right, the edge capacitance per
+    # width on top and the capacitance per area below; SPICE solid, the 2D cells dashed, the
+    # BSIM4 extrinsic terms dotted on top only
+    import numpy as np
+
+    pal = cf.ef.PALETTES[palette]
+    fig.canvas.draw()
+    (tl, tr), (bl, br) = (fig.axes[:2], fig.axes[2:])
+    assert tl.get_window_extent().x1 <= tr.get_window_extent().x0
+    assert tl.get_window_extent().y0 > bl.get_window_extent().y1
+    assert (tl.get_title(), tr.get_title()) == ("nfet", "pfet")
+    assert (tl.get_ylabel(), bl.get_ylabel()) == ("C_edge (fF/µm)", "C_area (fF/µm²)")
+    assert bl.get_xlabel() == br.get_xlabel() == "u (V)"
+    looks = {
+        "spice": ("SPICE, typical", "text", "-"),
+        "two_d": ("2D cells, fitted", "highlight", "--"),
+    }
+    for device, top, bottom in (("nfet_05v0", tl, bl), ("pfet_05v0", tr, br)):
+        for key, ax in (("edge", top), ("area", bottom)):
+            for line, (label, colour, ls) in looks.items():
+                art = _artist(fig, f"{device} {line} {key}")
+                assert art.axes is ax, (device, line, key)
+                fl.look(art, f"{device} {line} {key}", label=label, color=pal[colour], ls=ls)
+        extr = _artist(fig, f"{device} extrinsic edge")
+        assert extr.axes is top and len(bottom.get_lines()) == 2
+        fl.look(extr, device, label="BSIM4 extrinsic terms", color=pal["hole"], ls=":")
+    (legend,) = fig.legends
+    keys = list(zip(legend.get_texts(), legend.legend_handles, strict=True))
+    want = [("SPICE, typical", "text", "-"), ("2D cells, fitted", "highlight", "--"),
+            ("BSIM4 extrinsic terms", "hole", ":")]  # fmt: skip
+    assert [t.get_text() for t, _h in keys] == [w[0] for w in want]
+    for (text, handle), (label, colour, ls) in zip(keys, want, strict=True):
+        fl.look(handle, text.get_text(), label=label, color=pal[colour], ls=ls)
+    # the alt text's shapes: on top the dashed 2D line above the SPICE line at u = -5 V and
+    # below it at +5 V; below, the nfet's lines within a sixth of the SPICE line's range of each
+    # other, the pfet's further apart near the dip
+    for device in ("nfet_05v0", "pfet_05v0"):
+        s = cf.edge_split(device)
+        u = np.asarray(s["u"])
+        two_d, spice = np.asarray(s["two_d"]["edge"]), np.asarray(s["spice"]["edge"])
+        assert (u[0], u[-1]) == (-5.0, 5.0)
+        assert two_d[0] > spice[0] and two_d[-1] < spice[-1], device
+        a2, a_s = np.asarray(s["two_d"]["area"]), np.asarray(s["spice"]["area"])
+        gap = np.max(np.abs(a2 - a_s)) / (a_s.max() - a_s.min())
+        assert (gap < 1 / 6) == (device == "nfet_05v0"), (device, gap)
+        if device == "pfet_05v0":
+            at = u[np.argmax(np.abs(a2 - a_s))]
+            assert -2 < at < 2, at  # near the dip
 
 
 def _edge_numbers() -> dict:
