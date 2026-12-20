@@ -15,6 +15,8 @@ from optional import importorskip
 
 importorskip("matplotlib", reason="needs the docs dependency group")
 
+import figure_looks as fl
+import matplotlib.colors
 from test_explained import numeric_literals
 
 from gf180tcad import comparison_figures as cf
@@ -263,6 +265,17 @@ def test_metric_figure_draws_the_recorded_regions(palette):
     inv = _span(_artist(fig, "inversion plateau"))
     assert _close(acc, (u0, rec["u_fb"] - PLATEAU_OFFSET_V))
     assert _close(inv, (rec["u_t"] + PLATEAU_OFFSET_V, u1))
+    # the alt text and caption: shaded plateaus, dotted u_fb and u_t, a dashed C_mid crossed at
+    # two marked points, the curve solid
+    pal = fl.palette(line, "text")
+    fl.look(line, "typical", color=pal["text"], ls="-")
+    for name in ("u_fb", "u_t"):
+        fl.look(_artist(fig, name), name, color=pal["intrinsic"], ls=":")
+    fl.look(_artist(fig, "c_mid"), "c_mid", color=pal["highlight"], ls="--")
+    fl.look(dots, "crossings", color=pal["highlight"], marker="o", ls="None", filled=True)
+    for gid, colour in (("accumulation plateau", "hole"), ("inversion plateau", "electron")):
+        got = matplotlib.colors.to_hex(_artist(fig, gid).get_facecolor())
+        assert got == matplotlib.colors.to_hex(pal[colour]), (gid, got)
 
 
 @pytest.mark.parametrize("palette", ["light", "dark"])
@@ -277,9 +290,17 @@ def test_meshconv_figure_draws_the_reports(palette):
             levels = [lv for lv in report["levels"] if lv["rel_change"] is not None]
             line = _artist(fig, f"{dim}D {device}")
             assert list(line.get_xdata()) == [lv["node_count"] for lv in levels]
+            # each device in its carrier colour, 1D solid and 2D dashed, every point marked
+            pal = fl.palette(_artist(fig, "criterion"), "text")
+            carrier = {"nfet_05v0": "electron", "pfet_05v0": "hole"}
+            short = {"nfet_05v0": "nfet", "pfet_05v0": "pfet"}
+            fl.look(line, f"{dim}D {device}", label=f"{dim}D {short[device]}",
+                    color=pal[carrier[device]], ls="-" if dim == 1 else "--", marker="o")  # fmt: skip
             want = [max(abs(x) for x in lv["rel_change"]) for lv in levels]
             assert _close(line.get_ydata(), want)
             assert _close(_artist(fig, "criterion").get_ydata(), [report["criterion"]] * 2)
+            # the caption: the dotted line is the 1 % criterion
+            fl.look(_artist(fig, "criterion"), "criterion", color=pal["text"], ls=":")
     # Every point lies above a labelled decade tick: the axis starts at the decade below the
     # smallest point.
     (ax,) = fig.axes
