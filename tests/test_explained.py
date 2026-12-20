@@ -2549,6 +2549,45 @@ def test_corner_figures_are_registered_and_drawn():
             for f in numbers.corner_fit_limits(device):
                 if f.name == name:
                     assert [f.lower, f.upper] in drawn and [f.fitted] in drawn
+    for palette in figures.PALETTES:
+        _check_corner_crosscheck_looks(figures, palette)
+
+
+def _check_corner_crosscheck_looks(figures, palette):
+    """The caption and alt text of the corner cross-check figure: two square panels (oxide
+    thickness shift, gate voltage shift) of fitted shift against card shift, circles for the nfet
+    and squares for the pfet, coloured by corner, and a dashed line where the two are equal."""
+    import matplotlib.colors
+
+    hexed = matplotlib.colors.to_hex
+    pal = figures.PALETTES[palette]
+    assert figures.STYLE["device_markers"] == {"nfet_05v0": "o", "pfet_05v0": "s"}
+    assert {k: (w, u) for k, (w, u, _f) in figures.CROSSCHECK.items()} == {
+        "t_ox_eff_nm": ("oxide thickness shift", "nm"), "dv_fb_v": ("gate voltage shift", "V")}  # fmt: skip
+    fig = figures.corner_crosscheck_figure(palette)
+    hits = False
+    for ax, (name, (words, unit, factor)) in zip(fig.axes, figures.CROSSCHECK.items(), strict=True):
+        assert ax.get_xlabel() == f"card {words} ({unit})"
+        assert ax.get_ylabel() == f"fitted {words} ({unit})"
+        assert ax.get_xlim() == ax.get_ylim(), name  # square: the same range on both axes
+        (diagonal,) = [ln for ln in ax.get_lines() if ln.get_linestyle() == "--"]
+        assert list(diagonal.get_xdata()) == list(diagonal.get_ydata())
+        assert hexed(diagonal.get_color()) == hexed(pal["text"])
+        for device, shape in figures.STYLE["device_markers"].items():
+            doc = _corners(device)
+            t = doc["tunables"][name]
+            for c in figures.STYLE["corner_markers"]:
+                xy = (t["card_shift"][c] * factor, t["tcad_shift"][c] * factor)
+                (pt,) = [ln for ln in ax.get_lines() if ln.get_marker() == shape
+                         and (ln.get_xdata()[0], ln.get_ydata()[0]) == xy]  # fmt: skip
+                want = pal[figures.CORNER_HIGHLIGHT.get(c, "muted")]
+                assert hexed(pt.get_markerfacecolor()) == hexed(want), (device, c)
+                assert hexed(pt.get_markeredgecolor()) == hexed(pal["text"]), (device, c)
+                hits = hits or name in doc["corners"][c]["bound_hits"]
+    (legend,) = fig.legends
+    words = [tx.get_text() for tx in legend.get_texts()]
+    tail = [figures.LIMIT_RING_LABEL] if hits else []
+    assert words == ["ff", "ss", "fs or sf", "nfet", "pfet", "fit = card", *tail], words
 
 
 def test_calibration_counts_are_derived():
