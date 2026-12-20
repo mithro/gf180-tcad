@@ -913,6 +913,15 @@ def test_process_cell_draws_the_parts_in_place(palette):
     for t in ax.texts:
         b = t.get_window_extent(renderer)
         assert 0 <= b.x0 and b.x1 <= w and 0 <= b.y0 and b.y1 <= h, t.get_text()
+    # and no two words drawn over each other (a part's name over its doping, among others):
+    # the words' own extents, without an annotation's leader or arrow
+    from matplotlib.text import Text
+
+    words = [t for t in ax.texts if t.get_text()]
+    boxes = [Text.get_window_extent(t, renderer) for t in words]
+    for n, first in enumerate(boxes):
+        for m in range(n + 1, len(boxes)):
+            assert not first.overlaps(boxes[m]), (words[n].get_text(), words[m].get_text())
 
 
 def _fill_box(collection) -> tuple[float, float, float, float]:
