@@ -2461,6 +2461,54 @@ def test_calibration_figure_draws_the_result_files():
                 assert [doc["start"][name]] in xs and [doc["values"][name]] in xs, (device, name)
                 left, right = ax.get_xlim()
                 assert left < lo and hi < right, (palette, name)  # the limit marks are not clipped
+            # the alt text: a grey bar per transistor between two tick marks, an open circle at
+            # the start and a filled diamond at the fitted value
+            import figure_looks as fl
+            import matplotlib.colors
+
+            pal = figures.PALETTES[palette]
+
+            def hexed(c):
+                return matplotlib.colors.to_hex(c)
+
+            for row, device in enumerate(_FITS):
+                doc = _fit(device)
+                lo, hi = doc["bounds"][name]
+                on_row = [
+                    ln for ln in ax.get_lines() if list(ln.get_ydata()) in ([row], [row, row])
+                ]
+                (bar,) = [
+                    ln
+                    for ln in on_row
+                    if list(ln.get_xdata()) == [lo, hi] and ln.get_marker() in ("None", "")
+                ]
+                (ticks,) = [
+                    ln
+                    for ln in on_row
+                    if list(ln.get_xdata()) == [lo, hi] and ln.get_marker() == "|"
+                ]
+                (start,) = [
+                    ln
+                    for ln in on_row
+                    if list(ln.get_xdata()) == [doc["start"][name]] and ln.get_marker() == "o"
+                ]
+                (fitted,) = [
+                    ln
+                    for ln in on_row
+                    if list(ln.get_xdata()) == [doc["values"][name]] and ln.get_marker() == "D"
+                ]
+                fl.look(bar, name, color=pal["band"], ls="-")
+                fl.look(ticks, name, color=pal["text"], ls="None")
+                assert hexed(start.get_markerfacecolor()) == hexed(pal["background"]), name  # open
+                assert hexed(start.get_markeredgecolor()) == hexed(pal["text"]), name
+                assert hexed(fitted.get_markerfacecolor()) == hexed(pal["highlight"]), (
+                    name
+                )  # filled
+                labels = (bar.get_label(), start.get_label(), fitted.get_label())
+                if row == 0:  # one legend entry each, from the first row
+                    assert labels == ("limits", "start", "fitted"), labels
+                else:
+                    assert all(label.startswith("_") for label in labels), labels
 
 
 def test_calibration_figure_is_registered():
