@@ -3261,31 +3261,54 @@ def test_lattice_panels_draw_what_the_alt_texts_say(panels, palette):
         for ln in holes:
             assert ln.get_markerfacecolor() == "none"  # open
             assert hexed(ln.get_markeredgecolor()) == hexed(pal["hole"])
-        # where they sit: an open circle on a bond, in place of one of its dots; the free
-        # electron beside the broken bond, or near the donor; the acceptor's hole in a bond
-        # next to it
+        # each bond a line from end to end (the stubs off the edge atoms too), in the muted
+        # colour, carrying two dots either side of its middle, or one dot and the hole where
+        # the bond is broken
         import numpy as np
 
-        def on_bond(x, y):
-            for (x0, y0), (x1, y1) in figures.lattice_bonds(n):
-                d = np.array([x1 - x0, y1 - y0])
-                t = np.dot([x - x0, y - y0], d) / np.dot(d, d)
-                foot = np.array([x0, y0]) + np.clip(t, 0, 1) * d
-                # a bond's two dots sit either side of its line, bond_pair_gap apart
-                off = np.hypot(*(np.array([x, y]) - foot))
-                if off <= figures.STYLE["bond_pair_gap"] * 1.01 and 0 < t < 1:
-                    return True
-            return False
+        gap = figures.STYLE["bond_pair_gap"]
+        segments = {tuple(sorted(map(tuple, zip(ln.get_xdata(), ln.get_ydata()))))
+                    for ln in lines if ln.get_gid() is None and len(ln.get_xdata()) == 2}  # fmt: skip
+        dots = [(ln.get_xdata()[0], ln.get_ydata()[0]) for ln in bond_dots]
+        hole_at = [(ln.get_xdata()[0], ln.get_ydata()[0]) for ln in holes]
+        broken = []
+        for a, b in figures.lattice_bonds(n):
+            assert tuple(sorted((tuple(map(float, a)), tuple(map(float, b))))) in {
+                tuple(tuple(map(float, e)) for e in seg) for seg in segments}, (name, a, b)  # fmt: skip
+            mid = (np.asarray(a, float) + np.asarray(b, float)) / 2
+            across = np.array([-(b[1] - a[1]), b[0] - a[0]], float)
+            across /= np.hypot(*across)
+            spots = [mid + gap * across, mid - gap * across]
 
-        for ln in holes:
-            x, y = ln.get_xdata()[0], ln.get_ydata()[0]
-            assert on_bond(x, y), (name, x, y)
+            def at(points, spot):
+                return [p for p in points if np.hypot(*(np.asarray(p) - spot)) < 1e-9]
+
+            here = [len(at(dots, sp)) for sp in spots]
+            holed = [len(at(hole_at, sp)) for sp in spots]
+            assert [d + h for d, h in zip(here, holed, strict=True)] == [1, 1], (name, a, b)
+            if sum(holed):
+                broken.append((a, b))
+        assert len(broken) == len(holes)
+        for a, b in broken:
+            # the hole on a bond between two silicon atoms: neither end the centre atom, whose
+            # own bonds stay whole (an acceptor that took the electron is a negative ion)
+            assert tuple(a) != centre and tuple(b) != centre, (name, a, b)
             if spec["centre"] == "acceptor":
-                # on a bond of a neighbouring atom, within 1.5 grid spacings of the acceptor
-                assert np.hypot(x - centre[0], y - centre[1]) < 1.5, (name, x, y)
+                mid = (np.asarray(a, float) + np.asarray(b, float)) / 2
+                assert np.hypot(*(mid - centre)) < 1.5, (name, a, b)  # nearby
+        # the free electron in a gap of the grid: off every atom and every bond line, and
+        # beside the broken bond or near the donor
+        r = figures.STYLE["atom_radius"]
         for ln in frees:
             x, y = ln.get_xdata()[0], ln.get_ydata()[0]
-            near = (holes[0].get_xdata()[0], holes[0].get_ydata()[0]) if holes else centre
+            for i in range(n):
+                for j in range(n):
+                    assert np.hypot(x - i, y - j) >= 1.5 * r, (name, x, y)
+            for a, b in figures.lattice_bonds(n):
+                d = np.asarray(b, float) - np.asarray(a, float)
+                t = np.clip(np.dot([x - a[0], y - a[1]], d) / np.dot(d, d), 0, 1)
+                assert np.hypot(*(np.array([x, y]) - (np.asarray(a, float) + t * d))) > gap
+            near = hole_at[0] if hole_at else centre
             assert np.hypot(x - near[0], y - near[1]) < 1, (name, x, y, near)
     # the legend: each key drawn like the dots its words name
     (legend,) = fig.legends
@@ -3294,9 +3317,24 @@ def test_lattice_panels_draw_what_the_alt_texts_say(panels, palette):
     (_t, bond), (_t2, free), (_t3, hole) = keys
     assert hexed(bond.get_markerfacecolor()) == hexed(pal["text"])
     assert hexed(free.get_markerfacecolor()) == hexed(pal["electron"])
+    assert hexed(free.get_markeredgecolor()) == hexed(pal["text"])
     assert free.get_markersize() > bond.get_markersize()
     assert hole.get_markerfacecolor() == "none"
     assert hexed(hole.get_markeredgecolor()) == hexed(pal["hole"])
+
+
+@pytest.mark.parametrize(("name", "panels"), [("silicon-bonds", ("perfect crystal", "one broken bond")),
+                                              ("silicon-dopants", ("donor", "acceptor"))])  # fmt: skip
+def test_lattice_figures_put_the_panels_in_the_alt_texts_order(name, panels, monkeypatch):
+    """The published figures draw their panels as the alt texts place them: the perfect crystal
+    left of the broken bond, the donor (plus) left of the acceptor (minus)."""
+    from gf180tcad.explain import figures
+
+    asked = []
+    real = figures.lattice_figure
+    monkeypatch.setattr(figures, "lattice_figure", lambda p, pal: asked.append(p) or real(p, pal))
+    figures.FIGURES[name]("light")
+    assert asked == [panels]
 
 
 def test_lattice_figures_are_registered():
