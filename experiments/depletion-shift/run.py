@@ -4,7 +4,7 @@
     uv run --locked python experiments/depletion-shift/run.py WORKDIR DEVICE GID VARIANT...
 
 On a clean checkout, with no other sandbox job running. Each variant is ``variant.py``
-(``split.py`` for one of :data:`SPLITS`) in the 2D results image (16 GiB, one CPU), in
+(``split.py`` for one of :data:`SPLITS`, ``doping.py`` for one of :data:`DOPING`) in the 2D results image (16 GiB, one CPU), in
 ``WORKDIR/DEVICE/GID/VARIANT``, which must be outside the repository. A variant whose
 ``result.json`` exists is skipped, and one that was cut off resumes from its saved points, only
 under the same pins. Each run's ``pins.json`` holds the commit and the image.
@@ -19,7 +19,8 @@ from gf180tcad.sandbox import REPO_ROOT
 from gf180tcad.tcad import image_ref
 from gf180tcad.tcad.__main__ import JOB_CPUS, JOB_MEM_2D, job_image
 
-#: split.py's variants (they run split.py; every other name runs variant.py).
+#: split.py's variants (they run split.py; doping.py's run doping.py; every other name runs
+#: variant.py).
 SPLITS = ("float", "contacts")  # record.SPLITS
 #: doping.py's variants (record.DOPING).
 DOPING = ("peak-half", "peak-double", "depth-shallow", "depth-deep", "reach-half", "reach-double")

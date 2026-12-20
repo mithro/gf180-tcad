@@ -111,9 +111,10 @@ def test_run_picks_each_variants_script():
 
 def test_doping_variants_change_one_property():
     """Each doping variant changes one property of the source/drain profile by its factor and
-    keeps the other two: the peak (stack.build's override), the junction depth (a copy of the
-    process description, the file untouched) or the lateral straggle ratio (the stack
-    module's constant); the vertical straggle follows the peak and the depth."""
+    keeps the other two, checked on the profile it builds: the peak, the junction depth where
+    the Gaussian meets the body doping, and the lateral straggle (µm), which the peak and depth
+    variants hold at the reference's by setting the stack's ratio. The process description and
+    the stack's constant are left untouched."""
     from gf180tcad.tcad import stack as st
     from gf180tcad.tcad.__main__ import load_params
 
@@ -127,22 +128,92 @@ def test_doping_variants_change_one_property():
     proc, _sha = load_params("nfet_05v0", "calibrated")
     base = proc.values()
     ratio0 = st.LATERAL_STRAGGLE_RATIO
+    peak0, xj0, body = base["sd_peak_cm3"], base["xj_um"], base["n_ch_cm3"]
+
+    def profile(new, ratio, peak):
+        """The built profile's peak, junction depth (where the Gaussian equals the body doping)
+        and lateral straggle (µm)."""
+        s = st.sd_straggle_um(new, peak)
+        xj = s * math.sqrt(2 * math.log(peak / body))  # peak * exp(-xj² / 2s²) = body
+        return {"sd_peak_cm3": peak, "xj_um": xj, "lateral_straggle_ratio": ratio * s}
+
+    lateral0 = profile(proc, ratio0, peak0)["lateral_straggle_ratio"]
+    assert profile(proc, ratio0, peak0)["xj_um"] == pytest.approx(xj0)
     for name, (prop, factor) in doping.DOPING.items():
         new, ratio, peak, value = doping.changed(proc, name)
-        got = {"sd_peak_cm3": peak, "xj_um": new.values()["xj_um"],
-               "lateral_straggle_ratio": ratio}  # fmt: skip
-        want = {"sd_peak_cm3": base["sd_peak_cm3"], "xj_um": base["xj_um"],
-                "lateral_straggle_ratio": ratio0}  # fmt: skip
+        want = {"sd_peak_cm3": peak0, "xj_um": xj0, "lateral_straggle_ratio": lateral0}
         want[prop] *= factor
-        assert got == pytest.approx(want), name
+        assert profile(new, ratio, peak) == pytest.approx(want), name
         assert value == pytest.approx(want[prop]), name
-        # everything else in the process description is unchanged
-        rest = {k: v for k, v in new.values().items() if k != "xj_um"}
-        assert rest == {k: v for k, v in base.items() if k != "xj_um"}, name
-        assert st.sd_straggle_um(new, peak) == pytest.approx(
-            want["xj_um"] / math.sqrt(2 * math.log(want["sd_peak_cm3"] / base["n_ch_cm3"]))
-        ), name
-    assert proc.values() == base and st.LATERAL_STRAGGLE_RATIO == ratio0  # nothing changed
+        assert {k: v for k, v in new.values().items() if k != "xj_um"} == {
+            k: v for k, v in base.items() if k != "xj_um"}, name  # fmt: skip
+        assert isinstance(new.params, type(proc.params)), name  # read-only, as loaded
+    assert proc.values() == base and st.LATERAL_STRAGGLE_RATIO == ratio0
+
+
+def test_doping_run_builds_the_changed_cell(monkeypatch, tmp_path):
+    """run() builds the cell from the changed process description, peak and ratio (the ratio in
+    force while the cross-section is built), sweeps that cross-section, and adds only keys the
+    record knows (record.EXTRA)."""
+    from gf180tcad.tcad import stack as st
+
+    doping, record = _module("doping"), _module("record")
+    seen = {}
+
+    def build(proc, cell, *, with_sd, sd_peak_cm3=None, **kw):
+        seen["build"] = (proc.values()["xj_um"], sd_peak_cm3, st.LATERAL_STRAGGLE_RATIO, with_sd)
+        return "cross-section"
+
+    def simulate(proc, geometry, **kw):
+        seen["simulate"] = (proc.values()["xj_um"], kw["structure"], kw["with_sd"])
+        return "cv"
+
+    monkeypatch.setattr(doping.st, "build", build)
+    monkeypatch.setattr(doping.st, "cell", lambda device, geometry: "cell")
+    monkeypatch.setattr(doping.moscap2d, "simulate", simulate)
+    monkeypatch.setattr(doping.moscap2d, "to_dict", lambda cv: {"cv": cv})
+    ratio0 = st.LATERAL_STRAGGLE_RATIO
+    try:
+        for name in doping.DOPING:
+            from gf180tcad.tcad.__main__ import load_params
+
+            proc0, _sha = load_params("nfet_05v0", "calibrated")
+            new, ratio, peak, _value = doping.changed(proc0, name)
+            d = doping.run("nfet_05v0", "w10p0_l0p60", name, tmp_path)
+            assert seen["build"] == (new.values()["xj_um"], peak, ratio, True), name
+            assert seen["simulate"] == (new.values()["xj_um"], "cross-section", True), name
+            assert set(d) - {"cv"} <= set(record.EXTRA), name
+            st.LATERAL_STRAGGLE_RATIO = ratio0
+    finally:
+        st.LATERAL_STRAGGLE_RATIO = ratio0
+
+
+def test_record_carries_a_doping_change(monkeypatch, tmp_path):
+    """record.py takes a doping.py result (whose doping_change the C-V reader must not see)
+    and keeps its doping_change in the record."""
+    record = _module("record")
+    run = tmp_path / "nfet_05v0" / "w10p0_l0p60" / "peak-half"
+    run.mkdir(parents=True)
+    change = {"property": "sd_peak_cm3", "factor": 0.5, "value": 5e19,
+              "vertical_straggle_um": 0.04, "lateral_straggle_um": 0.04}  # fmt: skip
+    result = {"variant": "peak-half", "gid": "w10p0_l0p60", "with_bias": False, "with_sd": True,
+              "sd_doping": True, "sd_contacts": True, "poly_bias_nm": 0.0, "vg": [0.0],
+              "w_um": 10.0, "cgg_ff_per_um": [1.0], "calibration_sha256": "x", "edge_fit": None,
+              "elapsed_s": 1.0, "doping_change": change}  # fmt: skip
+    (run / "result.json").write_text(json.dumps(result), "utf-8")
+    (run / "pins.json").write_text(json.dumps({"commit": "c"}), "utf-8")
+    seen = {}
+
+    def crossings(device, gid, result):
+        seen["keys"] = {k for k in result if k not in record.EXTRA}  # what the C-V reader sees
+        return {}
+
+    monkeypatch.setattr(record, "crossings", crossings)
+    monkeypatch.setattr(record, "pins_at", lambda commit, name: {})
+    out = tmp_path / "record.json"
+    assert record.main(tmp_path, "nfet_05v0", "w10p0_l0p60", out) == 0
+    assert "doping_change" not in seen["keys"]
+    assert json.loads(out.read_text("utf-8"))["variants"]["peak-half"]["doping_change"] == change
 
 
 def test_page_keys_name_the_right_variants():

@@ -8,17 +8,22 @@ variant.py's ``nobias`` cell (source and drain, poly as drawn) is the reference:
 Gaussian profile of the process file, peak ``sd_peak_cm3`` at the surface, falling to the body
 doping at the junction depth ``xj_um``, with a lateral straggle of
 :data:`gf180tcad.tcad.stack.LATERAL_STRAGGLE_RATIO` times the vertical one under the poly edge.
-Each VARIANT changes one of those three and keeps the other two:
+Each VARIANT changes one of three properties and keeps the other two:
 
-- ``peak-half`` and ``peak-double``: the peak times 1/2 or 2 (the junction depth kept, so the
-  vertical straggle follows);
-- ``depth-shallow`` and ``depth-deep``: the junction depth times 3/4 or 5/4 (the peak kept);
-- ``reach-half`` and ``reach-double``: the lateral straggle ratio times 1/2 or 2, how far the
-  doping reaches under the gate (the vertical profile kept).
+- ``peak-half`` and ``peak-double``: the peak times 1/2 or 2;
+- ``depth-shallow`` and ``depth-deep``: the junction depth times 3/4 or 5/4;
+- ``reach-half`` and ``reach-double``: the lateral straggle, how far the doping reaches under
+  the gate, times 1/2 or 2.
+
+The vertical straggle follows from the peak and the depth (the Gaussian meets the body doping
+at the junction depth), and the stack's lateral straggle is the ratio times it. So the peak and
+depth variants set the ratio to keep the lateral straggle, in µm, at the reference's; only the
+reach variants move it.
 
 Each is swept as variant.py sweeps (``moscap2d.simulate`` with ``state_dir``, the mesh a 2D job
 uses, the job's gate biases) and writes ``OUT_DIR/result.json`` in variant.py's form, with the
-changed property and its value under ``doping_change``.
+changed property, its factor and value, and the profile's vertical and lateral straggles
+(µm) under ``doping_change``.
 """
 
 import dataclasses
@@ -26,6 +31,7 @@ import json
 import sys
 import time
 from pathlib import Path
+from types import MappingProxyType
 
 from gf180tcad.tcad import meshconv, moscap2d
 from gf180tcad.tcad import stack as st
@@ -43,22 +49,32 @@ DOPING = {
 
 
 def changed(proc, variant: str):
-    """The process description and the lateral straggle ratio of ``variant``, and the changed
+    """``variant``'s process description, lateral straggle ratio and peak, and the changed
     property's value: the peak as ``stack.build``'s override, the junction depth in a copy of
     the process description (it is a fixed parameter, which ``with_values`` refuses), the
-    ratio as the stack module's constant."""
+    lateral straggle through the stack module's ratio. The peak and depth variants set the ratio
+    so that the lateral straggle (µm) stays the reference's."""
     name, factor = DOPING[variant]
-    ratio = st.LATERAL_STRAGGLE_RATIO
-    peak = proc.values()["sd_peak_cm3"]
+    ratio0 = st.LATERAL_STRAGGLE_RATIO
+    peak0 = proc.values()["sd_peak_cm3"]
+    lateral0 = ratio0 * st.sd_straggle_um(proc, peak0)
+    new, peak = proc, peak0
     if name == "sd_peak_cm3":
-        peak *= factor
-        return proc, ratio, peak, peak
-    if name == "xj_um":
+        peak = peak0 * factor
+    elif name == "xj_um":
         p = proc.params["xj_um"]
-        params = {**proc.params, "xj_um": dataclasses.replace(p, value=p.value * factor)}
-        return dataclasses.replace(proc, params=params), ratio, peak, p.value * factor
-    ratio *= factor
-    return proc, ratio, peak, ratio
+        params = MappingProxyType(
+            {**proc.params, "xj_um": dataclasses.replace(p, value=p.value * factor)}
+        )
+        new = dataclasses.replace(proc, params=params)
+    vertical = st.sd_straggle_um(new, peak)
+    lateral = lateral0 * factor if name == "lateral_straggle_ratio" else lateral0
+    value = {
+        "sd_peak_cm3": peak,
+        "xj_um": new.values()["xj_um"],
+        "lateral_straggle_ratio": lateral,
+    }[name]
+    return new, lateral / vertical, peak, value
 
 
 def run(device: str, gid: str, variant: str, out: Path) -> dict:
@@ -66,6 +82,7 @@ def run(device: str, gid: str, variant: str, out: Path) -> dict:
     if proc.values()["poly_bias_nm"] != 0.0:
         raise SystemExit(f"{device}: poly_bias_nm is {proc.values()['poly_bias_nm']}, not 0")
     proc, ratio, peak, value = changed(proc, variant)
+    vertical = st.sd_straggle_um(proc, peak)
     st.LATERAL_STRAGGLE_RATIO = ratio  # read by stack's doping at build time
     xs = st.build(proc, st.cell(device, geometry_of(device, gid)), with_sd=True, sd_peak_cm3=peak)
     t0 = time.monotonic()
@@ -81,7 +98,13 @@ def run(device: str, gid: str, variant: str, out: Path) -> dict:
         with_bias=False,
         sd_doping=True,
         sd_contacts=True,
-        doping_change={"property": name, "factor": factor, "value": value},
+        doping_change={
+            "property": name,
+            "factor": factor,
+            "value": value,
+            "vertical_straggle_um": vertical,
+            "lateral_straggle_um": ratio * vertical,
+        },
         poly_bias_nm=0.0,
         calibration_sha256=calibration_sha256,
         edge_fit=None,
