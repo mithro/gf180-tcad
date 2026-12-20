@@ -988,7 +988,7 @@ Cgg of the {term}`nfet_05v0` W10/L0.6 cell against u in each variant, and of SPI
 ```
 
 {numref}`tab-moscap2d-dshift` gives each variant's crossing shifts from SPICE TT. The
-records of both cells are in {repo}`results/depletion-shift`.
+records of the cells are in {repo}`results/depletion-shift`.
 
 ~~~{table} The crossing shifts from SPICE TT of the nfet W10/L0.6 cell in each variant.
 :name: tab-moscap2d-dshift
@@ -1099,6 +1099,43 @@ The inversion shifts of the pfet variants are {{ lim_dshift_pfet_committed_inv_m
 {{ lim_dshift_pfet_committed_c_min }}, {{ lim_dshift_pfet_nobias_c_min }},
 {{ lim_dshift_pfet_float_c_min }} and {{ lim_dshift_pfet_bare_c_min }} fF, and SPICE's is
 {{ lim_dshift_pfet_spice_c_min }} fF.
+
+The {term}`nfet_05v0` W10/L0.7 cell, one gate length up from the first, is a
+{{ lim_v2d_nfet_w10p0_l0p70_dv_dep_verdict }} cell on its depletion crossing. It is swept in three variants:
+the committed cell, the cell at the drawn poly length, and that cell without its source and
+drain. {numref}`fig-moscap2d-dnfet07` shows them, and {numref}`tab-moscap2d-dnfet07-shifts` gives
+their shifts.
+
+```{figure} /_generated/limitations/depletion-nfet07-light.svg
+:name: fig-moscap2d-dnfet07
+:figclass: only-light
+:alt: Three capacitance curves against gate bias and a dotted SPICE curve. The two cells with source/drain doping have a shallow minimum and cross left of SPICE; the cell without it dips lower and crosses right of it.
+
+Cgg of the {term}`nfet_05v0` W10/L0.7 cell against u in three variants, and of SPICE TT (dotted). Coloured: with the source/drain doping; grey: without. Solid: the committed cell; dashed: at the drawn poly length. Each vertical line marks that curve's depletion crossing, and each dot its midpoint level.
+```
+
+```{figure} /_generated/limitations/depletion-nfet07-dark.svg
+:figclass: only-dark
+:alt: Three capacitance curves against gate bias and a dotted SPICE curve. The two cells with source/drain doping have a shallow minimum and cross left of SPICE; the cell without it dips lower and crosses right of it.
+
+Cgg of the {term}`nfet_05v0` W10/L0.7 cell against u in three variants, and of SPICE TT (dotted). Coloured: with the source/drain doping; grey: without. Solid: the committed cell; dashed: at the drawn poly length. Each vertical line marks that curve's depletion crossing, and each dot its midpoint level.
+```
+
+~~~{table} The crossing shifts from SPICE TT of the nfet W10/L0.7 cell in each variant.
+:name: tab-moscap2d-dnfet07-shifts
+
+| Variant | Bias (nm) | Source/drain | Depletion (mV) | Inversion (mV) |
+|---|---|---|---|---|
+| Committed cell | {{ lim_dshift_nfet07_bias_nm }} | yes | {{ lim_dshift_nfet07_committed_dep_mv }} | {{ lim_dshift_nfet07_committed_inv_mv }} |
+| No poly bias | 0 | yes | {{ lim_dshift_nfet07_nobias_dep_mv }} | {{ lim_dshift_nfet07_nobias_inv_mv }} |
+| Neither | 0 | no | {{ lim_dshift_nfet07_bare_dep_mv }} | {{ lim_dshift_nfet07_bare_inv_mv }} |
+~~~
+
+At the drawn poly length the source and drain move this cell's crossing by
+{{ lim_dshift_nfet07_sd_nobias_mv }} mV, and the bias moves it by {{ lim_dshift_nfet07_bias_mv }} mV
+with them. The least Cgg of the three variants is {{ lim_dshift_nfet07_committed_c_min }},
+{{ lim_dshift_nfet07_nobias_c_min }} and {{ lim_dshift_nfet07_bare_c_min }} fF, in the order of
+{numref}`tab-moscap2d-dnfet07-shifts`, and SPICE's is {{ lim_dshift_nfet07_spice_c_min }} fF.
 
 The doping is a modelled Gaussian ({ref}`moscap2d-sd`), and this study does not separate its
 peak, its depth and its reach under the gate. The other 2D cells are not swept

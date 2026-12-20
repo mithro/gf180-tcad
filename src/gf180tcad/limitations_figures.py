@@ -1989,11 +1989,17 @@ DSHIFT_PFET_CELL = ("pfet_05v0", "w10p0_l0p70")
 #: variant.
 DSHIFT_PFET = {"committed": "committed", "nobias": "nobias", "float": "float",
                "bare": "nosd+nobias"}  # fmt: skip
+#: The second nfet cell of the depletion-shift study, one gate length up from
+#: :data:`DSHIFT_CELL`.
+DSHIFT_NFET07_CELL = ("nfet_05v0", "w10p0_l0p70")
+#: Its variants, as named in the substitutions (``lim_dshift_nfet07_<key>_*``): the record's
+#: variant.
+DSHIFT_NFET07 = {"committed": "committed", "nobias": "nobias", "bare": "nosd+nobias"}
 
 
 def depletion_shift(roots: Roots = DEFAULT_ROOTS, cell: tuple[str, str] = DSHIFT_CELL) -> dict:
-    """The committed depletion-shift record of ``cell`` (:data:`DSHIFT_CELL` or
-    :data:`DSHIFT_PFET_CELL`): the calibrated 2D cell swept with and without its fitted poly
+    """The committed depletion-shift record of ``cell`` (:data:`DSHIFT_CELL`,
+    :data:`DSHIFT_PFET_CELL` or :data:`DSHIFT_NFET07_CELL`): the calibrated 2D cell swept with and without its fitted poly
     length bias and its source/drain doping and contacts (issue #108)."""
     device, gid = cell
     path = Path(roots.spice).parent / "depletion-shift" / f"{device}-{gid}.json"
@@ -2058,6 +2064,21 @@ def _dshift_substitutions(roots: Roots) -> dict[str, str]:
                         "contacts_doped": ("nobias", "float"),
                         "doping_float": ("float", "bare")}.items():  # fmt: skip
         out[f"lim_dshift_pfet_{key}_mv"] = f"{(pdep[a] - pdep[b]) * mv:+.{digits}f}"
+    # the second nfet cell
+    nrec = depletion_shift(roots, DSHIFT_NFET07_CELL)["variants"]
+    device, gid = DSHIFT_NFET07_CELL
+    spice = calcv.load_target(device, _geometry(device, gid), roots.spice).tt.cgg_ff
+    out["lim_dshift_nfet07_spice_c_min"] = f"{min(spice):.{c_digits}f}"
+    for key, name in DSHIFT_NFET07.items():
+        v = nrec[name]
+        out[f"lim_dshift_nfet07_{key}_dep_mv"] = f"{v['dv_dep_v'] * mv:+.{digits}f}"
+        out[f"lim_dshift_nfet07_{key}_inv_mv"] = f"{v['dv_inv_v'] * mv:+.{digits}f}"
+        out[f"lim_dshift_nfet07_{key}_c_min"] = f"{min(v['cgg_total_ff']):.{c_digits}f}"
+    ndep = {k: nrec[n]["u_dep_v"] for k, n in DSHIFT_NFET07.items()}
+    out["lim_dshift_nfet07_bias_nm"] = f"{nrec['committed']['poly_bias_nm']:g}"
+    for key, (a, b) in {"sd_nobias": ("nobias", "bare"),
+                        "bias": ("committed", "nobias")}.items():  # fmt: skip
+        out[f"lim_dshift_nfet07_{key}_mv"] = f"{(ndep[a] - ndep[b]) * mv:+.{digits}f}"
     return out
 
 
@@ -2139,6 +2160,17 @@ def depletion_pfet_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
     labels = {"committed": "committed cell", "nobias": "no poly bias",
               "float": "no bias, doping only", "bare": "no bias, no source/drain"}  # fmt: skip
     return _dshift_draw(palette, roots, DSHIFT_PFET, look, labels, DSHIFT_PFET_CELL)
+
+
+def depletion_nfet07_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
+    """Cgg against u of each of :data:`DSHIFT_NFET07` (the nfet cell of
+    :data:`DSHIFT_NFET07_CELL`) and of SPICE TT, drawn as :func:`depletion_shift_figure` draws its
+    variants: the doped curves left of the other."""
+    look = {"committed": ("highlight", "-"), "nobias": ("highlight", "--"),
+            "bare": ("muted", "--")}  # fmt: skip
+    labels = {"committed": "committed cell", "nobias": "no poly bias",
+              "bare": "no bias, no source/drain"}  # fmt: skip
+    return _dshift_draw(palette, roots, DSHIFT_NFET07, look, labels, DSHIFT_NFET07_CELL)
 
 
 def _meshconv_fitted_substitutions(roots: Roots) -> dict[str, str]:
@@ -3423,6 +3455,7 @@ FIGURES: dict[str, Callable[[str, Roots], bytes]] = {
     "depletion-shift": _svg_of(depletion_shift_figure),
     "depletion-split": _svg_of(depletion_split_figure),
     "depletion-pfet": _svg_of(depletion_pfet_figure),
+    "depletion-nfet07": _svg_of(depletion_nfet07_figure),
     "sd-profile": _svg_of(sd_profile_figure),
     "mesh-grading": _svg_of(mesh_grading_figure),
     "meshconv-1d": _svg_of(meshconv_1d_figure),

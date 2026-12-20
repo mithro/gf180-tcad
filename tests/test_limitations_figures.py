@@ -61,6 +61,7 @@ FIGURES = [
     "depletion-shift",
     "depletion-split",
     "depletion-pfet",
+    "depletion-nfet07",
     "sd-profile",
     "mesh-grading",
     "meshconv-1d",
@@ -1045,6 +1046,14 @@ def check_depletion_pfet(fig):
     }, lf.DSHIFT_PFET_CELL)  # fmt: skip
 
 
+def check_depletion_nfet07(fig):
+    """Solid: the committed cell; dashed: at the drawn poly length."""
+    _check_dshift(fig, lf.DSHIFT_NFET07, {
+        "committed": ("committed cell", "-"), "nobias": ("no poly bias", "--"),
+        "bare": ("no bias, no source/drain", "--"),
+    }, lf.DSHIFT_NFET07_CELL)  # fmt: skip
+
+
 def check_sd_profile(fig):
     d = Drawn(fig)
     top, bottom = fig.axes
@@ -1905,6 +1914,7 @@ CHECKS = {
     "depletion-shift": (lf.depletion_shift_figure, check_depletion_shift),
     "depletion-split": (lf.depletion_split_figure, check_depletion_split),
     "depletion-pfet": (lf.depletion_pfet_figure, check_depletion_pfet),
+    "depletion-nfet07": (lf.depletion_nfet07_figure, check_depletion_nfet07),
     "sd-profile": (lf.sd_profile_figure, check_sd_profile),
     "mesh-grading": (lf.mesh_grading_figure, check_mesh_grading),
     "meshconv-1d": (lf.meshconv_1d_figure, check_meshconv_1d),
