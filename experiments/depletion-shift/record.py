@@ -20,9 +20,10 @@ from gf180tcad.sandbox import REPO_ROOT
 from gf180tcad.tcad import moscap2d, process
 from gf180tcad.tcad.__main__ import geometry_of
 
-#: The keys variant.py adds to moscap2d.to_dict's data (its with_sd is the C-V's own field).
+#: The keys variant.py, split.py and doping.py add to moscap2d.to_dict's data (its with_sd is the
+#: C-V's own field).
 EXTRA = ("variant", "gid", "with_bias", "sd_doping", "sd_contacts", "poly_bias_nm", "calibration_sha256",
-         "edge_fit", "elapsed_s")  # fmt: skip
+         "edge_fit", "elapsed_s", "doping_change")  # fmt: skip
 
 
 def crossings(device: str, gid: str, result: dict) -> dict:
@@ -52,11 +53,16 @@ def _at(commit: str, path: str) -> bytes:
 
 #: split.py's variants (run.py's SPLITS); every other variant ran variant.py.
 SPLITS = ("float", "contacts")
+#: doping.py's variants (run.py's DOPING).
+DOPING = ("peak-half", "peak-double", "depth-shallow", "depth-deep", "reach-half", "reach-double")
 
 
 def script(variant: str) -> str:
-    """The experiment script ``variant`` ran: split.py for a split, else variant.py."""
-    return "split.py" if variant in SPLITS else "variant.py"
+    """The experiment script ``variant`` ran: split.py for a split, doping.py for a doping
+    change, else variant.py."""
+    if variant in SPLITS:
+        return "split.py"
+    return "doping.py" if variant in DOPING else "variant.py"
 
 
 def pins_at(commit: str, variant: str) -> dict:
@@ -97,6 +103,8 @@ def main(workdir: Path, device: str, gid: str, out: Path) -> int:
             "pins": {**pins, **pins_at(pins["commit"], run.name)},
             "calibration_sha256": result["calibration_sha256"],
             "edge_fit": result["edge_fit"],
+            # doping.py's runs: the changed property, its factor and value, and the straggles
+            **({"doping_change": result["doping_change"]} if "doping_change" in result else {}),
         }
     if not variants:
         print(f"no finished variant under {workdir / device / gid}", file=sys.stderr)
