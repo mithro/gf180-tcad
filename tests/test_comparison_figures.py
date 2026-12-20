@@ -468,7 +468,9 @@ def test_instance_plan_draws_the_template_extents(palette):
     assert len(arrows) == 3
     xs_w = [sp for sp in spans if sp[0] == sp[1]]  # the vertical one: W
     (w_span,) = xs_w
-    assert w_span[3] - w_span[2] == pytest.approx(w)
+    # W runs from 0 to W on the transistor, inside the gate strip, its label just right of it
+    assert (w_span[2], w_span[3]) == (0, round(w, 9)) and g_lo < w_span[0] < g_hi
+    assert w_span[0] < text["W = 1.6 µm"][0] < g_hi
     horiz = sorted(sp for sp in spans if sp[2] == sp[3])
     assert len(horiz) == 2
     l_span = [sp for sp in horiz if sp[0] == round(g_lo, 9) and sp[1] == round(g_hi, 9)]
@@ -476,6 +478,7 @@ def test_instance_plan_draws_the_template_extents(palette):
     assert len(l_span) == 1 and len(sd_span) == 1, horiz
     assert l_span[0][1] - l_span[0][0] == pytest.approx(0.7)
     assert sd_span[0][1] - sd_span[0][0] == pytest.approx(0.18)
+    assert l_span[0][2] > w and sd_span[0][2] < 0  # L above the transistor, the length below
 
 
 @pytest.mark.parametrize("figure", ["cv_fit_figure", "cv_validation_figure"])
