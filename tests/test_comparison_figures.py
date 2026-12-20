@@ -640,6 +640,40 @@ def test_pdk_sweeps_draw_both_trees(palette):
                 line = _artist(fig, f"{name} {k}", ax)
                 assert _close(line.get_xdata(), np.abs(cols["vg"][keep]))
                 assert _close(line.get_ydata(), np.abs(cols["id"][keep]) * 1e6)
+    # the alt text and caption: two log plots, nfet and pfet side by side, at W = L = 10 µm, one
+    # line per body bias in each tree; the image's PDK solid in the device colour, open_pdks
+    # d658698 dashed in the text colour on top, each dashed line on its solid line
+    assert gid == "w10p0_l10p00"
+    pal = cf.ef.PALETTES[palette]
+    fig.canvas.draw()
+    left, right = _axis(fig, "nfet_05v0"), _axis(fig, "pfet_05v0")
+    assert left.get_window_extent().x1 <= right.get_window_extent().x0
+    carrier = {"nfet_05v0": "electron", "pfet_05v0": "hole"}
+    for device, short in (("nfet_05v0", "nfet"), ("pfet_05v0", "pfet")):
+        ax = _axis(fig, device)
+        assert ax.get_title() == f"{short} W10/L10"
+        assert ax.get_yscale() == "log" and ax.get_xlabel() == "|Vg| (V)"
+        n_bias = len(dict.fromkeys(_csv("spice", "ngspice", "typical", device, gid,
+                                        "idvg_lin.csv")["vb"].tolist()))  # fmt: skip
+        assert n_bias == 3
+        assert len(ax.get_lines()) == 2 * n_bias
+        for k in range(n_bias):
+            solid, dashed = _artist(fig, f"image {k}", ax), _artist(fig, f"d658698 {k}", ax)
+            fl.look(solid, f"{device} image {k}", label="PDK of the image" if k == 0 else None,
+                    color=pal[carrier[device]], ls="-")  # fmt: skip
+            fl.look(dashed, f"{device} d658698 {k}",
+                    label="open_pdks d658698" if k == 0 else None, color=pal["text"],
+                    ls="--")  # fmt: skip
+            assert dashed.get_zorder() > solid.get_zorder()  # on top, so both show
+            assert _close(dashed.get_xdata(), solid.get_xdata())
+            assert np.allclose(dashed.get_ydata(), solid.get_ydata(), rtol=1e-3)  # lies on it
+    assert _axis(fig, "nfet_05v0").get_ylabel() == "|Id| (µA)"
+    (legend,) = fig.legends
+    keys = list(zip(legend.get_texts(), legend.legend_handles, strict=True))
+    assert [t.get_text() for t, _h in keys] == ["PDK of the image", "open_pdks d658698"]
+    for (text, handle), (colour, ls) in zip(keys, ((pal["electron"], "-"), (pal["text"], "--")),
+                                            strict=True):  # fmt: skip
+        fl.look(handle, text.get_text(), label=text.get_text(), color=colour, ls=ls)
 
 
 def test_start_stack_labels_are_the_process_file():
