@@ -678,7 +678,7 @@ At each gate bias, the line is fitted through the W = 10 µm cells that have a 2
 ```{figure} /_generated/comparison/edge-capacitance-light.svg
 :name: fig-cv-edge
 :figclass: only-light
-:alt: Four panels against u. Top, edge capacitance per width: the dashed 2D line lies above the solid SPICE line at u = −5 V and below it at +5 V. Bottom, capacitance per area: the nfet's two lines nearly coincide; the pfet's part near the dip, where the SPICE line has a narrow peak and a lower minimum.
+:alt: Four panels against u. Top, edge capacitance per width: the dashed 2D line lies above the solid SPICE line at u = −5 V and below it at +5 V. The pfet's SPICE line dips below zero near u = −1 V. Bottom, capacitance per area: the nfet's two lines nearly coincide. The pfet's lines part near the dip, where the SPICE line has a narrow peak and a lower minimum.
 
 The edge capacitance per width (top) and the capacitance per area (bottom) of each device
 against u: SPICE at the {term}`typical corner <TT>` (solid), the calibrated 2D cells (dashed) and
@@ -688,7 +688,7 @@ cells at one bias.
 
 ```{figure} /_generated/comparison/edge-capacitance-dark.svg
 :figclass: only-dark
-:alt: Four panels against u. Top, edge capacitance per width: the dashed 2D line lies above the solid SPICE line at u = −5 V and below it at +5 V. Bottom, capacitance per area: the nfet's two lines nearly coincide; the pfet's part near the dip, where the SPICE line has a narrow peak and a lower minimum.
+:alt: Four panels against u. Top, edge capacitance per width: the dashed 2D line lies above the solid SPICE line at u = −5 V and below it at +5 V. The pfet's SPICE line dips below zero near u = −1 V. Bottom, capacitance per area: the nfet's two lines nearly coincide. The pfet's lines part near the dip, where the SPICE line has a narrow peak and a lower minimum.
 
 The edge capacitance per width (top) and the capacitance per area (bottom) of each device
 against u: SPICE at the {term}`typical corner <TT>` (solid), the calibrated 2D cells (dashed) and

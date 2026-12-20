@@ -1323,8 +1323,16 @@ def test_edge_figure_draws_the_split(palette):
         gap = np.max(np.abs(a2 - a_s)) / (a_s.max() - a_s.min())
         assert (gap < 1 / 6) == (device == "nfet_05v0"), (device, gap)
         if device == "pfet_05v0":
+            # the SPICE edge line dips below zero near u = -1 V
+            assert spice.min() < 0 and abs(u[np.argmin(spice)] + 1) <= 0.5, u[np.argmin(spice)]
+            # the SPICE area line's narrow peak: a local maximum above both its flat ends, where
+            # the lines part most; and its minimum lower than the 2D line's
             at = u[np.argmax(np.abs(a2 - a_s))]
-            assert -2 < at < 2, at  # near the dip
+            near = np.abs(u - at) <= 0.5
+            peak = np.argmax(np.where(near, a_s, -np.inf))
+            assert a_s[peak] > max(a_s[0], a_s[-1]), (a_s[peak], a_s[0], a_s[-1])
+            assert 0 < peak < len(u) - 1 and a_s[peak - 1] < a_s[peak] > a_s[peak + 1]
+            assert a_s.min() < a2.min(), (a_s.min(), a2.min())
 
 
 def _edge_numbers() -> dict:
