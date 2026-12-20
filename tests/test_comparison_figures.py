@@ -556,6 +556,24 @@ def test_cgg_split_draws_the_bookkeeping(palette):
     page = (REPO_ROOT / "docs/comparison/cv-agreement.md").read_text("utf-8")
     end = min(u)
     assert f"it is {par[end]:.2f} of {total[end]:.2f} fF" in page
+    # the caption and alt text: the nfet at W = 10 µm, L = 0.6 µm; a solid total, a dashed
+    # intrinsic part with a deep dip, and a low, flatter dotted overlap, fringe and gate-bulk part
+    assert (cf.SPLIT_DEVICE, cf.SPLIT_GEOMETRY) == ("nfet_05v0", "w10p0_l0p60")
+    pal = cf.ef.PALETTES[palette]
+    (ax,) = fig.axes
+    assert ax.get_ylabel() == "Cgg, nfet W10/L0.6 (fF)" and ax.get_xlabel() == "u = Vg (V)"
+    looks = {"total": ("text", "-", "total"), "intrinsic": ("highlight", "--", "intrinsic"),
+             "parasitic": ("hole", ":", "overlap, fringe, gate-bulk")}  # fmt: skip
+    for gid, (colour, ls, label) in looks.items():
+        fl.look(_artist(fig, gid), label, color=pal[colour], ls=ls)
+    assert len(ax.get_lines()) == 3
+    (legend,) = fig.legends
+    assert [t.get_text() for t in legend.get_texts()] == [v[2] for v in looks.values()]
+    i_vals, p_vals = list(intr.values()), list(par.values())
+    ends = (intr[min(u)], intr[max(u)])
+    assert min(i_vals) < min(ends) / 2  # the intrinsic part's deep dip
+    assert max(p_vals) < min(total.values())  # the other part low, below the total throughout
+    assert max(p_vals) - min(p_vals) < (max(i_vals) - min(i_vals)) / 2  # and flatter
 
 
 @pytest.mark.parametrize("palette", ["light", "dark"])
