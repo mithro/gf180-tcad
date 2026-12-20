@@ -20,7 +20,7 @@ from gf180tcad.tcad.__main__ import geometry_of
 
 HERE = REPO_ROOT / "experiments" / "depletion-shift"
 ROOT = REPO_ROOT / "results" / "depletion-shift"
-CELLS = [("nfet_05v0", "w10p0_l0p60"), ("pfet_05v0", "w10p0_l0p70")]
+CELLS = [("nfet_05v0", "w10p0_l0p60"), ("pfet_05v0", "w10p0_l0p70"), ("nfet_05v0", "w10p0_l0p70")]
 #: The variants each cell's record holds.
 CELL_VARIANTS = {
     ("nfet_05v0", "w10p0_l0p60"): [
@@ -32,6 +32,7 @@ CELL_VARIANTS = {
         "contacts",
     ],
     ("pfet_05v0", "w10p0_l0p70"): ["committed", "nobias", "nosd+nobias", "float"],
+    ("nfet_05v0", "w10p0_l0p70"): ["committed", "nobias", "nosd+nobias"],
 }
 
 
@@ -120,6 +121,13 @@ def test_page_keys_name_the_right_variants():
         "committed": (True, True, True), "nobias": (False, True, True),
         "float": (False, True, False), "bare": (False, False, False),
     }  # fmt: skip
+    nrec = _record(*lf.DSHIFT_NFET07_CELL)["variants"]
+    nparts = {k: (nrec[n]["with_bias"], nrec[n]["sd_doping"], nrec[n]["sd_contacts"])
+              for k, n in lf.DSHIFT_NFET07.items()}  # fmt: skip
+    assert nparts == {
+        "committed": (True, True, True), "nobias": (False, True, True),
+        "bare": (False, False, False),
+    }  # fmt: skip
 
 
 def test_page_numbers_are_the_records():
@@ -167,6 +175,20 @@ def test_page_numbers_are_the_records():
     target = calcv.load_target(device, geometry_of(device, gid))
     want["lim_dshift_pfet_spice_c_min"] = f"{min(target.tt.cgg_ff):.{c_digits}f}"
     want["lim_dshift_pfet_bias_nm"] = f"{prec['committed']['poly_bias_nm']:g}"
+    device, gid = lf.DSHIFT_NFET07_CELL
+    nrec = _record(device, gid)["variants"]
+    for key, name in lf.DSHIFT_NFET07.items():
+        v = nrec[name]
+        want[f"lim_dshift_nfet07_{key}_dep_mv"] = f"{v['dv_dep_v'] * 1e3:+.{digits}f}"
+        want[f"lim_dshift_nfet07_{key}_inv_mv"] = f"{v['dv_inv_v'] * 1e3:+.{digits}f}"
+        want[f"lim_dshift_nfet07_{key}_c_min"] = f"{min(v['cgg_total_ff']):.{c_digits}f}"
+    ndep = {n: v["u_dep_v"] * 1e3 for n, v in nrec.items()}
+    for key, (a, b) in {"sd_nobias": ("nobias", "nosd+nobias"),
+                        "bias": ("committed", "nobias")}.items():  # fmt: skip
+        want[f"lim_dshift_nfet07_{key}_mv"] = f"{ndep[a] - ndep[b]:+.{digits}f}"
+    target = calcv.load_target(device, geometry_of(device, gid))
+    want["lim_dshift_nfet07_spice_c_min"] = f"{min(target.tt.cgg_ff):.{c_digits}f}"
+    want["lim_dshift_nfet07_bias_nm"] = f"{nrec['committed']['poly_bias_nm']:g}"
     assert subs == want
 
 
