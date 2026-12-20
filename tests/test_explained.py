@@ -3800,15 +3800,17 @@ def test_silicon_figures_draw_what_the_alt_texts_say(palette):
     peak, pure = rows["point-sd-peak"], rows["point-intrinsic"]
     fl.look(peak, "point-sd-peak", color=pal["electron"], marker="o", ls="None")
     fl.look(pure, "point-intrinsic", color=pal["intrinsic"], marker="o", ls="None")
-    lo, hi = bottom.get_xlim()
-    span = np.log10(hi) - np.log10(lo)
-    left = (np.log10(peak.get_xdata()[0]) - np.log10(lo)) / span
-    right = (np.log10(pure.get_xdata()[0]) - np.log10(lo)) / span
-    assert left < 0.25 and right > 0.75, (left, right)  # near the left, near the right
+    # one row each, the peak's row first (on top: the rows run downwards)
+    assert list(peak.get_ydata()) == [0] and list(pure.get_ydata()) == [1]
+    assert bottom.get_ylim()[0] > bottom.get_ylim()[1]
+    # the peak near the left and pure silicon near the right: on this axis, autoscaled to the
+    # two points, that is their order; the page's "conduct far better" is the gap, at least
+    # six decades (today about 8.6)
+    rho_peak, rho_pure = peak.get_xdata()[0], pure.get_xdata()[0]
+    assert np.log10(rho_pure) - np.log10(rho_peak) >= 6, (rho_peak, rho_pure)
+    t_k = _numbers().value("t_tcad")  # the simulations' temperature, from the registry
     ticks = [t.get_text() for t in bottom.get_yticklabels()]
-    assert ticks[0] == "nfet source and drain peak" and ticks[1].startswith(
-        "pure silicon, $n_i$ at "
-    )
+    assert ticks == ["nfet source and drain peak", f"pure silicon, $n_i$ at {t_k:g} K"]
 
     fig = figures.silicon_degenerate_figure(palette)
     (ax,) = fig.axes
@@ -3822,12 +3824,14 @@ def test_silicon_figures_draw_what_the_alt_texts_say(palette):
     fl.look(offset, "offset", label="Fermi–Dirac minus Boltzmann Fermi level", color=pal["electron"],
             ls="-")  # fmt: skip
     fl.look(gate, "gate", label="nfet gate doping", color=pal["electron"], marker="o", ls="None")
-    assert hexed(nc.get_color()) == hexed(pal["muted"]) and nc.get_label().startswith("$N_c$ at ")
+    assert hexed(nc.get_color()) == hexed(pal["muted"])
+    assert nc.get_label() == f"$N_c$ at {t_k:g} K"
     x, y = offset.get_xdata(), offset.get_ydata()
     n_c = nc.get_xdata()[0]
     # near zero at low density, rising steeply past N_c
     assert abs(y[0]) < 0.01 * y[-1] and np.all(np.diff(y) >= 0)
-    # at least four fifths of the rise lies past N_c (today 90 %)
+    # "rises steeply past a vertical line": at least four fifths of the rise lies past N_c
+    # (today 89 %); an even rise per decade over this axis would give a third
     at_nc = np.interp(np.log(n_c), np.log(x), y)
     assert (y[-1] - at_nc) >= 0.8 * (y[-1] - y[0]), (at_nc, y[0], y[-1])
     # the dot on the line, at the gate doping, past N_c
