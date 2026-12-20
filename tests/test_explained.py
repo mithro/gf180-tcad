@@ -2595,6 +2595,23 @@ def test_compare_figure_marks_what_the_fit_compares():
         sp, tc = rec["spice_regions"], rec["tcad_crossings"]
         assert marks[figures.COMPARE_MARKS["spice"]] == [sp["u_dep"], sp["u_inv"]]
         assert marks[figures.COMPARE_MARKS["tcad"]] == [tc["u_dep"], tc["u_inv"]]
+        # the alt text and caption: a solid SPICE and a dashed simulated curve, both ends shaded;
+        # the rings mark the SPICE crossings and the (filled) diamonds the simulated ones
+        import figure_looks as fl
+        import matplotlib.colors
+
+        pal = figures.PALETTES[palette]
+        lines = {line.get_label(): line for line in ax.get_lines()}
+        fl.look(lines["SPICE, typical"], "SPICE", color=pal["text"], ls="-")
+        fl.look(lines["simulated, fitted"], "simulated", color=pal["highlight"], ls="--")
+        ring, diamond = lines[figures.COMPARE_MARKS["spice"]], lines[figures.COMPARE_MARKS["tcad"]]
+        fl.look(ring, "SPICE crossings", marker="o", filled=False, ls="None")
+        fl.look(diamond, "simulated crossings", marker="D", ls="None")
+        assert matplotlib.colors.to_hex(diamond.get_markerfacecolor()) == matplotlib.colors.to_hex(
+            pal["highlight"])  # fmt: skip
+        for patch in (p for p in ax.patches if p.get_width() > 0):
+            got = matplotlib.colors.to_hex(patch.get_facecolor())
+            assert got == matplotlib.colors.to_hex(pal["highlight"]), got
 
 
 def test_pfet_figure_draws_the_shortest_and_longest_fit_gates():
@@ -2615,6 +2632,18 @@ def test_pfet_figure_draws_the_shortest_and_longest_fit_gates():
             xs = [list(line.get_xdata()) for line in ax.get_lines()]
             assert list(pol * c["u_spice"]) in xs and list(pol * c["u"]) in xs, gid
             assert ax.get_xlabel() == "gate voltage (V)"
+            # the alt text: each panel a solid line in a grey band and a dashed line
+            import figure_looks as fl
+            import matplotlib.colors
+
+            pal = figures.PALETTES[palette]
+            lines = {line.get_label(): line for line in ax.get_lines()}
+            fl.look(lines["SPICE, typical"], gid, color=pal["text"], ls="-")
+            fl.look(lines["simulated, fitted"], gid, color=pal["highlight"], ls="--")
+            (band,) = ax.collections
+            assert band.get_label() == "SPICE, all corners"
+            assert matplotlib.colors.to_hex(band.get_facecolor()[0]) == matplotlib.colors.to_hex(
+                pal["band"])  # fmt: skip
 
 
 def test_calibration_figures_are_registered():
