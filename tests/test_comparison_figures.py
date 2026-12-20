@@ -666,7 +666,8 @@ def test_pdk_sweeps_draw_both_trees(palette):
                     ls="--")  # fmt: skip
             assert dashed.get_zorder() > solid.get_zorder()  # on top, so both show
             assert _close(dashed.get_xdata(), solid.get_xdata())
-            assert np.allclose(dashed.get_ydata(), solid.get_ydata(), rtol=1e-3)  # lies on it
+            # lies on it: within 0.1 % at every point, with no absolute floor (atol 0)
+            assert _close(dashed.get_ydata(), solid.get_ydata(), rel=1e-3)
     assert _axis(fig, "nfet_05v0").get_ylabel() == "|Id| (µA)"
     (legend,) = fig.legends
     keys = list(zip(legend.get_texts(), legend.legend_handles, strict=True))
