@@ -450,6 +450,15 @@ def test_cv_grid_draws_the_committed_curves(figure):
             assert math.isclose(band[:, 1].min(), lo) and math.isclose(band[:, 1].max(), hi)
             sim = _artist(fig, "simulated", ax)
             assert len(sim.get_xdata()) == len(u)
+            # the caption: the solid line SPICE typical inside the grey band of its corners,
+            # the dashed line the fitted 1D curve
+            pal = fl.palette(line, "text")
+            fl.look(line, "typical", label="SPICE, typical", color=pal["text"], ls="-")
+            fl.look(sim, "simulated", color=pal["highlight"], ls="--")
+            fill = _artist(fig, "corners", ax)
+            assert fill.get_label() == "SPICE, all corners"
+            got = matplotlib.colors.to_hex(fill.get_facecolor()[0])
+            assert got == matplotlib.colors.to_hex(pal["band"]), got
 
 
 @pytest.mark.parametrize("palette", ["light", "dark"])
@@ -605,6 +614,14 @@ def test_poly_bias_figure_draws_the_bias(palette):
         assert got == matplotlib.colors.to_hex(pal[colour]), (gid, got)
     words = {t.get_text().strip() for t in fig.axes[0].texts}
     assert {"drawn poly", "drawn gate end", "drain", "channel"} <= words, words
+    # each word inside the region it names: the drain past the strip's end, the channel and
+    # the drawn poly before the drawn end, the drawn-end label at it
+    at = {t.get_text().strip(): t.get_position() for t in fig.axes[0].texts}
+    assert drain[0] < at["drain"][0] < drain[1], at["drain"]
+    assert at["channel"][0] < half and at["drawn poly"][0] < half
+    assert _close([at["drawn gate end"][0]], [half])
+    assert drain[2] < at["drain"][1] < drain[3] and drain[2] < at["channel"][1] < drain[3]
+    assert gate[2] < at["drawn poly"][1] < gate[3]
     page = (REPO_ROOT / "docs/comparison/process-data.md").read_text("utf-8")
     assert page.count(f"strip of poly and oxide {bias_um * 1e3:g} nm wide") == 2
 
