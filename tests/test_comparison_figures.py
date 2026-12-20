@@ -997,6 +997,28 @@ def test_poly_bias_figure_starts_from_the_drawn_gate_of_a_fitted_cell(monkeypatc
     fig = cf.poly_bias_figure("light")
     assert _close(_artist(fig, "drawn end").get_xdata(), [half, half])
     assert _close(_fill_box(_artist(fig, "bias gate"))[0], half)
+    # δ drawn once: the poly and oxide strips are the bias the figure shows (the upper bound,
+    # 0.1 µm, the alt text's 100 nm) wide, not that plus the cell's fitted 0.04 µm, and the
+    # drain starts at the strip's end
+    bias = cf.poly_bias_um()
+    assert bias == pytest.approx(0.1)
+    for name in ("bias gate", "bias oxide"):
+        x0, x1 = _fill_box(_artist(fig, name))[:2]
+        assert _close([x0, x1], [half, half + bias]), name
+    assert _close(_fill_box(_artist(fig, "drain"))[0], half + bias)
+    # and the dimension arrow above it spans the same δ, two-headed in the text colour, with
+    # its "δ = 100 nm" label centred over it
+    (ax,) = fig.axes
+    (arrow,) = [t for t in ax.texts if not t.get_text() and getattr(t, "arrow_patch", None)]
+    (x0, y0), (x1, y1) = arrow.xy, arrow.xyann
+    assert _close(sorted([x0, x1]), [half, half + bias]) and y0 == y1
+    assert type(arrow.arrow_patch.get_arrowstyle()).__name__ == "CurveAB"  # "<->"
+    text = cf.ef.PALETTES["light"]["text"]
+    assert matplotlib.colors.to_hex(
+        arrow.arrow_patch.get_edgecolor()[:3]
+    ) == matplotlib.colors.to_hex(text)
+    (label,) = [t for t in ax.texts if t.get_text().replace("\xa0", " ") == "δ = 100 nm"]
+    assert label.get_position()[0] == pytest.approx(half + bias / 2)
 
 
 def literal_digits(source: str, allowed: set[str]) -> list[tuple[int, str]]:
