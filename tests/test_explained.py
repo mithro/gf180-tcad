@@ -2273,12 +2273,24 @@ def test_corner_bounds_figure_draws_the_summaries():
         (legend,) = fig.legends
         words = [t.get_text() for t in legend.get_texts()]
         assert words[:6] == ["lowest to highest", *figures.STYLE["corner_markers"], "typical"]
-        assert words[6:] in ([], [figures.LIMIT_RING_LABEL]), words
+        # "on a limit" is in the legend exactly when some fit value sits on a limit (a ring)
+        rings = any(b.on_limit for d in _FITS for b in figures.numbers.corner_bounds(d))
+        assert words[6:] == ([figures.LIMIT_RING_LABEL] if rings else []), words
+        # the alt text's three panels, each with its unit, and one row per transistor
+        units = [unit for _w, unit, _d in numbers.TUNABLES.values()]
+        want = [f"{w} ({u})" for w, u in zip(_CORNER_PANEL_WORDS, units, strict=True)]
+        assert [ax.get_xlabel() for ax in fig.axes] == want
+        for ax in fig.axes:
+            assert [t.get_text() for t in ax.get_yticklabels()] == ["nfet", "pfet"]
     assert "corner-bounds" in figures.FIGURES
     light = figures.FIGURES["corner-bounds"]("light")
     assert light.startswith(b"<?xml") and light != figures.FIGURES["corner-bounds"]("dark")
     assert "x_fig_corner_bounds_scale" not in figures.substitutions()
     assert "/_generated/explained/corner-bounds-light.svg" in CALIBRATION_PAGE.read_text("utf-8")
+
+
+#: The panels of the corner-bounds figure, in the words of its alt text.
+_CORNER_PANEL_WORDS = ("oxide thickness", "body doping", "gate voltage shift")
 
 
 def _check_corner_bounds_looks(figures, ax, name, palette):
@@ -2296,6 +2308,14 @@ def _check_corner_bounds_looks(figures, ax, name, palette):
         (bar,) = [ln for ln in on_row if ln.get_marker() in ("None", None, "")]
         assert list(bar.get_xdata()) == [t["min"], t["max"]] and bar.get_linestyle() == "-"
         assert hexed(bar.get_color()) == hexed(pal["band"]), (device, name)
+        # the bar's two end ticks in the text colour
+        (ticks,) = [ln for ln in on_row if ln.get_marker() == "|"]
+        assert list(ticks.get_xdata()) == [t["min"], t["max"]]
+        assert hexed(ticks.get_color()) == hexed(pal["text"]), (device, name)
+        # every triangle and the diamond outlined in the text colour
+        for ln in on_row:
+            if ln.get_marker() in ("^", "v", "<", ">", "D"):
+                assert hexed(ln.get_markeredgecolor()) == hexed(pal["text"]), ln.get_marker()
         for corner, marker in figures.STYLE["corner_markers"].items():
             assert marker in ("^", "v", "<", ">"), marker  # triangles, as the caption says
             (mark,) = [ln for ln in on_row if ln.get_marker() == marker]
