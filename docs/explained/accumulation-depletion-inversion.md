@@ -84,7 +84,7 @@ A band diagram shows the energies an electron can have against the depth into th
 ```{figure} /_generated/explained/band-regimes-light.svg
 :figclass: only-light
 :name: fig-regions-bands
-:alt: Four band diagrams against depth below the oxide: flat bands in accumulation with holes at the surface, flat bands at flat band, bands bending down near the surface in depletion, and bending further in inversion with electrons at the surface.
+:alt: Four band diagrams against depth below the oxide. Accumulation: bands drawn flat, with a sheet of holes at the surface. Flat band: flat bands. Depletion: bands bending down near the surface over a shaded layer with no free carriers. Inversion: bending further over a deeper shaded layer, with electrons at the surface.
 
 The bands of the nfet's body in an idealised stack, in the {term}`depletion approximation`.
 The body doping is fitted to the SPICE model. The {term}`band gap` is a textbook value. The
@@ -94,7 +94,7 @@ and the elementary charge are the simulation's constants. The depth shown is a p
 
 ```{figure} /_generated/explained/band-regimes-dark.svg
 :figclass: only-dark
-:alt: Four band diagrams against depth below the oxide: flat bands in accumulation with holes at the surface, flat bands at flat band, bands bending down near the surface in depletion, and bending further in inversion with electrons at the surface.
+:alt: Four band diagrams against depth below the oxide. Accumulation: bands drawn flat, with a sheet of holes at the surface. Flat band: flat bands. Depletion: bands bending down near the surface over a shaded layer with no free carriers. Inversion: bending further over a deeper shaded layer, with electrons at the surface.
 
 The bands of the nfet's body in an idealised stack, in the {term}`depletion approximation`.
 The body doping is fitted to the SPICE model. The {term}`band gap` is a textbook value. The
