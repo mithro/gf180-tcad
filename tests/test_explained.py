@@ -1706,12 +1706,29 @@ def test_band_regimes_sheets_stand_apart_from_the_band_edges():
     """The carrier sheets (holes in accumulation, electrons in inversion) are circles edged in the
     text colour beyond their band edge, so at 400 px the accumulation panel differs from the
     flat-band panel, whose bands are the same."""
-    from gf180tcad.explain import figures
+    import matplotlib.colors
 
+    from gf180tcad.explain import figures, idealised
+
+    numbers = _numbers()
+    na = numbers.value("n_ch_nfet_cal")
+    consts = (numbers.value("eps_si_tcad"), numbers.value("eps0_tcad"), numbers.value("q_tcad"))
+    psi_b = idealised.bulk_potential(na, numbers.value("n_i_tcad"), numbers.value("vt_tcad"))
     for palette in figures.PALETTES:
         pal = figures.PALETTES[palette]
         axes = figures.band_regimes_figure(palette).axes
-        for ax in axes:
+        for ax, k in zip(axes, figures.REGIMES.values(), strict=True):
+            # the depleted depth: one muted span from the oxide to the depletion depth, labelled
+            # "no free carriers", only where the surface bends down (depletion and inversion)
+            spans = [p for p in ax.patches if p.get_label() == "no free carriers"]
+            assert len(spans) == (1 if k > 0 else 0), ax.get_title()
+            assert len(ax.patches) == len(spans), ax.get_title()
+            for span in spans:
+                got = matplotlib.colors.to_hex(span.get_facecolor())
+                assert got == matplotlib.colors.to_hex(pal["muted"]), got
+                w = idealised.depletion_depth(k * psi_b, na, *consts) * figures.UNITS["um_per_cm"]
+                assert span.get_x() == pytest.approx(0)
+                assert span.get_width() == pytest.approx(w), ax.get_title()
             lines = {ln.get_label(): ln for ln in ax.get_lines()}
             sheets = [lab for lab in lines if lab.endswith("at the surface")]
             want = {"accumulation": ["holes at the surface"],
