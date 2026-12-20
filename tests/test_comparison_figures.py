@@ -443,13 +443,39 @@ def test_instance_plan_draws_the_template_extents(palette):
         xs = _artist(fig, name).get_xdata()
         assert fills[(round(min(xs), 9), round(max(xs), 9))] == hexed(pal["electron"]), name
     assert len(fills) == 3
-    texts = {t.get_text() for t in ax.texts}
-    assert {"source\n(AS, PS)", "drain\n(AD, PD)", "gate", "W = 1.6 µm", "L = 0.7 µm",
-            "0.18 µm"} <= texts, texts  # fmt: skip
+    for coll in ax.collections:  # every fill visible
+        assert coll.get_alpha() == cf.ef.STYLE["cell_alpha"] > 0
+    # each label beside the part it names
+    text = {t.get_text(): t.get_position() for t in ax.texts if t.get_text()}
+    s_lo, s_hi, d_hi = min(src), max(src), max(drn)
+    g_lo, g_hi = min(gate), max(gate)
+    w = g.w_um
+    assert text["source\n(AS, PS)"][0] < s_lo and 0 < text["source\n(AS, PS)"][1] < w
+    assert text["drain\n(AD, PD)"][0] > d_hi and 0 < text["drain\n(AD, PD)"][1] < w
+    assert g_lo <= text["gate"][0] <= g_hi and text["gate"][1] < 0
+    assert g_lo <= text["L = 0.7 µm"][0] <= g_hi and text["L = 0.7 µm"][1] > w
+    assert text["W = 1.6 µm"][1] == pytest.approx(w / 2)
+    assert s_lo < text["0.18 µm"][0] < s_hi and text["0.18 µm"][1] < 0  # under the source
+    # the three dimension arrows: two heads, the text colour, spanning W, L and the source
     arrows = [t for t in ax.texts if getattr(t, "arrow_patch", None) is not None]
-    assert len(arrows) == 3  # W, L and the source length
+    spans = set()
     for t in arrows:
         assert hexed(t.arrow_patch.get_edgecolor()[:3]) == hexed(pal["text"])
+        assert type(t.arrow_patch.get_arrowstyle()).__name__ == "CurveAB"  # "<->"
+        (x0, y0), (x1, y1) = t.xy, t.xyann
+        spans.add((round(min(x0, x1), 9), round(max(x0, x1), 9), round(min(y0, y1), 9),
+                   round(max(y0, y1), 9)))  # fmt: skip
+    assert len(arrows) == 3
+    xs_w = [sp for sp in spans if sp[0] == sp[1]]  # the vertical one: W
+    (w_span,) = xs_w
+    assert w_span[3] - w_span[2] == pytest.approx(w)
+    horiz = sorted(sp for sp in spans if sp[2] == sp[3])
+    assert len(horiz) == 2
+    l_span = [sp for sp in horiz if sp[0] == round(g_lo, 9) and sp[1] == round(g_hi, 9)]
+    sd_span = [sp for sp in horiz if sp[0] == round(s_lo, 9) and sp[1] == round(s_hi, 9)]
+    assert len(l_span) == 1 and len(sd_span) == 1, horiz
+    assert l_span[0][1] - l_span[0][0] == pytest.approx(0.7)
+    assert sd_span[0][1] - sd_span[0][0] == pytest.approx(0.18)
 
 
 @pytest.mark.parametrize("figure", ["cv_fit_figure", "cv_validation_figure"])

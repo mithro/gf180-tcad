@@ -340,8 +340,9 @@ def instance_plan_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
                 rotation=ef.STYLE["upright_deg"])  # fmt: skip
         ax.annotate("", xy=(-half, top), xytext=(half, top), arrowprops=arrow)
         ax.text(0, top + off / 2, f"L = {e['l_um']:g} µm", ha="center", va="bottom")
-        ax.annotate("", xy=(half, bottom), xytext=(half + sd, bottom), arrowprops=arrow)
-        ax.text(half + sd / 2, bottom - off / 2, f"{sd:g} µm", ha="center", va="top")
+        # the source's length, as the alt text marks it
+        ax.annotate("", xy=(-half - sd, bottom), xytext=(-half, bottom), arrowprops=arrow)
+        ax.text(-half - sd / 2, bottom - off / 2, f"{sd:g} µm", ha="center", va="top")
         ax.set_xlim(x_lo, x_hi)
         ax.set_ylim(y_lo, y_hi)
         return fig
