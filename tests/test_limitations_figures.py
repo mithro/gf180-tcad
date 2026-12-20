@@ -1047,10 +1047,10 @@ def check_depletion_pfet(fig):
 
 
 def check_depletion_nfet07(fig):
-    """Solid: the committed cell; dashed: at the drawn poly length."""
+    """Solid: the committed cell; dashed: at the drawn poly length; dotted: the doping only."""
     _check_dshift(fig, lf.DSHIFT_NFET07, {
         "committed": ("committed cell", "-"), "nobias": ("no poly bias", "--"),
-        "bare": ("no bias, no source/drain", "--"),
+        "float": ("no bias, doping only", ":"), "bare": ("no bias, no source/drain", "--"),
     }, lf.DSHIFT_NFET07_CELL)  # fmt: skip
 
 

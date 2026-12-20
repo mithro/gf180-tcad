@@ -32,7 +32,7 @@ CELL_VARIANTS = {
         "contacts",
     ],
     ("pfet_05v0", "w10p0_l0p70"): ["committed", "nobias", "nosd+nobias", "float"],
-    ("nfet_05v0", "w10p0_l0p70"): ["committed", "nobias", "nosd+nobias"],
+    ("nfet_05v0", "w10p0_l0p70"): ["committed", "nobias", "nosd+nobias", "float"],
 }
 
 
@@ -126,7 +126,7 @@ def test_page_keys_name_the_right_variants():
               for k, n in lf.DSHIFT_NFET07.items()}  # fmt: skip
     assert nparts == {
         "committed": (True, True, True), "nobias": (False, True, True),
-        "bare": (False, False, False),
+        "float": (False, True, False), "bare": (False, False, False),
     }  # fmt: skip
 
 
@@ -183,8 +183,9 @@ def test_page_numbers_are_the_records():
         want[f"lim_dshift_nfet07_{key}_inv_mv"] = f"{v['dv_inv_v'] * 1e3:+.{digits}f}"
         want[f"lim_dshift_nfet07_{key}_c_min"] = f"{min(v['cgg_total_ff']):.{c_digits}f}"
     ndep = {n: v["u_dep_v"] * 1e3 for n, v in nrec.items()}
-    for key, (a, b) in {"sd_nobias": ("nobias", "nosd+nobias"),
-                        "bias": ("committed", "nobias")}.items():  # fmt: skip
+    for key, (a, b) in {"sd_nobias": ("nobias", "nosd+nobias"), "bias": ("committed", "nobias"),
+                        "contacts_doped": ("nobias", "float"),
+                        "doping_float": ("float", "nosd+nobias")}.items():  # fmt: skip
         want[f"lim_dshift_nfet07_{key}_mv"] = f"{ndep[a] - ndep[b]:+.{digits}f}"
     target = calcv.load_target(device, geometry_of(device, gid))
     want["lim_dshift_nfet07_spice_c_min"] = f"{min(target.tt.cgg_ff):.{c_digits}f}"

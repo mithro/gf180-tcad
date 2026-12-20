@@ -1994,7 +1994,8 @@ DSHIFT_PFET = {"committed": "committed", "nobias": "nobias", "float": "float",
 DSHIFT_NFET07_CELL = ("nfet_05v0", "w10p0_l0p70")
 #: Its variants, as named in the substitutions (``lim_dshift_nfet07_<key>_*``): the record's
 #: variant.
-DSHIFT_NFET07 = {"committed": "committed", "nobias": "nobias", "bare": "nosd+nobias"}
+DSHIFT_NFET07 = {"committed": "committed", "nobias": "nobias", "float": "float",
+                 "bare": "nosd+nobias"}  # fmt: skip
 
 
 def depletion_shift(roots: Roots = DEFAULT_ROOTS, cell: tuple[str, str] = DSHIFT_CELL) -> dict:
@@ -2076,8 +2077,9 @@ def _dshift_substitutions(roots: Roots) -> dict[str, str]:
         out[f"lim_dshift_nfet07_{key}_c_min"] = f"{min(v['cgg_total_ff']):.{c_digits}f}"
     ndep = {k: nrec[n]["u_dep_v"] for k, n in DSHIFT_NFET07.items()}
     out["lim_dshift_nfet07_bias_nm"] = f"{nrec['committed']['poly_bias_nm']:g}"
-    for key, (a, b) in {"sd_nobias": ("nobias", "bare"),
-                        "bias": ("committed", "nobias")}.items():  # fmt: skip
+    for key, (a, b) in {"sd_nobias": ("nobias", "bare"), "bias": ("committed", "nobias"),
+                        "contacts_doped": ("nobias", "float"),
+                        "doping_float": ("float", "bare")}.items():  # fmt: skip
         out[f"lim_dshift_nfet07_{key}_mv"] = f"{(ndep[a] - ndep[b]) * mv:+.{digits}f}"
     return out
 
@@ -2167,9 +2169,9 @@ def depletion_nfet07_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
     :data:`DSHIFT_NFET07_CELL`) and of SPICE TT, drawn as :func:`depletion_shift_figure` draws its
     variants: the doped curves left of the other."""
     look = {"committed": ("highlight", "-"), "nobias": ("highlight", "--"),
-            "bare": ("muted", "--")}  # fmt: skip
+            "float": ("highlight", ":"), "bare": ("muted", "--")}  # fmt: skip
     labels = {"committed": "committed cell", "nobias": "no poly bias",
-              "bare": "no bias, no source/drain"}  # fmt: skip
+              "float": "no bias, doping only", "bare": "no bias, no source/drain"}  # fmt: skip
     return _dshift_draw(palette, roots, DSHIFT_NFET07, look, labels, DSHIFT_NFET07_CELL)
 
 
