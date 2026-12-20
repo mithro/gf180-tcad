@@ -2582,9 +2582,10 @@ def _check_corner_crosscheck_looks(figures, palette):
         assert list(diagonal.get_xdata()) == list(diagonal.get_ydata())
         assert hexed(diagonal.get_color()) == hexed(pal["text"])
         # the diagonal spans every point (and zero)
-        pts = [
-            ln for ln in ax.get_lines() if ln.get_marker() in ("o", "s") and ln.get_mfc() != "none"
-        ]
+        # every filled marker, whatever its shape: the points (limit rings are hollow)
+        pts = [ln for ln in ax.get_lines()
+               if ln.get_marker() not in ("None", None, "") and ln.get_mfc() != "none"]  # fmt: skip
+        assert {ln.get_marker() for ln in pts} <= {"o", "s"}, name
         xy = [v for ln in pts for v in (ln.get_xdata()[0], ln.get_ydata()[0])] + [0.0]
         assert list(diagonal.get_xdata()) == [min(xy), max(xy)], name
         # one point per device and corner, no more
