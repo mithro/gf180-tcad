@@ -1609,8 +1609,14 @@ def test_regions_follow_the_committed_crossings():
 
         lines = {ln.get_label(): ln for ln in ax.get_lines()}
         pal = fl.palette(lines["SPICE, typical"], "text")
-        fl.look(lines["SPICE, typical"], "SPICE", color=pal["text"], ls="-")
-        fl.look(lines["simulated, fitted"], "simulated", color=pal["highlight"], ls="--")
+        fl.look(lines["SPICE, typical"], "SPICE", label="SPICE, typical", color=pal["text"], ls="-")
+        fl.look(
+            lines["simulated, fitted"],
+            "simulated",
+            label="simulated, fitted",
+            color=pal["highlight"],
+            ls="--",
+        )
         shades = [p for p in sorted(ax.patches, key=lambda p: p.get_x()) if p.get_width() > 0]
         for patch, colour in zip(shades, ("hole", "muted", "electron"), strict=True):
             got = matplotlib.colors.to_hex(patch.get_facecolor())
@@ -1753,7 +1759,7 @@ def test_band_regimes_sheets_stand_apart_from_the_band_edges():
             looks = {"conduction band edge": ("electron", "-"), "middle of the gap": ("intrinsic", ":"),
                      "valence band edge": ("hole", "-"), "Fermi level": ("highlight", "--")}  # fmt: skip
             for label, (colour, ls) in looks.items():
-                fl.look(lines[label], label, color=pal[colour], ls=ls)
+                fl.look(lines[label], label, label=label, color=pal[colour], ls=ls)
 
 
 def test_regions_figures_are_registered():
@@ -1892,7 +1898,7 @@ def test_cv_parts_draws_the_start_and_fitted_curves():
         looks = {"spice": ("text", "-"), "start": ("muted", ":"), "calibrated": ("highlight", "--")}
         for params, (colour, ls) in looks.items():
             label = figures.CV_PARTS_LINES[params]
-            fl.look(lines[label], label, color=pal[colour], ls=ls)
+            fl.look(lines[label], label, label=label, color=pal[colour], ls=ls)
     start = figures.cv_curves("nfet_05v0", "start", _L10)["tcad"]
     fitted = figures.cv_curves("nfet_05v0", "calibrated", _L10)["tcad"]
     assert list(start) != list(fitted)
@@ -2823,7 +2829,7 @@ def test_calibration_figure_draws_the_result_files():
                     for ln in on_row
                     if list(ln.get_xdata()) == [doc["values"][name]] and ln.get_marker() == "D"
                 ]
-                fl.look(bar, name, color=pal["band"], ls="-")
+                fl.look(bar, name, label="limits" if row == 0 else None, color=pal["band"], ls="-")
                 fl.look(ticks, name, color=pal["text"], ls="None")
                 assert hexed(start.get_markerfacecolor()) == hexed(pal["background"]), name  # open
                 assert hexed(start.get_markeredgecolor()) == hexed(pal["text"]), name
@@ -2928,11 +2934,19 @@ def test_compare_figure_marks_what_the_fit_compares():
 
         pal = figures.PALETTES[palette]
         lines = {line.get_label(): line for line in ax.get_lines()}
-        fl.look(lines["SPICE, typical"], "SPICE", color=pal["text"], ls="-")
-        fl.look(lines["simulated, fitted"], "simulated", color=pal["highlight"], ls="--")
+        fl.look(lines["SPICE, typical"], "SPICE", label="SPICE, typical", color=pal["text"], ls="-")
+        fl.look(
+            lines["simulated, fitted"],
+            "simulated",
+            label="simulated, fitted",
+            color=pal["highlight"],
+            ls="--",
+        )
         ring, diamond = lines[figures.COMPARE_MARKS["spice"]], lines[figures.COMPARE_MARKS["tcad"]]
-        fl.look(ring, "SPICE crossings", marker="o", filled=False, ls="None")
-        fl.look(diamond, "simulated crossings", marker="D", ls="None")
+        fl.look(
+            ring, "SPICE crossings", label="SPICE crossings", marker="o", filled=False, ls="None"
+        )
+        fl.look(diamond, "simulated crossings", label="simulated crossings", marker="D", ls="None")
         for mark in (ring, diamond):  # the ring and the diamond's outline in the text colour
             got = matplotlib.colors.to_hex(mark.get_markeredgecolor())
             assert got == matplotlib.colors.to_hex(pal["text"]), got
@@ -2974,8 +2988,14 @@ def test_pfet_figure_draws_the_shortest_and_longest_fit_gates():
 
             pal = figures.PALETTES[palette]
             lines = {line.get_label(): line for line in ax.get_lines()}
-            fl.look(lines["SPICE, typical"], gid, color=pal["text"], ls="-")
-            fl.look(lines["simulated, fitted"], gid, color=pal["highlight"], ls="--")
+            fl.look(lines["SPICE, typical"], gid, label="SPICE, typical", color=pal["text"], ls="-")
+            fl.look(
+                lines["simulated, fitted"],
+                gid,
+                label="simulated, fitted",
+                color=pal["highlight"],
+                ls="--",
+            )
             (band,) = ax.collections
             assert band.get_label() == "SPICE, all corners"
             assert matplotlib.colors.to_hex(band.get_facecolor()[0]) == matplotlib.colors.to_hex(

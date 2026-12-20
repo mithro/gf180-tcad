@@ -1728,7 +1728,8 @@ def check_charon_checks(fig):
     assert dev.get_label() == "DEVSIM C at the same bias"
     for i, p in enumerate(bad):  # a diverged point carries no value: a line at its bias only
         assert p["nan_residual"], p["vg"]
-        d.vline(f"nlp diverged {i}", p["vg"], b2, color=pal["text"], ls=":")
+        d.vline(f"nlp diverged {i}", p["vg"], b2, color=pal["text"], ls=":",
+                label="Newton diverged, no C" if i == 0 else None)  # fmt: skip
         label = d(f"nlp diverged {i}", b2).get_label()
         assert (label == "Newton diverged, no C") if i == 0 else label.startswith("_"), label
     keys = ("oxide_flux_spread", "poly_vs_gate", "body_vs_gate")
@@ -1751,7 +1752,9 @@ def check_charon_checks(fig):
                 gid = f"charge check {device} {key} {s}"
                 _check_log_with_zeros(d, gid, u, r[f"{key}_per_state_{s}"], b6_floor, b6)
                 ln = d(gid, b6)
-                _look(ln, gid, color=pal[colour], ls=device_ls[device])
+                first_line = (device, s) == (first, "A")
+                _look(ln, gid, label=label if first_line else None, color=pal[colour],
+                      ls=device_ls[device])  # fmt: skip
                 if (device, s) == (first, "A"):
                     assert ln.get_label() == label, (gid, ln.get_label())
                 else:
@@ -1808,6 +1811,16 @@ def check_charon_newton(fig):
     # the caption: colour gives the device, dashes the project's lifetime, each solve its own
     # (hollow) marker
     carrier = {"nfet_05v0": "electron", "pfet_05v0": "hole"}
+    short = {"nfet_05v0": "nfet", "pfet_05v0": "pfet"}
+
+    def row_name(r):
+        """The caption's "device, lifetime, sweep tolerance and failed bias", from the record."""
+        tau = f"τ {r['tau']} s" if r["tau"] else "project τ"
+        where = "equilibrium" if r["deck"] == "eq" else f"{r['failed_at_v']:g} V"
+        return (
+            f"{short[r['device']]}, {tau}, {r['search_rel']:g}, {where.replace('-', chr(0x2212))}"
+        )
+
     markers = []
     for name, r in stalled.items():
         sv = own(r)["iterations"]
@@ -1815,8 +1828,9 @@ def check_charon_newton(fig):
         x = [it["iteration"] for it in sv]
         look = {"color": pal[carrier[r["device"]]], "ls": "-" if r["tau"] else "--",
                 "filled": False}  # fmt: skip
-        d.line(f"wrms {name}", x, [it["wrms"] for it in sv], wr_it, **look)
-        d.line(f"cond {name}", x, [it["cond1"] for it in sv], cond_it, **look)
+        # the wrms curve's legend label is its row's name
+        d.line(f"wrms {name}", x, [it["wrms"] for it in sv], wr_it, label=row_name(r), **look)
+        d.line(f"cond {name}", x, [it["cond1"] for it in sv], cond_it, **look)  # no legend entry
         marker = d(f"wrms {name}", wr_it).get_marker()
         assert d(f"cond {name}", cond_it).get_marker() == marker, name
         markers.append(marker)
@@ -1830,14 +1844,8 @@ def check_charon_newton(fig):
     # each curve's legend label is its row's name in every row panel: the caption's "device,
     # lifetime, sweep tolerance and failed bias", built here from the record
     labels = [d(f"wrms {name}", wr_it).get_label() for name in stalled]
-    short = {"nfet_05v0": "nfet", "pfet_05v0": "pfet"}
     for label, r in zip(labels, stalled.values(), strict=True):
-        tau = f"τ {r['tau']} s" if r["tau"] else "project τ"
-        where = "equilibrium" if r["deck"] == "eq" else f"{r['failed_at_v']:g} V"
-        want = (
-            f"{short[r['device']]}, {tau}, {r['search_rel']:g}, {where.replace('-', chr(0x2212))}"
-        )
-        assert label == want, (label, want)
+        assert label == row_name(r), (label, row_name(r))
     for ax in (wr, res, cond):
         assert [t.get_text() for t in ax.get_yticklabels()] == labels
     d.hline("wrms limit", 1.0, wr_it, color=pal["text"], ls=":", label="the WRMS test's limit")
