@@ -2557,34 +2557,41 @@ def test_corner_figures_are_registered_and_drawn():
 
 
 def _check_corner_limits_marks_a_fit_on_a_limit(figures, palette):
-    """With one fit moved onto its upper limit (``at_bound`` set, as a result file's
-    ``bound_hits`` would set it), that diamond, and only that one, is drawn in the hole colour:
-    the orange of the caption, which no committed fit shows."""
+    """With two fits moved next to a limit, inside it by 1e-4 of the limit width (within the
+    1e-3 a result file's ``bound_hits`` allow, so ``at_bound`` is set), one at an upper limit and
+    one at a lower, those two diamonds, and only those, are drawn in the hole colour: the orange
+    of the caption, which no committed fit shows. Being strictly inside, they fail a rule that
+    reads the position instead of ``at_bound``."""
     import dataclasses
     from unittest import mock
 
     import matplotlib.colors
 
+    from gf180tcad.devices import CORNERS
+
     hexed = matplotlib.colors.to_hex
     pal = figures.PALETTES[palette]
     numbers = figures.numbers
     real = numbers.corner_fit_limits
-    target = ("nfet_05v0", "ff", "t_ox_eff_nm")
+    targets = {("nfet_05v0", "ff", "t_ox_eff_nm"): "upper", ("pfet_05v0", "ss", "dv_fb_v"): "lower"}
 
     def moved(device, *args, **kwargs):
         out = []
         for f in real(device, *args, **kwargs):
-            if (f.device, f.corner, f.name) == target:
-                f = dataclasses.replace(f, fitted=f.upper, at_bound="upper")
+            side = targets.get((f.device, f.corner, f.name))
+            if side is not None:
+                step = 1e-4 * (f.upper - f.lower)
+                near = f.upper - step if side == "upper" else f.lower + step
+                f = dataclasses.replace(f, fitted=near, at_bound=side)
             out.append(f)
         return out
 
     with mock.patch.object(numbers, "corner_fit_limits", moved):
         fig = figures.corner_limits_figure(palette)
         fits = {(f.device, f.corner, f.name): f for d in _FITS for f in moved(d)}
-    assert fits[target].at_bound == "upper"
-    from gf180tcad.devices import CORNERS
-
+    for key, side in targets.items():
+        f = fits[key]
+        assert f.at_bound == side and f.lower < f.fitted < f.upper, key
     rows = [(d, c) for d in ("nfet_05v0", "pfet_05v0") for c in CORNERS]
     orange = []
     for ax, name in zip(fig.axes, numbers.TUNABLES, strict=True):
@@ -2594,7 +2601,7 @@ def _check_corner_limits_marks_a_fit_on_a_limit(figures, palette):
             assert list(diamond.get_xdata()) == [fits[(*key, name)].fitted]
             if hexed(diamond.get_markerfacecolor()) == hexed(pal["hole"]):
                 orange.append((*key, name))
-    assert orange == [target], orange
+    assert sorted(orange) == sorted(targets), orange
 
 
 def _check_corner_limits_looks(figures, palette):
