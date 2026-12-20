@@ -1722,6 +1722,47 @@ def test_band_regimes_draw_the_idealised_bending():
         drop.append(y[-1] - y[0])  # how far the surface lies below the bulk
     assert drop[0] == pytest.approx(0, abs=1e-12) and drop[1] == pytest.approx(0, abs=1e-12)
     assert 0 < drop[2] < drop[3], drop
+    # depletion is drawn where the middle of the gap at the surface meets the Fermi level (0):
+    # the surface lies psi_B below the bulk
+    assert drop[2] == pytest.approx(psi_b, rel=1e-9)
+    import figure_looks as fl
+    import matplotlib.colors
+
+    pal = figures.PALETTES["light"]
+    hexed = matplotlib.colors.to_hex
+    for n, ax in enumerate(axes):
+        # depth below the oxide along the bottom row, energy up the left column
+        assert ax.get_xlabel() == ("depth below the oxide (µm)" if n >= 2 else "")
+        assert ax.get_ylabel() == ("energy (eV)" if n % 2 == 0 else "")
+        # the Fermi level flat at the zero of energy
+        (fermi,) = [ln for ln in ax.get_lines() if ln.get_label() == "Fermi level"]
+        assert list(fermi.get_ydata()) == [0, 0]
+        # the whole bend and the flat bulk shown: the x range is the drawn depth, and any
+        # depleted layer ends inside it
+        (mid_line,) = [ln for ln in ax.get_lines() if ln.get_label() == "middle of the gap"]
+        x = mid_line.get_xdata()
+        assert ax.get_xlim() == (x[0], x[-1])
+        for span in ax.patches:
+            assert span.get_x() + span.get_width() < x[-1]
+    # the figure's legend: each key in the order the panels first draw it, drawn like its artist
+    (legend,) = fig.legends
+    words = [t.get_text() for t in legend.get_texts()]
+    assert words == ["conduction band edge", "middle of the gap", "valence band edge",
+                     "Fermi level", "holes at the surface", "no free carriers",
+                     "electrons at the surface"], words  # fmt: skip
+    looks = {"conduction band edge": ("electron", "-"), "middle of the gap": ("intrinsic", ":"),
+             "valence band edge": ("hole", "-"), "Fermi level": ("highlight", "--")}  # fmt: skip
+    for text, handle in zip(legend.get_texts(), legend.legend_handles, strict=True):
+        word = text.get_text()
+        if word in looks:
+            colour, ls = looks[word]
+            fl.look(handle, word, label=word, color=pal[colour], ls=ls)
+        elif word == "no free carriers":
+            assert hexed(handle.get_facecolor()[:3]) == hexed(pal["muted"])
+        else:
+            carrier = "hole" if word.startswith("holes") else "electron"
+            fl.look(handle, word, label=word, marker="o", ls="None")
+            assert hexed(handle.get_markerfacecolor()) == hexed(pal[carrier]), word
 
 
 def test_band_regimes_sheets_stand_apart_from_the_band_edges():
@@ -1763,6 +1804,8 @@ def test_band_regimes_sheets_stand_apart_from_the_band_edges():
                 assert sheet.get_marker() == "o" and sheet.get_linestyle() == "None"
                 assert sheet.get_markeredgecolor() == pal["text"] != edge.get_color()
                 e0 = edge.get_ydata()[0]
+                # at the surface: within a tenth of the drawn depth
+                assert max(sheet.get_xdata()) < 0.1 * ax.get_xlim()[1], lab
                 gap = sheet.get_ydata() - e0
                 assert all(gap < 0) if lab.startswith("holes") else all(gap > 0)
                 # each sheet filled in its carrier's colour, as its band edge is drawn
