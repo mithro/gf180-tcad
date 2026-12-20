@@ -1100,7 +1100,7 @@ The inversion shifts of the pfet variants are {{ lim_dshift_pfet_committed_inv_m
 {{ lim_dshift_pfet_float_c_min }} and {{ lim_dshift_pfet_bare_c_min }} fF, and SPICE's is
 {{ lim_dshift_pfet_spice_c_min }} fF.
 
-The {term}`nfet_05v0` W10/L0.7 cell is one gate length longer than the W10/L0.6 cell. It is a
+The {term}`nfet_05v0` W10/L0.7 cell has a gate 0.1 µm longer than the W10/L0.6 cell's. It is a
 {{ lim_v2d_nfet_w10p0_l0p70_dv_dep_verdict }} cell on its depletion crossing. Three variants of it are
 swept: the committed cell, the cell at the drawn poly length, and that cell without its source
 and drain. {numref}`fig-moscap2d-dnfet07` shows them, and {numref}`tab-moscap2d-dnfet07-shifts` gives
