@@ -2607,11 +2607,20 @@ def test_compare_figure_marks_what_the_fit_compares():
         ring, diamond = lines[figures.COMPARE_MARKS["spice"]], lines[figures.COMPARE_MARKS["tcad"]]
         fl.look(ring, "SPICE crossings", marker="o", filled=False, ls="None")
         fl.look(diamond, "simulated crossings", marker="D", ls="None")
+        for mark in (ring, diamond):  # the ring and the diamond's outline in the text colour
+            got = matplotlib.colors.to_hex(mark.get_markeredgecolor())
+            assert got == matplotlib.colors.to_hex(pal["text"]), got
         assert matplotlib.colors.to_hex(diamond.get_markerfacecolor()) == matplotlib.colors.to_hex(
             pal["highlight"])  # fmt: skip
-        for patch in (p for p in ax.patches if p.get_width() > 0):
+        shaded = [p for p in ax.patches if p.get_width() > 0]
+        for patch in shaded:
             got = matplotlib.colors.to_hex(patch.get_facecolor())
             assert got == matplotlib.colors.to_hex(pal["highlight"]), got
+        # one legend entry for the two shaded parts
+        shown = [
+            p.get_label() for p in shaded if p.get_label() and not p.get_label().startswith("_")
+        ]
+        assert shown == ["flat parts compared"], shown
 
 
 def test_pfet_figure_draws_the_shortest_and_longest_fit_gates():
@@ -2635,6 +2644,7 @@ def test_pfet_figure_draws_the_shortest_and_longest_fit_gates():
             # the alt text: each panel a solid line in a grey band and a dashed line
             import figure_looks as fl
             import matplotlib.colors
+            import matplotlib.text
 
             pal = figures.PALETTES[palette]
             lines = {line.get_label(): line for line in ax.get_lines()}
@@ -2644,6 +2654,21 @@ def test_pfet_figure_draws_the_shortest_and_longest_fit_gates():
             assert band.get_label() == "SPICE, all corners"
             assert matplotlib.colors.to_hex(band.get_facecolor()[0]) == matplotlib.colors.to_hex(
                 pal["band"])  # fmt: skip
+            # the caption: dotted lines where the SPICE curve leaves accumulation at each length
+            # (u_dep of the result file), and an arrow with the shift between them
+            hole = matplotlib.colors.to_hex(pal["hole"])
+            want = sorted(pol * fit[g]["spice_regions"]["u_dep"] for g in figures.pfet_geometries())
+            marks = sorted((ln for ln in ax.get_lines() if ln.get_linestyle() == ":"),
+                           key=lambda ln: ln.get_xdata()[0])  # fmt: skip
+            assert [list(ln.get_xdata()) for ln in marks] == [[x, x] for x in want], gid
+            for ln in marks:
+                fl.look(ln, gid, color=pal["hole"], ls=":")
+            (arrow,) = [t for t in ax.texts if isinstance(t, matplotlib.text.Annotation)]
+            assert sorted([arrow.xy[0], arrow.xyann[0]]) == want, gid
+            assert matplotlib.colors.to_hex(arrow.arrow_patch.get_edgecolor()) == hole
+            (shift,) = [t for t in ax.texts if t.get_text().endswith("V shift")]
+            assert shift.get_text().strip() == f"{want[1] - want[0]:.2f} V shift", shift.get_text()
+            assert matplotlib.colors.to_hex(shift.get_color()) == hole
 
 
 def test_calibration_figures_are_registered():
