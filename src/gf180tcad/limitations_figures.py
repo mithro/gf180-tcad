@@ -1991,15 +1991,27 @@ DSHIFT_PFET = {"committed": "committed", "nobias": "nobias", "float": "float",
                "bare": "nosd+nobias"}  # fmt: skip
 #: The doping changes of the depletion-shift study's nfet cell (:data:`DSHIFT_CELL`, made by
 #: experiments/depletion-shift/doping.py), as named in the substitutions
-#: (``lim_dshift_doping_<key>_*``): the record's variant, its row label and its colour key.
+#: (``lim_dshift_doping_<key>_*``): the record's variant, the words for the property it changes
+#: (its row label adds the record's factor, :func:`_times`) and its colour key.
 DSHIFT_DOPING = {
-    "peak_half": ("peak-half", "peak ×½", "highlight"),
-    "peak_double": ("peak-double", "peak ×2", "highlight"),
-    "depth_shallow": ("depth-shallow", "junction depth ×¾", "hole"),
-    "depth_deep": ("depth-deep", "junction depth ×1¼", "hole"),
-    "reach_half": ("reach-half", "reach under the gate ×½", "electron"),
-    "reach_double": ("reach-double", "reach under the gate ×2", "electron"),
+    "peak_half": ("peak-half", "peak", "highlight"),
+    "peak_double": ("peak-double", "peak", "highlight"),
+    "depth_shallow": ("depth-shallow", "junction depth", "hole"),
+    "depth_deep": ("depth-deep", "junction depth", "hole"),
+    "reach_half": ("reach-half", "reach under the gate", "electron"),
+    "reach_double": ("reach-double", "reach under the gate", "electron"),
 }
+#: The vulgar fractions :func:`_times` writes a factor's fractional part with.
+_FRACTIONS = {0.25: "¼", 0.5: "½", 0.75: "¾"}
+
+
+def _times(factor: float) -> str:
+    """``factor`` as a multiplier, its fractional part a vulgar fraction: ×½, ×2, ×1¼."""
+    whole = int(factor)
+    part = _FRACTIONS.get(round(factor - whole, 9), "")
+    return "×" + (f"{whole:d}" if whole else "") + part
+
+
 #: The doping changes drawn as bars in the depletion-doping figure: all but ``reach_double``,
 #: whose curve has lost its depletion dip, so its crossing is no move of the same feature
 #: (the depletion-reach figure draws its curve).
@@ -2217,8 +2229,11 @@ def depletion_doping_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
     rec = depletion_shift(roots)["variants"]
     mv = UNITS["mv_per_v"]
     base = rec["nobias"]["u_dep_v"]
-    rows = [(DSHIFT_DOPING[k][1], (rec[DSHIFT_DOPING[k][0]]["u_dep_v"] - base) * mv,
-             DSHIFT_DOPING[k][2]) for k in DSHIFT_DOPING_BARS]  # fmt: skip
+    rows = []
+    for k in DSHIFT_DOPING_BARS:
+        name, words, colour = DSHIFT_DOPING[k]
+        factor = rec[name]["doping_change"]["factor"]
+        rows.append((f"{words} {_times(factor)}", (rec[name]["u_dep_v"] - base) * mv, colour))
     rows.append(("no source/drain", (rec["nosd+nobias"]["u_dep_v"] - base) * mv, "muted"))
     with matplotlib.rc_context(ef.palette_rc(palette)):
         fig = _figure(ef.STYLE["size_in"])
@@ -2246,8 +2261,10 @@ def depletion_reach_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
     variants."""
     look = {"nobias": ("highlight", "-"), "reach_half": ("highlight", "--"),
             "reach_double": ("highlight", ":"), "bare": ("muted", "--")}  # fmt: skip
-    labels = {"nobias": "reach as committed", "reach_half": "reach ×½",
-              "reach_double": "reach ×2", "bare": "no source/drain"}  # fmt: skip
+    rec = depletion_shift(roots)["variants"]
+    labels = {"nobias": "reach as committed", "bare": "no source/drain"}
+    for key in ("reach_half", "reach_double"):
+        labels[key] = f"reach {_times(rec[DSHIFT_REACH[key]]['doping_change']['factor'])}"
     return _dshift_draw(palette, roots, DSHIFT_REACH, look, labels)
 
 

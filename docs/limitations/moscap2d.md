@@ -1058,7 +1058,7 @@ property of their doping. They halve or double the peak, or take the junction de
 Or they halve or double how far the doping reaches under the gate, its lateral straggle. The peak
 and depth changes hold that lateral straggle, in µm, at the unchanged cell's.
 {numref}`fig-moscap2d-ddoping` shows how far each change moves the depletion crossing, and
-{numref}`tab-moscap2d-ddoping` gives each change's shifts.
+{numref}`tab-moscap2d-doping-shifts` gives each change's shifts.
 
 ```{figure} /_generated/limitations/depletion-doping-light.svg
 :name: fig-moscap2d-ddoping
@@ -1076,7 +1076,7 @@ How far each change of the {term}`nfet_05v0` W10/L0.6 cell's source/drain doping
 ```
 
 ~~~{table} The nfet W10/L0.6 cell's depletion shift with each source/drain doping change, and the change's move.
-:name: tab-moscap2d-ddoping
+:name: tab-moscap2d-doping-shifts
 
 | Change | Factor | Depletion (mV) | Move (mV) |
 |---|---|---|---|
@@ -1099,7 +1099,7 @@ and the depth changes by {{ lim_dshift_doping_depth_shallow_move_mv }} and
 curve dips deeper, towards the cell without a source and drain. With twice the reach the curve has
 almost no dip: its least Cgg is {{ lim_dshift_doping_reach_double_c_min }} fF, against
 {{ lim_dshift_nobias_c_min }} fF unchanged. Its crossing is then not a move of the same feature,
-so the last row of {numref}`tab-moscap2d-ddoping` is not compared with the others.
+so the last row of {numref}`tab-moscap2d-doping-shifts` is not compared with the others.
 
 ```{figure} /_generated/limitations/depletion-reach-light.svg
 :name: fig-moscap2d-dreach
