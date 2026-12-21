@@ -63,6 +63,7 @@ FIGURES = [
     "depletion-pfet",
     "depletion-nfet07",
     "depletion-doping",
+    "depletion-reach",
     "sd-profile",
     "mesh-grading",
     "meshconv-1d",
@@ -1068,8 +1069,8 @@ def check_depletion_doping(fig):
             ("depth-shallow", "junction depth ×¾", "intrinsic"),
             ("depth-deep", "junction depth ×1¼", "intrinsic"),
             ("reach-half", "reach under the gate ×½", "electron"),
-            ("reach-double", "reach under the gate ×2", "electron"),
             ("nosd+nobias", "no source/drain", "muted")]  # fmt: skip
+    # reach ×2 is not a bar: its curve has lost its depletion dip (check_depletion_reach)
     bars = [b for b in ax.patches if b.get_gid() is not None]
     assert [b.get_gid() for b in bars] == [label for _n, label, _c in rows]
     heights = [b.get_height() for b in bars]
@@ -1097,6 +1098,15 @@ def check_depletion_doping(fig):
     assert lo < min(b.get_width() for b in bars) and max(b.get_width() for b in bars) < hi
     assert len(ax.texts) == len(rows)
     d.done()
+
+
+def check_depletion_reach(fig):
+    """Solid: the reach as committed; dashed: half the reach; dotted: twice; muted dashed: no
+    source/drain."""
+    _check_dshift(fig, lf.DSHIFT_REACH, {
+        "nobias": ("reach as committed", "-"), "reach_half": ("reach ×½", "--"),
+        "reach_double": ("reach ×2", ":"), "bare": ("no source/drain", "--"),
+    })  # fmt: skip
 
 
 def check_sd_profile(fig):
@@ -1969,6 +1979,7 @@ CHECKS = {
     "depletion-pfet": (lf.depletion_pfet_figure, check_depletion_pfet),
     "depletion-nfet07": (lf.depletion_nfet07_figure, check_depletion_nfet07),
     "depletion-doping": (lf.depletion_doping_figure, check_depletion_doping),
+    "depletion-reach": (lf.depletion_reach_figure, check_depletion_reach),
     "sd-profile": (lf.sd_profile_figure, check_sd_profile),
     "mesh-grading": (lf.mesh_grading_figure, check_mesh_grading),
     "meshconv-1d": (lf.meshconv_1d_figure, check_meshconv_1d),

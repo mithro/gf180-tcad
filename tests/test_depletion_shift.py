@@ -315,6 +315,9 @@ def test_page_numbers_are_the_records():
                       "reach_half": "reach-half", "reach_double": "reach-double"}.items():  # fmt: skip
         want[f"lim_dshift_doping_{key}_dep_mv"] = f"{rec[name]['dv_dep_v'] * 1e3:+.{digits}f}"
         want[f"lim_dshift_doping_{key}_move_mv"] = f"{dep[name] - dep['nobias']:+.{digits}f}"
+    want["lim_dshift_doping_reach_double_c_min"] = (
+        f"{min(rec['reach-double']['cgg_total_ff']):.{c_digits}f}"
+    )
     want["lim_dshift_doping_bare_move_mv"] = f"{dep['nosd+nobias'] - dep['nobias']:+.{digits}f}"
     target = calcv.load_target(device, geometry_of(device, gid))
     want["lim_dshift_spice_c_min"] = f"{min(target.tt.cgg_ff):.{c_digits}f}"

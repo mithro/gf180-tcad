@@ -2000,6 +2000,15 @@ DSHIFT_DOPING = {
     "reach_half": ("reach-half", "reach under the gate ×½", "electron"),
     "reach_double": ("reach-double", "reach under the gate ×2", "electron"),
 }
+#: The doping changes drawn as bars in the depletion-doping figure: all but ``reach_double``,
+#: whose curve has lost its depletion dip, so its crossing is no move of the same feature
+#: (the depletion-reach figure draws its curve).
+DSHIFT_DOPING_BARS = ("peak_half", "peak_double", "depth_shallow", "depth_deep", "reach_half")
+#: The curves of the depletion-reach figure: the cell at the drawn poly length with its
+#: source/drain unchanged, at half and double the reach under the gate, and with neither
+#: source/drain part, as named in the substitutions: the record's variant.
+DSHIFT_REACH = {"nobias": "nobias", "reach_half": "reach-half", "reach_double": "reach-double",
+                "bare": "nosd+nobias"}  # fmt: skip
 #: The second nfet cell of the depletion-shift study, one gate length up from
 #: :data:`DSHIFT_CELL`.
 DSHIFT_NFET07_CELL = ("nfet_05v0", "w10p0_l0p70")
@@ -2068,6 +2077,8 @@ def _dshift_substitutions(roots: Roots) -> dict[str, str]:
         out[f"lim_dshift_doping_{key}_move_mv"] = (
             f"{(v['u_dep_v'] - rec['nobias']['u_dep_v']) * mv:+.{digits}f}"
         )
+    least = min(rec["reach-double"]["cgg_total_ff"])
+    out["lim_dshift_doping_reach_double_c_min"] = f"{least:.{c_digits}f}"
     out["lim_dshift_doping_bare_move_mv"] = (
         f"{(rec['nosd+nobias']['u_dep_v'] - rec['nobias']['u_dep_v']) * mv:+.{digits}f}"
     )
@@ -2198,7 +2209,7 @@ def depletion_nfet07_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
 
 
 def depletion_doping_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
-    """How far each doping change of :data:`DSHIFT_DOPING` moves the :data:`DSHIFT_CELL` cell's
+    """How far each doping change of :data:`DSHIFT_DOPING_BARS` moves the :data:`DSHIFT_CELL` cell's
     depletion crossing from the cell at the drawn poly length with its source/drain unchanged,
     one horizontal bar each, coloured by the property changed, its value written at its end;
     below them, in the muted colour, the move of removing the source/drain altogether."""
@@ -2206,8 +2217,8 @@ def depletion_doping_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
     rec = depletion_shift(roots)["variants"]
     mv = UNITS["mv_per_v"]
     base = rec["nobias"]["u_dep_v"]
-    rows = [(label, (rec[name]["u_dep_v"] - base) * mv, colour)
-            for name, label, colour in DSHIFT_DOPING.values()]  # fmt: skip
+    rows = [(DSHIFT_DOPING[k][1], (rec[DSHIFT_DOPING[k][0]]["u_dep_v"] - base) * mv,
+             DSHIFT_DOPING[k][2]) for k in DSHIFT_DOPING_BARS]  # fmt: skip
     rows.append(("no source/drain", (rec["nosd+nobias"]["u_dep_v"] - base) * mv, "muted"))
     with matplotlib.rc_context(ef.palette_rc(palette)):
         fig = _figure(ef.STYLE["size_in"])
@@ -2226,6 +2237,18 @@ def depletion_doping_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
         ax.set_xlabel("move of the depletion crossing (mV)")
         ax.grid(True, axis="x")
         return fig
+
+
+def depletion_reach_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
+    """Cgg against u of each of :data:`DSHIFT_REACH` (the :data:`DSHIFT_CELL` cell at the drawn
+    poly length, its source/drain reaching under the gate as committed, half as far, twice as
+    far, and absent) and of SPICE TT, drawn as :func:`depletion_shift_figure` draws its
+    variants."""
+    look = {"nobias": ("highlight", "-"), "reach_half": ("highlight", "--"),
+            "reach_double": ("highlight", ":"), "bare": ("muted", "--")}  # fmt: skip
+    labels = {"nobias": "reach as committed", "reach_half": "reach ×½",
+              "reach_double": "reach ×2", "bare": "no source/drain"}  # fmt: skip
+    return _dshift_draw(palette, roots, DSHIFT_REACH, look, labels)
 
 
 def _meshconv_fitted_substitutions(roots: Roots) -> dict[str, str]:
@@ -3512,6 +3535,7 @@ FIGURES: dict[str, Callable[[str, Roots], bytes]] = {
     "depletion-pfet": _svg_of(depletion_pfet_figure),
     "depletion-nfet07": _svg_of(depletion_nfet07_figure),
     "depletion-doping": _svg_of(depletion_doping_figure),
+    "depletion-reach": _svg_of(depletion_reach_figure),
     "sd-profile": _svg_of(sd_profile_figure),
     "mesh-grading": _svg_of(mesh_grading_figure),
     "meshconv-1d": _svg_of(meshconv_1d_figure),
