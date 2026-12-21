@@ -1989,6 +1989,17 @@ DSHIFT_PFET_CELL = ("pfet_05v0", "w10p0_l0p70")
 #: variant.
 DSHIFT_PFET = {"committed": "committed", "nobias": "nobias", "float": "float",
                "bare": "nosd+nobias"}  # fmt: skip
+#: The doping changes of the depletion-shift study's nfet cell (:data:`DSHIFT_CELL`, made by
+#: experiments/depletion-shift/doping.py), as named in the substitutions
+#: (``lim_dshift_doping_<key>_*``): the record's variant, its row label and its colour key.
+DSHIFT_DOPING = {
+    "peak_half": ("peak-half", "peak ×½", "highlight"),
+    "peak_double": ("peak-double", "peak ×2", "highlight"),
+    "depth_shallow": ("depth-shallow", "junction depth ×¾", "intrinsic"),
+    "depth_deep": ("depth-deep", "junction depth ×1¼", "intrinsic"),
+    "reach_half": ("reach-half", "reach under the gate ×½", "electron"),
+    "reach_double": ("reach-double", "reach under the gate ×2", "electron"),
+}
 #: The second nfet cell of the depletion-shift study, one gate length up from
 #: :data:`DSHIFT_CELL`.
 DSHIFT_NFET07_CELL = ("nfet_05v0", "w10p0_l0p70")
@@ -2049,6 +2060,14 @@ def _dshift_substitutions(roots: Roots) -> dict[str, str]:
         f"{(split['contacts'] - split['bare']) * mv:+.{digits}f}"
     )
     out["lim_dshift_doping_float_mv"] = f"{(split['float'] - split['bare']) * mv:+.{digits}f}"
+    # the doping changes: each one's shift, and how far it moves the crossing from the cell at
+    # the drawn poly length with its source/drain unchanged (nobias)
+    for key, (name, _label, _colour) in DSHIFT_DOPING.items():
+        v = rec[name]
+        out[f"lim_dshift_doping_{key}_dep_mv"] = f"{v['dv_dep_v'] * mv:+.{digits}f}"
+        out[f"lim_dshift_doping_{key}_move_mv"] = (
+            f"{(v['u_dep_v'] - rec['nobias']['u_dep_v']) * mv:+.{digits}f}"
+        )
     # the pfet cell
     prec = depletion_shift(roots, DSHIFT_PFET_CELL)["variants"]
     device, gid = DSHIFT_PFET_CELL
@@ -2173,6 +2192,37 @@ def depletion_nfet07_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
     labels = {"committed": "committed cell", "nobias": "no poly bias",
               "float": "no bias, doping only", "bare": "no bias, no source/drain"}  # fmt: skip
     return _dshift_draw(palette, roots, DSHIFT_NFET07, look, labels, DSHIFT_NFET07_CELL)
+
+
+def depletion_doping_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
+    """How far each doping change of :data:`DSHIFT_DOPING` moves the :data:`DSHIFT_CELL` cell's
+    depletion crossing from the cell at the drawn poly length with its source/drain unchanged,
+    one horizontal bar each, coloured by the property changed, its value written at its end;
+    below them, in the muted colour, the move of removing the source/drain altogether."""
+    pal = ef.PALETTES[palette]
+    rec = depletion_shift(roots)["variants"]
+    mv = UNITS["mv_per_v"]
+    base = rec["nobias"]["u_dep_v"]
+    rows = [(label, (rec[name]["u_dep_v"] - base) * mv, colour)
+            for name, label, colour in DSHIFT_DOPING.values()]  # fmt: skip
+    rows.append(("no source/drain", (rec["nosd+nobias"]["u_dep_v"] - base) * mv, "muted"))
+    with matplotlib.rc_context(ef.palette_rc(palette)):
+        fig = _figure(ef.STYLE["size_in"])
+        ax = fig.subplots()
+        span = max(abs(m) for _, m, _ in rows)
+        for i, (label, move, colour) in enumerate(rows):
+            ax.barh(i, move, color=pal[colour], gid=label)
+            gap = span * STYLE["label_lift"] * (1 if move >= 0 else -1)
+            ax.text(move + gap, i, f"{move:+.{STYLE['dshift_digits']}f} mV", va="center",
+                    ha="left" if move >= 0 else "right", color=pal["text"])  # fmt: skip
+        ax.axvline(0, color=pal["text"], lw=ef.STYLE["edge_width"], gid="zero")
+        ax.set_yticks(range(len(rows)), [label for label, _, _ in rows])
+        ax.invert_yaxis()
+        pad = span * (1 + STYLE["width_pad"])
+        ax.set_xlim(-pad, pad)
+        ax.set_xlabel("move of the depletion crossing (mV)")
+        ax.grid(True, axis="x")
+        return fig
 
 
 def _meshconv_fitted_substitutions(roots: Roots) -> dict[str, str]:
@@ -3458,6 +3508,7 @@ FIGURES: dict[str, Callable[[str, Roots], bytes]] = {
     "depletion-split": _svg_of(depletion_split_figure),
     "depletion-pfet": _svg_of(depletion_pfet_figure),
     "depletion-nfet07": _svg_of(depletion_nfet07_figure),
+    "depletion-doping": _svg_of(depletion_doping_figure),
     "sd-profile": _svg_of(sd_profile_figure),
     "mesh-grading": _svg_of(mesh_grading_figure),
     "meshconv-1d": _svg_of(meshconv_1d_figure),
