@@ -1054,8 +1054,8 @@ with the doping and by {{ lim_dshift_contacts_undoped_mv }} mV without it. The l
 contacts only.
 
 Six more sweeps of the cell at the drawn poly length keep both source/drain parts and change one
-property of their doping. They halve or double the peak, or take the junction depth to 0.75 or
-1.25 times. Or they halve or double how far the doping reaches under the gate, its lateral
+property of their doping. They halve or double the peak, or scale the junction depth by 0.75 or
+1.25. Or they halve or double how far the doping reaches under the gate, its lateral
 straggle. The peak and depth changes hold that lateral straggle, in µm, at the unchanged cell's.
 {numref}`fig-moscap2d-ddoping` shows how far each change moves the depletion crossing, and
 {numref}`tab-moscap2d-doping-shifts` gives each change's shifts.
