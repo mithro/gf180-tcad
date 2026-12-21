@@ -30,6 +30,12 @@ CELL_VARIANTS = {
         "nosd+nobias",
         "float",
         "contacts",
+        "peak-half",
+        "peak-double",
+        "depth-shallow",
+        "depth-deep",
+        "reach-half",
+        "reach-double",
     ],
     ("pfet_05v0", "w10p0_l0p70"): ["committed", "nobias", "nosd+nobias", "float"],
     ("nfet_05v0", "w10p0_l0p70"): ["committed", "nobias", "nosd+nobias", "float"],
@@ -257,6 +263,18 @@ def test_page_keys_name_the_right_variants():
         "committed": (True, True, True), "nobias": (False, True, True),
         "float": (False, True, False), "bare": (False, False, False),
     }  # fmt: skip
+    # the doping changes: both source/drain parts at the drawn poly length, one property each
+    dparts = {k: (rec[n]["with_bias"], rec[n]["sd_doping"], rec[n]["sd_contacts"],
+                  rec[n]["doping_change"]["property"], rec[n]["doping_change"]["factor"])
+              for k, (n, _label, _colour) in lf.DSHIFT_DOPING.items()}  # fmt: skip
+    assert dparts == {
+        "peak_half": (False, True, True, "sd_peak_cm3", 0.5),
+        "peak_double": (False, True, True, "sd_peak_cm3", 2.0),
+        "depth_shallow": (False, True, True, "xj_um", 0.75),
+        "depth_deep": (False, True, True, "xj_um", 1.25),
+        "reach_half": (False, True, True, "lateral_straggle_um", 0.5),
+        "reach_double": (False, True, True, "lateral_straggle_um", 2.0),
+    }  # fmt: skip
     nrec = _record(*lf.DSHIFT_NFET07_CELL)["variants"]
     nparts = {k: (nrec[n]["with_bias"], nrec[n]["sd_doping"], nrec[n]["sd_contacts"])
               for k, n in lf.DSHIFT_NFET07.items()}  # fmt: skip
@@ -292,6 +310,11 @@ def test_page_numbers_are_the_records():
         "contacts_undoped": ("contacts", "nosd+nobias"),
     }.items():  # fmt: skip
         want[f"lim_dshift_{key}_mv"] = f"{dep[a] - dep[b]:+.{digits}f}"
+    for key, name in {"peak_half": "peak-half", "peak_double": "peak-double",
+                      "depth_shallow": "depth-shallow", "depth_deep": "depth-deep",
+                      "reach_half": "reach-half", "reach_double": "reach-double"}.items():  # fmt: skip
+        want[f"lim_dshift_doping_{key}_dep_mv"] = f"{rec[name]['dv_dep_v'] * 1e3:+.{digits}f}"
+        want[f"lim_dshift_doping_{key}_move_mv"] = f"{dep[name] - dep['nobias']:+.{digits}f}"
     target = calcv.load_target(device, geometry_of(device, gid))
     want["lim_dshift_spice_c_min"] = f"{min(target.tt.cgg_ff):.{c_digits}f}"
     want["lim_dshift_bias_nm"] = f"{rec['committed']['poly_bias_nm']:g}"

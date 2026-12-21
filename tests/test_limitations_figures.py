@@ -62,6 +62,7 @@ FIGURES = [
     "depletion-split",
     "depletion-pfet",
     "depletion-nfet07",
+    "depletion-doping",
     "sd-profile",
     "mesh-grading",
     "meshconv-1d",
@@ -1054,6 +1055,50 @@ def check_depletion_nfet07(fig):
     }, lf.DSHIFT_NFET07_CELL)  # fmt: skip
 
 
+def check_depletion_doping(fig):
+    """One bar per doping change, then the source/drain removed, in that order from the top: how
+    far each moves the nfet W10/L0.6 cell's depletion crossing from the cell at the drawn poly
+    length with its source/drain unchanged, read here from the record; coloured by the property
+    changed, the removal muted; each value written at its bar's end; a zero line."""
+    d = Drawn(fig)
+    (ax,) = fig.axes
+    rec = lf.depletion_shift()["variants"]
+    base = rec["nobias"]["u_dep_v"]
+    rows = [("peak-half", "peak ×½", "highlight"), ("peak-double", "peak ×2", "highlight"),
+            ("depth-shallow", "junction depth ×¾", "intrinsic"),
+            ("depth-deep", "junction depth ×1¼", "intrinsic"),
+            ("reach-half", "reach under the gate ×½", "electron"),
+            ("reach-double", "reach under the gate ×2", "electron"),
+            ("nosd+nobias", "no source/drain", "muted")]  # fmt: skip
+    bars = [b for b in ax.patches if b.get_gid() is not None]
+    assert [b.get_gid() for b in bars] == [label for _n, label, _c in rows]
+    heights = [b.get_height() for b in bars]
+    assert _close(heights, [heights[-1]] * len(bars))
+    pal = _palette(bars[0], "highlight")
+    words = {round(t.get_position()[1]): t for t in ax.texts}
+    for i, (bar, (name, label, colour)) in enumerate(zip(bars, rows, strict=True)):
+        d(label, ax)
+        move = (rec[name]["u_dep_v"] - base) * 1e3
+        assert _close([bar.get_x(), bar.get_width(), bar.get_y() + bar.get_height() / 2],
+                      [0.0, move, i]), label  # fmt: skip
+        assert matplotlib.colors.to_hex(bar.get_facecolor()) == matplotlib.colors.to_hex(
+            pal[colour]
+        )
+        text = words[i]
+        assert text.get_text() == f"{move:+.1f} mV", (label, text.get_text())
+        # at the bar's end, on its outer side
+        assert (text.get_position()[0] - move) * (1 if move >= 0 else -1) > 0, label
+        assert matplotlib.colors.to_hex(text.get_color()) == matplotlib.colors.to_hex(pal["text"])
+    assert [t.get_text() for t in ax.get_yticklabels()] == [label for _n, label, _c in rows]
+    assert ax.get_ylim()[0] > ax.get_ylim()[1]  # the first row on top
+    d.vline("zero", 0.0, ax, color=pal["text"], ls="-")
+    assert ax.get_xlabel() == "move of the depletion crossing (mV)"
+    lo, hi = ax.get_xlim()
+    assert lo < min(b.get_width() for b in bars) and max(b.get_width() for b in bars) < hi
+    assert len(ax.texts) == len(rows)
+    d.done()
+
+
 def check_sd_profile(fig):
     d = Drawn(fig)
     top, bottom = fig.axes
@@ -1923,6 +1968,7 @@ CHECKS = {
     "depletion-split": (lf.depletion_split_figure, check_depletion_split),
     "depletion-pfet": (lf.depletion_pfet_figure, check_depletion_pfet),
     "depletion-nfet07": (lf.depletion_nfet07_figure, check_depletion_nfet07),
+    "depletion-doping": (lf.depletion_doping_figure, check_depletion_doping),
     "sd-profile": (lf.sd_profile_figure, check_sd_profile),
     "mesh-grading": (lf.mesh_grading_figure, check_mesh_grading),
     "meshconv-1d": (lf.meshconv_1d_figure, check_meshconv_1d),
