@@ -315,9 +315,10 @@ def test_page_numbers_are_the_records():
                       "reach_half": "reach-half", "reach_double": "reach-double"}.items():  # fmt: skip
         want[f"lim_dshift_doping_{key}_dep_mv"] = f"{rec[name]['dv_dep_v'] * 1e3:+.{digits}f}"
         want[f"lim_dshift_doping_{key}_move_mv"] = f"{dep[name] - dep['nobias']:+.{digits}f}"
-    want["lim_dshift_doping_reach_double_c_min"] = (
-        f"{min(rec['reach-double']['cgg_total_ff']):.{c_digits}f}"
-    )
+    for key, name in (("nobias", "nobias"), ("reach_half", "reach-half"),
+                      ("reach_double", "reach-double")):  # fmt: skip
+        c = rec[name]["cgg_total_ff"]
+        want[f"lim_dshift_dip_{key}_ff"] = f"{c[0] - min(c):.{c_digits}f}"
     want["lim_dshift_doping_bare_move_mv"] = f"{dep['nosd+nobias'] - dep['nobias']:+.{digits}f}"
     target = calcv.load_target(device, geometry_of(device, gid))
     want["lim_dshift_spice_c_min"] = f"{min(target.tt.cgg_ff):.{c_digits}f}"
@@ -354,6 +355,28 @@ def test_page_numbers_are_the_records():
     want["lim_dshift_nfet07_spice_c_min"] = f"{min(target.tt.cgg_ff):.{c_digits}f}"
     want["lim_dshift_nfet07_bias_nm"] = f"{nrec['committed']['poly_bias_nm']:g}"
     assert subs == want
+
+
+def test_doping_changes_say_what_the_page_says():
+    """The page's reading of the nfet W10/L0.6 cell's doping changes, on the record: of the three
+    properties the reach under the gate moves the depletion crossing most; the moves follow the
+    reach in order (half, as committed, twice); with half the reach the least Cgg lies between
+    the unchanged cell's and the cell's without a source and drain; with twice the reach the dip
+    (Cgg at u = -5 V less the least Cgg) is shallower, not gone."""
+    rec = _record("nfet_05v0", "w10p0_l0p60")["variants"]
+    base = rec["nobias"]["u_dep_v"]
+    move = {n: rec[n]["u_dep_v"] - base for n in rec}
+    others = ("peak-half", "peak-double", "depth-shallow", "depth-deep")
+    assert abs(move["reach-half"]) > max(abs(move[n]) for n in others)
+    assert move["reach-half"] > 0 > move["reach-double"]  # in the order of the reach
+    least = {n: min(rec[n]["cgg_total_ff"]) for n in ("nobias", "reach-half", "nosd+nobias")}
+    assert least["nosd+nobias"] < least["reach-half"] < least["nobias"]
+    assert rec["nobias"]["vg"][0] == -5.0
+    dip = {
+        n: rec[n]["cgg_total_ff"][0] - min(rec[n]["cgg_total_ff"])
+        for n in ("nobias", "reach-double")
+    }
+    assert 0 < dip["reach-double"] < dip["nobias"]
 
 
 @pytest.mark.parametrize(("device", "gid"), CELLS)

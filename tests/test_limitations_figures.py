@@ -1065,12 +1065,12 @@ def check_depletion_doping(fig):
     (ax,) = fig.axes
     rec = lf.depletion_shift()["variants"]
     base = rec["nobias"]["u_dep_v"]
-    rows = [("peak-half", "peak ×½", "highlight"), ("peak-double", "peak ×2", "highlight"),
-            ("depth-shallow", "junction depth ×¾", "hole"),
-            ("depth-deep", "junction depth ×1¼", "hole"),
-            ("reach-half", "reach under the gate ×½", "electron"),
+    rows = [("peak-half", "peak ×0.5", "highlight"), ("peak-double", "peak ×2", "highlight"),
+            ("depth-shallow", "junction depth ×0.75", "hole"),
+            ("depth-deep", "junction depth ×1.25", "hole"),
+            ("reach-half", "reach under the gate ×0.5", "electron"),
+            ("reach-double", "reach under the gate ×2", "electron"),
             ("nosd+nobias", "no source/drain", "muted")]  # fmt: skip
-    # reach ×2 is not a bar: its curve has lost its depletion dip (check_depletion_reach)
     bars = [b for b in ax.patches if b.get_gid() is not None]
     assert [b.get_gid() for b in bars] == [label for _n, label, _c in rows]
     heights = [b.get_height() for b in bars]
@@ -1097,6 +1097,12 @@ def check_depletion_doping(fig):
     lo, hi = ax.get_xlim()
     assert lo < min(b.get_width() for b in bars) and max(b.get_width() for b in bars) < hi
     assert len(ax.texts) == len(rows)
+    # every value written inside the plot
+    fig.canvas.draw()
+    box = ax.get_window_extent()
+    for text in ax.texts:
+        t = text.get_window_extent()
+        assert box.x0 <= t.x0 and t.x1 <= box.x1, text.get_text()
     d.done()
 
 
@@ -1104,7 +1110,7 @@ def check_depletion_reach(fig):
     """Solid: the reach as committed; dashed: half the reach; dotted: twice; muted dashed: no
     source/drain."""
     _check_dshift(fig, lf.DSHIFT_REACH, {
-        "nobias": ("reach as committed", "-"), "reach_half": ("reach ×½", "--"),
+        "nobias": ("reach as committed", "-"), "reach_half": ("reach ×0.5", "--"),
         "reach_double": ("reach ×2", ":"), "bare": ("no source/drain", "--"),
     })  # fmt: skip
 
