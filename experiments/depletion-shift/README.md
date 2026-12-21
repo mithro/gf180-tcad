@@ -15,8 +15,8 @@ source/drain profile. The peak is halved or doubled, or the junction depth scale
 Or the lateral straggle, how far the doping reaches under the gate, is halved or doubled.
 The peak and depth changes hold that lateral straggle, in µm, at the unchanged cell's.
 
-A variant named `<variant>@finer` sweeps that variant on the mesh-convergence study's level one
-finer than the selected mesh. The selected mesh was chosen for the unchanged profile. Comparing
+A variant named `<variant>@finer` sweeps that variant on the next finer level of the
+mesh-convergence study. The selected mesh was chosen for the unchanged profile. Comparing
 the two levels checks it for the changed ones.
 
 | File | What it is |

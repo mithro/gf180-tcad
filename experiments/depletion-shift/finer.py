@@ -8,9 +8,10 @@ script sweeps it, on the mesh-convergence study's level one finer than the selec
 (:func:`finer_spec`) in place of the selected one. Comparing the two shows whether the selected
 mesh, chosen for the unchanged profile, also holds for the changed ones. It writes
 ``OUT_DIR/result.json`` in that script's form, with ``variant`` as ``VARIANT@finer`` and the
-level's index under ``mesh_level``.
+level's index under ``mesh_level``. It stops if the sweep's mesh is not the finer level's.
 """
 
+import dataclasses
 import json
 import sys
 from pathlib import Path
@@ -57,6 +58,8 @@ def run(device: str, gid: str, name: str, out: Path) -> dict:
         d = module.run(device, gid, which, out)
     finally:
         module.meshconv = meshconv
+    if d["mesh"] != dataclasses.asdict(spec):
+        raise SystemExit(f"{name}: swept on {d['mesh']}, not the finer level's {spec}")
     d.update(variant=name, mesh_level=level)
     return d
 

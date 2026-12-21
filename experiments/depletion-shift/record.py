@@ -117,8 +117,12 @@ def main(workdir: Path, device: str, gid: str, out: Path) -> int:
             "edge_fit": result["edge_fit"],
             # doping.py's runs: the changed property, its factor and value, and the straggles
             **({"doping_change": result["doping_change"]} if "doping_change" in result else {}),
-            # finer.py's runs: the mesh-convergence study's level they ran on
-            **({"mesh_level": result["mesh_level"]} if "mesh_level" in result else {}),
+            # finer.py's runs: the mesh-convergence study's level they ran on, and its spec
+            **(
+                {"mesh_level": result["mesh_level"], "mesh": result["mesh"]}
+                if "mesh_level" in result
+                else {}
+            ),
         }
     if not variants:
         print(f"no finished variant under {workdir / device / gid}", file=sys.stderr)
