@@ -5,7 +5,8 @@
 
 On a clean checkout, with no other sandbox job running. Each variant is ``variant.py``
 (``split.py`` for one of :data:`SPLITS`,
-``doping.py`` for one of :data:`DOPING`) in the 2D results image (16 GiB, one CPU), in
+``doping.py`` for one of :data:`DOPING`, ``finer.py`` for a name ending in :data:`FINER`, which
+sweeps the rest of the name on the next finer mesh level) in the 2D results image (16 GiB, one CPU), in
 ``WORKDIR/DEVICE/GID/VARIANT``, which must be outside the repository. A variant whose
 ``result.json`` exists is skipped, and one that was cut off resumes from its saved points, only
 under the same pins. Each run's ``pins.json`` holds the commit and the image.
@@ -25,11 +26,15 @@ from gf180tcad.tcad.__main__ import JOB_CPUS, JOB_MEM_2D, job_image
 SPLITS = ("float", "contacts")  # record.SPLITS
 #: doping.py's variants (record.DOPING).
 DOPING = ("peak-half", "peak-double", "depth-shallow", "depth-deep", "reach-half", "reach-double")
+#: finer.py's suffix (record.FINER): ``VARIANT@finer`` sweeps VARIANT on the next finer mesh level.
+FINER = "@finer"
 
 
 def script(variant: str) -> str:
-    """The experiment script ``variant`` runs: split.py for one of :data:`SPLITS`, doping.py
-    for one of :data:`DOPING`, else variant.py."""
+    """The experiment script ``variant`` runs: finer.py for a name ending in :data:`FINER`,
+    split.py for one of :data:`SPLITS`, doping.py for one of :data:`DOPING`, else variant.py."""
+    if variant.endswith(FINER):
+        return "finer.py"
     if variant in SPLITS:
         return "split.py"
     return "doping.py" if variant in DOPING else "variant.py"
