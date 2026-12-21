@@ -146,6 +146,9 @@ STYLE = {
     # The z-order of its midpoint dots, above the curves.
     "dshift_dot_zorder": 3,
     "dshift_u_v": (-1.5, 1.0),
+    # The depletion-doping figure's x range past its longest bar, as a fraction of it: room for
+    # that bar's value written at its end.
+    "doping_pad": 1.0,
     # The decimals of a level's largest change (%) the mesh-convergence page prints.
     "meshconv_change_digits": 3,
     # The plugin record: bar width (V) of the region ranges.
@@ -1989,6 +1992,25 @@ DSHIFT_PFET_CELL = ("pfet_05v0", "w10p0_l0p70")
 #: variant.
 DSHIFT_PFET = {"committed": "committed", "nobias": "nobias", "float": "float",
                "bare": "nosd+nobias"}  # fmt: skip
+#: The doping changes of the depletion-shift study's nfet cell (:data:`DSHIFT_CELL`, made by
+#: experiments/depletion-shift/doping.py), as named in the substitutions
+#: (``lim_dshift_doping_<key>_*``): the record's variant, the words for the property it changes
+#: (its row label adds the record's factor) and its colour key.
+DSHIFT_DOPING = {
+    "peak_half": ("peak-half", "peak", "highlight"),
+    "peak_double": ("peak-double", "peak", "highlight"),
+    "depth_shallow": ("depth-shallow", "junction depth", "hole"),
+    "depth_deep": ("depth-deep", "junction depth", "hole"),
+    "reach_half": ("reach-half", "reach under the gate", "electron"),
+    "reach_double": ("reach-double", "reach under the gate", "electron"),
+}
+
+
+#: The curves of the depletion-reach figure: the cell at the drawn poly length with its
+#: source/drain unchanged, at half and double the reach under the gate, and with neither
+#: source/drain part, as named in the substitutions: the record's variant.
+DSHIFT_REACH = {"nobias": "nobias", "reach_half": "reach-half", "reach_double": "reach-double",
+                "bare": "nosd+nobias"}  # fmt: skip
 #: The second nfet cell of the depletion-shift study, one gate length up from
 #: :data:`DSHIFT_CELL`.
 DSHIFT_NFET07_CELL = ("nfet_05v0", "w10p0_l0p70")
@@ -2049,6 +2071,22 @@ def _dshift_substitutions(roots: Roots) -> dict[str, str]:
         f"{(split['contacts'] - split['bare']) * mv:+.{digits}f}"
     )
     out["lim_dshift_doping_float_mv"] = f"{(split['float'] - split['bare']) * mv:+.{digits}f}"
+    # the doping changes: each one's shift, and how far it moves the crossing from the cell at
+    # the drawn poly length with its source/drain unchanged (nobias)
+    for key, (name, _label, _colour) in DSHIFT_DOPING.items():
+        v = rec[name]
+        out[f"lim_dshift_doping_{key}_dep_mv"] = f"{v['dv_dep_v'] * mv:+.{digits}f}"
+        out[f"lim_dshift_doping_{key}_move_mv"] = (
+            f"{(v['u_dep_v'] - rec['nobias']['u_dep_v']) * mv:+.{digits}f}"
+        )
+    # each reach change's dip: Cgg at the first gate bias (u = -5 V) less its least Cgg
+    for key, name in (("nobias", "nobias"), ("reach_half", "reach-half"),
+                      ("reach_double", "reach-double")):  # fmt: skip
+        c = rec[name]["cgg_total_ff"]
+        out[f"lim_dshift_dip_{key}_ff"] = f"{c[0] - min(c):.{c_digits}f}"
+    out["lim_dshift_doping_bare_move_mv"] = (
+        f"{(rec['nosd+nobias']['u_dep_v'] - rec['nobias']['u_dep_v']) * mv:+.{digits}f}"
+    )
     # the pfet cell
     prec = depletion_shift(roots, DSHIFT_PFET_CELL)["variants"]
     device, gid = DSHIFT_PFET_CELL
@@ -2173,6 +2211,53 @@ def depletion_nfet07_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
     labels = {"committed": "committed cell", "nobias": "no poly bias",
               "float": "no bias, doping only", "bare": "no bias, no source/drain"}  # fmt: skip
     return _dshift_draw(palette, roots, DSHIFT_NFET07, look, labels, DSHIFT_NFET07_CELL)
+
+
+def depletion_doping_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
+    """How far each doping change of :data:`DSHIFT_DOPING` moves the :data:`DSHIFT_CELL` cell's
+    depletion crossing from the cell at the drawn poly length with its source/drain unchanged,
+    one horizontal bar each, coloured by the property changed, its value written at its end;
+    below them, in the muted colour, the move of removing the source/drain altogether."""
+    pal = ef.PALETTES[palette]
+    rec = depletion_shift(roots)["variants"]
+    mv = UNITS["mv_per_v"]
+    base = rec["nobias"]["u_dep_v"]
+    rows = []
+    for name, words, colour in DSHIFT_DOPING.values():
+        factor = rec[name]["doping_change"]["factor"]
+        rows.append((f"{words} ×{factor:g}", (rec[name]["u_dep_v"] - base) * mv, colour))
+    rows.append(("no source/drain", (rec["nosd+nobias"]["u_dep_v"] - base) * mv, "muted"))
+    with matplotlib.rc_context(ef.palette_rc(palette)):
+        fig = _figure(ef.STYLE["size_in"])
+        ax = fig.subplots()
+        span = max(abs(m) for _, m, _ in rows)
+        for i, (label, move, colour) in enumerate(rows):
+            ax.barh(i, move, color=pal[colour], gid=label)
+            gap = span * STYLE["label_lift"] * (1 if move >= 0 else -1)
+            ax.text(move + gap, i, f"{move:+.{STYLE['dshift_digits']}f} mV", va="center",
+                    ha="left" if move >= 0 else "right", color=pal["text"])  # fmt: skip
+        ax.axvline(0, color=pal["text"], lw=ef.STYLE["edge_width"], gid="zero")
+        ax.set_yticks(range(len(rows)), [label for label, _, _ in rows])
+        ax.invert_yaxis()
+        pad = span * (1 + STYLE["doping_pad"])
+        ax.set_xlim(-pad, pad)
+        ax.set_xlabel("move of the depletion crossing (mV)")
+        ax.grid(True, axis="x")
+        return fig
+
+
+def depletion_reach_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
+    """Cgg against u of each of :data:`DSHIFT_REACH` (the :data:`DSHIFT_CELL` cell at the drawn
+    poly length, its source/drain reaching under the gate as committed, half as far, twice as
+    far, and absent) and of SPICE TT, drawn as :func:`depletion_shift_figure` draws its
+    variants."""
+    look = {"nobias": ("highlight", "-"), "reach_half": ("highlight", "--"),
+            "reach_double": ("highlight", ":"), "bare": ("muted", "--")}  # fmt: skip
+    rec = depletion_shift(roots)["variants"]
+    labels = {"nobias": "reach as committed", "bare": "no source/drain"}
+    for key in ("reach_half", "reach_double"):
+        labels[key] = f"reach ×{rec[DSHIFT_REACH[key]]['doping_change']['factor']:g}"
+    return _dshift_draw(palette, roots, DSHIFT_REACH, look, labels)
 
 
 def _meshconv_fitted_substitutions(roots: Roots) -> dict[str, str]:
@@ -3458,6 +3543,8 @@ FIGURES: dict[str, Callable[[str, Roots], bytes]] = {
     "depletion-split": _svg_of(depletion_split_figure),
     "depletion-pfet": _svg_of(depletion_pfet_figure),
     "depletion-nfet07": _svg_of(depletion_nfet07_figure),
+    "depletion-doping": _svg_of(depletion_doping_figure),
+    "depletion-reach": _svg_of(depletion_reach_figure),
     "sd-profile": _svg_of(sd_profile_figure),
     "mesh-grading": _svg_of(mesh_grading_figure),
     "meshconv-1d": _svg_of(meshconv_1d_figure),

@@ -30,6 +30,12 @@ CELL_VARIANTS = {
         "nosd+nobias",
         "float",
         "contacts",
+        "peak-half",
+        "peak-double",
+        "depth-shallow",
+        "depth-deep",
+        "reach-half",
+        "reach-double",
     ],
     ("pfet_05v0", "w10p0_l0p70"): ["committed", "nobias", "nosd+nobias", "float"],
     ("nfet_05v0", "w10p0_l0p70"): ["committed", "nobias", "nosd+nobias", "float"],
@@ -257,6 +263,18 @@ def test_page_keys_name_the_right_variants():
         "committed": (True, True, True), "nobias": (False, True, True),
         "float": (False, True, False), "bare": (False, False, False),
     }  # fmt: skip
+    # the doping changes: both source/drain parts at the drawn poly length, one property each
+    dparts = {k: (rec[n]["with_bias"], rec[n]["sd_doping"], rec[n]["sd_contacts"],
+                  rec[n]["doping_change"]["property"], rec[n]["doping_change"]["factor"])
+              for k, (n, _label, _colour) in lf.DSHIFT_DOPING.items()}  # fmt: skip
+    assert dparts == {
+        "peak_half": (False, True, True, "sd_peak_cm3", 0.5),
+        "peak_double": (False, True, True, "sd_peak_cm3", 2.0),
+        "depth_shallow": (False, True, True, "xj_um", 0.75),
+        "depth_deep": (False, True, True, "xj_um", 1.25),
+        "reach_half": (False, True, True, "lateral_straggle_um", 0.5),
+        "reach_double": (False, True, True, "lateral_straggle_um", 2.0),
+    }  # fmt: skip
     nrec = _record(*lf.DSHIFT_NFET07_CELL)["variants"]
     nparts = {k: (nrec[n]["with_bias"], nrec[n]["sd_doping"], nrec[n]["sd_contacts"])
               for k, n in lf.DSHIFT_NFET07.items()}  # fmt: skip
@@ -292,6 +310,16 @@ def test_page_numbers_are_the_records():
         "contacts_undoped": ("contacts", "nosd+nobias"),
     }.items():  # fmt: skip
         want[f"lim_dshift_{key}_mv"] = f"{dep[a] - dep[b]:+.{digits}f}"
+    for key, name in {"peak_half": "peak-half", "peak_double": "peak-double",
+                      "depth_shallow": "depth-shallow", "depth_deep": "depth-deep",
+                      "reach_half": "reach-half", "reach_double": "reach-double"}.items():  # fmt: skip
+        want[f"lim_dshift_doping_{key}_dep_mv"] = f"{rec[name]['dv_dep_v'] * 1e3:+.{digits}f}"
+        want[f"lim_dshift_doping_{key}_move_mv"] = f"{dep[name] - dep['nobias']:+.{digits}f}"
+    for key, name in (("nobias", "nobias"), ("reach_half", "reach-half"),
+                      ("reach_double", "reach-double")):  # fmt: skip
+        c = rec[name]["cgg_total_ff"]
+        want[f"lim_dshift_dip_{key}_ff"] = f"{c[0] - min(c):.{c_digits}f}"
+    want["lim_dshift_doping_bare_move_mv"] = f"{dep['nosd+nobias'] - dep['nobias']:+.{digits}f}"
     target = calcv.load_target(device, geometry_of(device, gid))
     want["lim_dshift_spice_c_min"] = f"{min(target.tt.cgg_ff):.{c_digits}f}"
     want["lim_dshift_bias_nm"] = f"{rec['committed']['poly_bias_nm']:g}"
@@ -327,6 +355,28 @@ def test_page_numbers_are_the_records():
     want["lim_dshift_nfet07_spice_c_min"] = f"{min(target.tt.cgg_ff):.{c_digits}f}"
     want["lim_dshift_nfet07_bias_nm"] = f"{nrec['committed']['poly_bias_nm']:g}"
     assert subs == want
+
+
+def test_doping_changes_say_what_the_page_says():
+    """The page's reading of the nfet W10/L0.6 cell's doping changes, on the record: of the three
+    properties the reach under the gate moves the depletion crossing most; the moves follow the
+    reach in order (half, as committed, twice); with half the reach the least Cgg lies between
+    the unchanged cell's and the cell's without a source and drain; with twice the reach the dip
+    (Cgg at u = -5 V less the least Cgg) is shallower, not gone."""
+    rec = _record("nfet_05v0", "w10p0_l0p60")["variants"]
+    base = rec["nobias"]["u_dep_v"]
+    move = {n: rec[n]["u_dep_v"] - base for n in rec}
+    others = ("peak-half", "peak-double", "depth-shallow", "depth-deep")
+    assert abs(move["reach-half"]) > max(abs(move[n]) for n in others)
+    assert move["reach-half"] > 0 > move["reach-double"]  # in the order of the reach
+    least = {n: min(rec[n]["cgg_total_ff"]) for n in ("nobias", "reach-half", "nosd+nobias")}
+    assert least["nosd+nobias"] < least["reach-half"] < least["nobias"]
+    assert rec["nobias"]["vg"][0] == -5.0
+    dip = {
+        n: rec[n]["cgg_total_ff"][0] - min(rec[n]["cgg_total_ff"])
+        for n in ("nobias", "reach-double")
+    }
+    assert 0 < dip["reach-double"] < dip["nobias"]
 
 
 @pytest.mark.parametrize(("device", "gid"), CELLS)
