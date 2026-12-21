@@ -3,6 +3,8 @@
 holds, what its runs used, its crossings computed again from its curves, and its ``committed``
 variant against the committed calibrated 2D cell."""
 
+import dataclasses
+import hashlib
 import importlib.util
 import json
 import math
@@ -43,6 +45,11 @@ CELL_VARIANTS = {
 
 
 def _module(name: str):
+    if name == "finer_path":
+        # finer.py imports its sibling scripts by name, as it does in the sandbox
+        if str(HERE) not in sys.path:
+            sys.path.insert(0, str(HERE))
+        name = "finer"
     spec = importlib.util.spec_from_file_location(f"depletion_shift_{name}", HERE / f"{name}.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -113,6 +120,81 @@ def test_run_picks_each_variants_script():
     assert run.script("float") == run.script("contacts") == "split.py"
     assert run.script("nobias") == "variant.py"
     assert {run.script(name) for name in doping} == {"doping.py"}
+    for name in ("nobias@finer", "float@finer", "reach-half@finer"):
+        assert run.script(name) == record.script(name) == "finer.py"
+    assert run.FINER == record.FINER == _module("finer_path").SUFFIX == "@finer"
+
+
+@pytest.mark.parametrize("device", ["nfet_05v0", "pfet_05v0"])
+def test_finer_mesh_is_the_studys_next_level(device):
+    """finer.py's mesh is the mesh-convergence study's level after the selected one, as the
+    study's own report gives it."""
+    from gf180tcad.tcad.mesh import MeshSpec
+
+    report = json.loads((REPO_ROOT / "results/tcad/meshconv/moscap2d" / device / "report.json")
+                        .read_text("utf-8"))  # fmt: skip
+    selected = report["selected"]["level"]
+    spec, level = _module("finer_path").finer_spec(device)
+    assert level == selected + 1
+    assert spec == MeshSpec(**report["levels"][level]["spec"])
+
+
+def test_finer_runs_the_base_variant_on_the_finer_mesh(monkeypatch, tmp_path):
+    """finer.py sweeps VARIANT through its own script's run() (variant.py, split.py, doping.py),
+    and the mesh that reaches moscap2d.simulate is the finer level's; it names the result
+    VARIANT@finer with the level; leaves the scripts' mesh as it was; stops if the sweep's mesh
+    is not the finer one; and refuses a name without the suffix or of no script."""
+    from gf180tcad.tcad import moscap2d
+    from gf180tcad.tcad import stack as st
+
+    finer = _module("finer_path")
+    spec, level = finer.finer_spec("nfet_05v0")
+    seen = {}
+
+    def simulate(proc, geometry, **kw):
+        seen["mesh"] = kw["mesh"]
+        return kw["mesh"]
+
+    monkeypatch.setattr(st, "build", lambda proc, cell, **kw: "cross-section")
+    monkeypatch.setattr(st, "cell", lambda device, geometry: "cell")
+    # split.py edits the built cross-section's contacts or doping: its own builder, stubbed
+    monkeypatch.setattr(finer.split, "cross_section", lambda *a: "cross-section")
+    monkeypatch.setattr(moscap2d, "simulate", simulate)
+    monkeypatch.setattr(moscap2d, "to_dict", lambda mesh: {"mesh": dataclasses.asdict(mesh)})
+    ratio0 = st.LATERAL_STRAGGLE_RATIO
+    try:
+        for name, module in (("nobias", finer.variant), ("committed", finer.variant),
+                             ("float", finer.split), ("reach-half", finer.doping)):  # fmt: skip
+            seen.clear()
+            d = finer.run("nfet_05v0", "w10p0_l0p60", f"{name}@finer", tmp_path)
+            assert seen["mesh"] == spec != finer.meshconv.selected_spec("nfet_05v0", 2), name
+            assert (d["variant"], d["mesh_level"]) == (f"{name}@finer", level)
+            assert module.meshconv is finer.meshconv
+            st.LATERAL_STRAGGLE_RATIO = ratio0
+        # a sweep that did not get the finer mesh is refused
+        monkeypatch.setattr(moscap2d, "to_dict", lambda mesh: {"mesh": {}})
+        with pytest.raises(SystemExit, match="not the finer level"):
+            finer.run("nfet_05v0", "w10p0_l0p60", "nobias@finer", tmp_path)
+    finally:
+        st.LATERAL_STRAGGLE_RATIO = ratio0
+    with pytest.raises(SystemExit, match="does not end in"):
+        finer.run("nfet_05v0", "w10p0_l0p60", "nobias", tmp_path)
+    with pytest.raises(SystemExit, match="no variant"):
+        finer.run("nfet_05v0", "w10p0_l0p60", "nothing@finer", tmp_path)
+
+
+def test_finer_refuses_a_mesh_off_the_study_or_at_its_end(monkeypatch):
+    """finer_spec stops when the selected mesh is the study's finest level or none of its levels."""
+    finer = _module("finer_path")
+    specs = [finer.meshconv.START[2].scaled(r, refine_grading=True)
+             for r in finer.meshconv.levels(2)]  # fmt: skip
+    monkeypatch.setattr(finer.meshconv, "selected_spec", lambda device, dim: specs[-1])
+    with pytest.raises(SystemExit, match="finest level"):
+        finer.finer_spec("nfet_05v0")
+    monkeypatch.setattr(finer.meshconv, "selected_spec",
+                        lambda device, dim: specs[0].scaled(3.0))  # fmt: skip
+    with pytest.raises(SystemExit, match="not a level"):
+        finer.finer_spec("nfet_05v0")
 
 
 def test_doping_variants_change_one_property():
@@ -496,3 +578,36 @@ def test_rerun_reproduces_the_record(device, gid, tmp_path):
     want = _record(device, gid)["variants"]["nosd+nobias"]
     assert got["vg"] == want["vg"]
     assert [c * got["w_um"] for c in got["cgg_ff_per_um"]] == want["cgg_total_ff"]
+
+
+def test_record_pins_and_keeps_a_finer_run(monkeypatch, tmp_path):
+    """record.py pins a finer.py run with finer.py and the script it ran the variant with, and
+    keeps the run's mesh level, which the C-V reader does not see."""
+    record = _module("record")
+    pins = record.pins_at("HEAD", "nobias@finer")
+    sha = {n: hashlib.sha256(_at("HEAD", f"experiments/depletion-shift/{n}")).hexdigest()
+           for n in ("finer.py", "variant.py")}  # fmt: skip
+    assert (pins["script"], pins["script_sha256"]) == ("finer.py", sha["finer.py"])
+    assert (pins["base_script"], pins["base_script_sha256"]) == ("variant.py", sha["variant.py"])
+    assert "base_script" not in record.pins_at("HEAD", "nobias")
+    run = tmp_path / "nfet_05v0" / "w10p0_l0p60" / "nobias@finer"
+    run.mkdir(parents=True)
+    result = {"variant": "nobias@finer", "gid": "w10p0_l0p60", "with_bias": False,
+              "with_sd": True, "poly_bias_nm": 0.0, "vg": [0.0], "w_um": 10.0,
+              "cgg_ff_per_um": [1.0], "calibration_sha256": "x", "edge_fit": None,
+              "elapsed_s": 1.0, "mesh_level": 2, "mesh": {"h": 1.0}}  # fmt: skip
+    (run / "result.json").write_text(json.dumps(result), "utf-8")
+    (run / "pins.json").write_text(json.dumps({"commit": "c"}), "utf-8")
+    seen = {}
+
+    def crossings(device, gid, result):
+        seen["keys"] = {k for k in result if k not in record.EXTRA}
+        return {}
+
+    monkeypatch.setattr(record, "crossings", crossings)
+    monkeypatch.setattr(record, "pins_at", lambda commit, name: {})
+    out = tmp_path / "record.json"
+    assert record.main(tmp_path, "nfet_05v0", "w10p0_l0p60", out) == 0
+    assert "mesh_level" not in seen["keys"]
+    kept = json.loads(out.read_text("utf-8"))["variants"]["nobias@finer"]
+    assert (kept["mesh_level"], kept["mesh"]) == (2, {"h": 1.0})

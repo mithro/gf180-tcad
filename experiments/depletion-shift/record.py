@@ -23,7 +23,7 @@ from gf180tcad.tcad.__main__ import geometry_of
 #: The keys variant.py, split.py and doping.py add to moscap2d.to_dict's data (its with_sd is the
 #: C-V's own field).
 EXTRA = ("variant", "gid", "with_bias", "sd_doping", "sd_contacts", "poly_bias_nm", "calibration_sha256",
-         "edge_fit", "elapsed_s", "doping_change")  # fmt: skip
+         "edge_fit", "elapsed_s", "doping_change", "mesh_level")  # fmt: skip
 
 
 def crossings(device: str, gid: str, result: dict) -> dict:
@@ -55,11 +55,15 @@ def _at(commit: str, path: str) -> bytes:
 SPLITS = ("float", "contacts")
 #: doping.py's variants (run.py's DOPING).
 DOPING = ("peak-half", "peak-double", "depth-shallow", "depth-deep", "reach-half", "reach-double")
+#: finer.py's suffix (run.py's FINER).
+FINER = "@finer"
 
 
 def script(variant: str) -> str:
-    """The experiment script ``variant`` ran: split.py for a split, doping.py for a doping
-    change, else variant.py."""
+    """The experiment script ``variant`` ran: finer.py for a name ending in :data:`FINER`,
+    split.py for a split, doping.py for a doping change, else variant.py."""
+    if variant.endswith(FINER):
+        return "finer.py"
     if variant in SPLITS:
         return "split.py"
     return "doping.py" if variant in DOPING else "variant.py"
@@ -68,17 +72,25 @@ def script(variant: str) -> str:
 def pins_at(commit: str, variant: str) -> dict:
     """What a run of ``variant`` at ``commit`` used, read from git: the plugin commit, its
     script's name and sha256 and the 2D writer's generator_sha256 (the committed moscap2d
-    provenance)."""
+    provenance). A finer.py run also pins the script finer.py ran the variant with
+    (``base_script``, ``base_script_sha256``)."""
     tree = subprocess.run(["git", "ls-tree", commit, "third_party/gplugins"], cwd=REPO_ROOT,
                           check=True, capture_output=True, text=True).stdout.split()  # fmt: skip
     prov = json.loads(_at(commit, "results/tcad/moscap2d/provenance.json"))
     source = _at(commit, f"experiments/depletion-shift/{script(variant)}")
-    return {
+    out = {
         "gplugins_commit": tree[2],
         "script": script(variant),
         "script_sha256": hashlib.sha256(source).hexdigest(),
         "generator_sha256": prov["generator_sha256"],
     }
+    if variant.endswith(FINER):
+        base = script(variant.removesuffix(FINER))
+        out["base_script"] = base
+        out["base_script_sha256"] = hashlib.sha256(
+            _at(commit, f"experiments/depletion-shift/{base}")
+        ).hexdigest()
+    return out
 
 
 def main(workdir: Path, device: str, gid: str, out: Path) -> int:
@@ -105,6 +117,12 @@ def main(workdir: Path, device: str, gid: str, out: Path) -> int:
             "edge_fit": result["edge_fit"],
             # doping.py's runs: the changed property, its factor and value, and the straggles
             **({"doping_change": result["doping_change"]} if "doping_change" in result else {}),
+            # finer.py's runs: the mesh-convergence study's level they ran on, and its spec
+            **(
+                {"mesh_level": result["mesh_level"], "mesh": result["mesh"]}
+                if "mesh_level" in result
+                else {}
+            ),
         }
     if not variants:
         print(f"no finished variant under {workdir / device / gid}", file=sys.stderr)
