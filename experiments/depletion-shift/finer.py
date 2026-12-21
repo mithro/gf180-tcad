@@ -4,8 +4,8 @@
     python3 experiments/depletion-shift/finer.py DEVICE GID VARIANT@finer OUT_DIR
 
 VARIANT is one of variant.py's, split.py's or doping.py's variants, and it is swept as that
-script sweeps it, on the mesh-convergence study's level one finer than the selected one
-(:func:`finer_spec`) in place of the selected one. Comparing the two shows whether the selected
+script sweeps it, but on the next finer level of the mesh-convergence study
+(:func:`finer_spec`) in place of the selected mesh. Comparing the two shows whether the selected
 mesh, chosen for the unchanged profile, also holds for the changed ones. It writes
 ``OUT_DIR/result.json`` in that script's form, with ``variant`` as ``VARIANT@finer`` and the
 level's index under ``mesh_level``. It stops if the sweep's mesh is not the finer level's.
