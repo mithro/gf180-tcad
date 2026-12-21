@@ -1995,8 +1995,8 @@ DSHIFT_PFET = {"committed": "committed", "nobias": "nobias", "float": "float",
 DSHIFT_DOPING = {
     "peak_half": ("peak-half", "peak ×½", "highlight"),
     "peak_double": ("peak-double", "peak ×2", "highlight"),
-    "depth_shallow": ("depth-shallow", "junction depth ×¾", "intrinsic"),
-    "depth_deep": ("depth-deep", "junction depth ×1¼", "intrinsic"),
+    "depth_shallow": ("depth-shallow", "junction depth ×¾", "hole"),
+    "depth_deep": ("depth-deep", "junction depth ×1¼", "hole"),
     "reach_half": ("reach-half", "reach under the gate ×½", "electron"),
     "reach_double": ("reach-double", "reach under the gate ×2", "electron"),
 }

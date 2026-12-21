@@ -1066,8 +1066,8 @@ def check_depletion_doping(fig):
     rec = lf.depletion_shift()["variants"]
     base = rec["nobias"]["u_dep_v"]
     rows = [("peak-half", "peak ×½", "highlight"), ("peak-double", "peak ×2", "highlight"),
-            ("depth-shallow", "junction depth ×¾", "intrinsic"),
-            ("depth-deep", "junction depth ×1¼", "intrinsic"),
+            ("depth-shallow", "junction depth ×¾", "hole"),
+            ("depth-deep", "junction depth ×1¼", "hole"),
             ("reach-half", "reach under the gate ×½", "electron"),
             ("nosd+nobias", "no source/drain", "muted")]  # fmt: skip
     # reach ×2 is not a bar: its curve has lost its depletion dip (check_depletion_reach)
