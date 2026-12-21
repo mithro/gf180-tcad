@@ -2068,6 +2068,9 @@ def _dshift_substitutions(roots: Roots) -> dict[str, str]:
         out[f"lim_dshift_doping_{key}_move_mv"] = (
             f"{(v['u_dep_v'] - rec['nobias']['u_dep_v']) * mv:+.{digits}f}"
         )
+    out["lim_dshift_doping_bare_move_mv"] = (
+        f"{(rec['nosd+nobias']['u_dep_v'] - rec['nobias']['u_dep_v']) * mv:+.{digits}f}"
+    )
     # the pfet cell
     prec = depletion_shift(roots, DSHIFT_PFET_CELL)["variants"]
     device, gid = DSHIFT_PFET_CELL
