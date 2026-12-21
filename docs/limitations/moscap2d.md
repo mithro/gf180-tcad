@@ -1053,6 +1053,72 @@ with the doping and by {{ lim_dshift_contacts_undoped_mv }} mV without it. The l
 {{ lim_dshift_float_c_min }} fF with the doping only and {{ lim_dshift_contacts_c_min }} fF with the
 contacts only.
 
+Six more sweeps of the cell at the drawn poly length keep both source/drain parts and change one
+property of their doping. They halve or double the peak, or take the junction depth to ¾ or 1¼.
+Or they halve or double how far the doping reaches under the gate, its lateral straggle. The peak
+and depth changes hold that lateral straggle, in µm, at the unchanged cell's.
+{numref}`fig-moscap2d-ddoping` shows how far each change moves the depletion crossing, and
+{numref}`tab-moscap2d-ddoping` gives each change's shifts.
+
+```{figure} /_generated/limitations/depletion-doping-light.svg
+:name: fig-moscap2d-ddoping
+:figclass: only-light
+:alt: Six horizontal bars of how far the depletion crossing moves: two short bars for the peak changes, two short bars for the junction depth, a longer bar for half the reach under the gate, and a long muted bar for no source and drain.
+
+How far each change of the {term}`nfet_05v0` W10/L0.6 cell's source/drain doping moves its depletion crossing, at the drawn poly length. Coloured by the property changed: the peak, the junction depth, and the reach under the gate. Muted: the move of removing the source and drain. Twice the reach is not drawn; {numref}`fig-moscap2d-dreach` shows why.
+```
+
+```{figure} /_generated/limitations/depletion-doping-dark.svg
+:figclass: only-dark
+:alt: Six horizontal bars of how far the depletion crossing moves: two short bars for the peak changes, two short bars for the junction depth, a longer bar for half the reach under the gate, and a long muted bar for no source and drain.
+
+How far each change of the {term}`nfet_05v0` W10/L0.6 cell's source/drain doping moves its depletion crossing, at the drawn poly length. Coloured by the property changed: the peak, the junction depth, and the reach under the gate. Muted: the move of removing the source and drain. Twice the reach is not drawn; {numref}`fig-moscap2d-dreach` shows why.
+```
+
+~~~{table} The nfet W10/L0.6 cell's depletion shift with each source/drain doping change, and the change's move.
+:name: tab-moscap2d-ddoping
+
+| Change | Factor | Depletion (mV) | Move (mV) |
+|---|---|---|---|
+| Peak | ½ | {{ lim_dshift_doping_peak_half_dep_mv }} | {{ lim_dshift_doping_peak_half_move_mv }} |
+| Peak | 2 | {{ lim_dshift_doping_peak_double_dep_mv }} | {{ lim_dshift_doping_peak_double_move_mv }} |
+| Junction depth | ¾ | {{ lim_dshift_doping_depth_shallow_dep_mv }} | {{ lim_dshift_doping_depth_shallow_move_mv }} |
+| Junction depth | 1¼ | {{ lim_dshift_doping_depth_deep_dep_mv }} | {{ lim_dshift_doping_depth_deep_move_mv }} |
+| Reach under the gate | ½ | {{ lim_dshift_doping_reach_half_dep_mv }} | {{ lim_dshift_doping_reach_half_move_mv }} |
+| Reach under the gate | 2 | {{ lim_dshift_doping_reach_double_dep_mv }} | {{ lim_dshift_doping_reach_double_move_mv }} |
+~~~
+
+The reach under the gate carries most of the shift. Halving it moves the crossing by
+{{ lim_dshift_doping_reach_half_move_mv }} mV. The peak changes move it by
+{{ lim_dshift_doping_peak_half_move_mv }} and {{ lim_dshift_doping_peak_double_move_mv }} mV,
+and the depth changes by {{ lim_dshift_doping_depth_shallow_move_mv }} and
+{{ lim_dshift_doping_depth_deep_move_mv }} mV. Removing the source and drain moves it by
+{{ lim_dshift_doping_bare_move_mv }} mV.
+
+{numref}`fig-moscap2d-dreach` shows the curves of the reach changes. With half the reach the
+curve dips deeper, towards the cell without a source and drain. With twice the reach the curve has
+almost no dip: its least Cgg is {{ lim_dshift_doping_reach_double_c_min }} fF, against
+{{ lim_dshift_nobias_c_min }} fF unchanged. Its crossing is then not a move of the same feature,
+so the last row of {numref}`tab-moscap2d-ddoping` is not compared with the others.
+
+```{figure} /_generated/limitations/depletion-reach-light.svg
+:name: fig-moscap2d-dreach
+:figclass: only-light
+:alt: Four capacitance curves against gate bias and a dotted SPICE curve. The cell with half the reach dips deeper than the unchanged cell, towards the cell without a source and drain. The cell with twice the reach has almost no dip.
+
+Cgg of the {term}`nfet_05v0` W10/L0.6 cell at the drawn poly length against u, with its source/drain reaching under the gate as committed, half as far and twice as far, and without a source and drain, and of SPICE TT (dotted). Solid: as committed; dashed: half; dotted coloured: twice; grey: no source and drain. Each vertical line marks that curve's depletion crossing, and each dot its midpoint level.
+```
+
+```{figure} /_generated/limitations/depletion-reach-dark.svg
+:figclass: only-dark
+:alt: Four capacitance curves against gate bias and a dotted SPICE curve. The cell with half the reach dips deeper than the unchanged cell, towards the cell without a source and drain. The cell with twice the reach has almost no dip.
+
+Cgg of the {term}`nfet_05v0` W10/L0.6 cell at the drawn poly length against u, with its source/drain reaching under the gate as committed, half as far and twice as far, and without a source and drain, and of SPICE TT (dotted). Solid: as committed; dashed: half; dotted coloured: twice; grey: no source and drain. Each vertical line marks that curve's depletion crossing, and each dot its midpoint level.
+```
+
+These changed profiles run on the mesh selected for the unchanged cell. Their mesh convergence is
+not checked (issue #108).
+
 The {term}`pfet_05v0` W10/L0.7 cell, a {{ lim_v2d_pfet_w10p0_l0p70_dv_dep_verdict }} cell on its depletion crossing, is swept the same way in four
 variants. One is the committed cell. The others are at the drawn poly length, with both
 source/drain parts, with the doping only, and with neither. {numref}`fig-moscap2d-dpfet` shows them, and
