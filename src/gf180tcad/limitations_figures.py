@@ -2027,6 +2027,27 @@ def _finer_changes(rec: dict) -> dict:
     return {k: move(n, FINER_SUFFIX) - move(n) for k, n in DSHIFT_FINER.items()}
 
 
+def _finer_rel(rec: dict, name: str) -> list[float]:
+    """The record variant ``name``'s relative Cgg difference at each gate bias between the
+    selected mesh and the finer one, measured as the mesh-convergence study measures a level
+    against the next finer one: |C_selected / C_finer - 1|."""
+    finer = rec[name + FINER_SUFFIX]["cgg_total_ff"]
+    return [abs(a / b - 1) for a, b in zip(rec[name]["cgg_total_ff"], finer, strict=True)]
+
+
+def _finer_rows(rec: dict) -> list[tuple[str, str, str]]:
+    """The finer-mesh figures' rows, top to bottom: (record variant, label, colour key). The
+    unchanged cell first, then :data:`DSHIFT_FINER` in its order."""
+    rows = [("nobias", "unchanged cell", "text")]
+    for key, name in DSHIFT_FINER.items():
+        if key == "bare":
+            rows.append((name, "no source/drain", "muted"))
+            continue
+        _name, words, colour = DSHIFT_DOPING[key]
+        rows.append((name, f"{words} ×{rec[name]['doping_change']['factor']:g}", colour))
+    return rows
+
+
 #: The curves of the depletion-reach figure: the cell at the drawn poly length with its
 #: source/drain unchanged, at half and double the reach under the gate, and with neither
 #: source/drain part, as named in the substitutions: the record's variant.
@@ -2116,10 +2137,9 @@ def _dshift_substitutions(roots: Roots) -> dict[str, str]:
     out["lim_dshift_finer_nobias_mv"] = (
         f"{(rec['nobias' + FINER_SUFFIX]['u_dep_v'] - rec['nobias']['u_dep_v']) * mv:+.{digits}f}"
     )
-    rel = [abs(a / b - 1) for name in ("nobias", *DSHIFT_FINER.values())
-           for a, b in zip(rec[name + FINER_SUFFIX]["cgg_total_ff"], rec[name]["cgg_total_ff"],
-                           strict=True)]  # fmt: skip
+    rel = [max(_finer_rel(rec, name)) for name in ("nobias", *DSHIFT_FINER.values())]
     out["lim_dshift_finer_c_pct"] = f"{max(rel) * UNITS['percent']:.{STYLE['dshift_pct_digits']}f}"
+    out["lim_dshift_finer_criterion_pct"] = f"{meshconv.CRITERION * UNITS['percent']:g}"
     # the pfet cell
     prec = depletion_shift(roots, DSHIFT_PFET_CELL)["variants"]
     device, gid = DSHIFT_PFET_CELL
@@ -2280,20 +2300,18 @@ def depletion_doping_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
 
 
 def depletion_mesh_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
-    """How far each changed profile's move of the depletion crossing (:data:`DSHIFT_FINER`)
-    changes on the next finer level of the mesh-convergence study, one horizontal bar each,
-    coloured as in :func:`depletion_doping_figure`, its value written at its end."""
+    """The change on the next finer level of the mesh-convergence study, finer less selected,
+    one horizontal bar each: on top the unchanged cell's own depletion crossing, then each
+    changed profile's move of the crossing from it (:data:`DSHIFT_FINER`), coloured as in
+    :func:`depletion_doping_figure`, each value written at its bar's end."""
     pal = ef.PALETTES[palette]
     rec = depletion_shift(roots)["variants"]
     mv = UNITS["mv_per_v"]
     changes = _finer_changes(rec)
-    rows = []
-    for key, d in changes.items():
-        if key == "bare":
-            rows.append(("no source/drain", d * mv, "muted"))
-            continue
-        name, words, colour = DSHIFT_DOPING[key]
-        rows.append((f"{words} ×{rec[name]['doping_change']['factor']:g}", d * mv, colour))
+    own = rec["nobias" + FINER_SUFFIX]["u_dep_v"] - rec["nobias"]["u_dep_v"]
+    by_name = {n: changes[k] for k, n in DSHIFT_FINER.items()}
+    rows = [(label, (own if name == "nobias" else by_name[name]) * mv, colour)
+            for name, label, colour in _finer_rows(rec)]  # fmt: skip
     with matplotlib.rc_context(ef.palette_rc(palette)):
         fig = _figure(ef.STYLE["size_in"])
         ax = fig.subplots()
@@ -2308,8 +2326,37 @@ def depletion_mesh_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
         ax.invert_yaxis()
         pad = span * (1 + STYLE["doping_pad"])
         ax.set_xlim(-pad, pad)
-        ax.set_xlabel("change of the move on the finer mesh (mV)")
+        ax.set_xlabel("change on the finer mesh (mV)")
         ax.grid(True, axis="x")
+        return fig
+
+
+def depletion_mesh_cgg_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
+    """The relative Cgg difference between the selected mesh and the next finer one
+    (:func:`_finer_rel`, %) against u, one line per run of :func:`_finer_rows` coloured as its
+    bar (dashed for a factor below 1), and the mesh-convergence study's criterion
+    (:data:`gf180tcad.tcad.meshconv.CRITERION`) as a dashed horizontal line."""
+    pal = ef.PALETTES[palette]
+    rec = depletion_shift(roots)["variants"]
+    pol = DEVICES[DSHIFT_CELL[0]].polarity
+    pct = UNITS["percent"]
+    lw = ef.STYLE["line_width"]
+    with matplotlib.rc_context(ef.palette_rc(palette)):
+        fig = _figure(ef.STYLE["size_in"])
+        ax = fig.subplots()
+        for name, label, colour in _finer_rows(rec):
+            change = rec[name].get("doping_change")
+            ls = "--" if change and change["factor"] < 1 else "-"
+            u, r = zip(*sorted(zip((pol * x for x in rec[name]["vg"]), _finer_rel(rec, name))))
+            ax.plot(u, [x * pct for x in r], color=pal[colour], lw=lw, ls=ls, label=label,
+                    gid=f"rel {name}")  # fmt: skip
+        ax.axhline(meshconv.CRITERION * pct, color=pal["text"], ls="--",
+                   lw=ef.STYLE["edge_width"], gid="criterion")  # fmt: skip
+        ax.set_ylim(0, meshconv.CRITERION * pct * (1 + STYLE["width_pad"]))
+        ax.set_xlabel("u = polarity × Vg (V)")
+        ax.set_ylabel("Cgg difference between the meshes (%)")
+        ax.legend(ncol=2)
+        ax.grid(True)
         return fig
 
 
@@ -3613,6 +3660,7 @@ FIGURES: dict[str, Callable[[str, Roots], bytes]] = {
     "depletion-doping": _svg_of(depletion_doping_figure),
     "depletion-reach": _svg_of(depletion_reach_figure),
     "depletion-mesh": _svg_of(depletion_mesh_figure),
+    "depletion-mesh-cgg": _svg_of(depletion_mesh_cgg_figure),
     "sd-profile": _svg_of(sd_profile_figure),
     "mesh-grading": _svg_of(mesh_grading_figure),
     "meshconv-1d": _svg_of(meshconv_1d_figure),

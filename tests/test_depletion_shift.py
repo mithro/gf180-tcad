@@ -114,6 +114,10 @@ def test_record_holds_every_variant(device, gid):
         if name.endswith(finer):
             # the finer level's run of a variant on the selected mesh, of the same parts
             assert v["mesh_level"] == 2 and name.removesuffix(finer) in rec["variants"], name
+            # the mesh is the mesh-convergence study's own spec at that level
+            study = json.loads((REPO_ROOT / "results/tcad/meshconv/moscap2d" / device
+                                / "report.json").read_text("utf-8"))  # fmt: skip
+            assert v["mesh"] == study["levels"][v["mesh_level"]]["spec"], name
             same = rec["variants"][name.removesuffix(finer)]
             keys = ("with_bias", "with_sd", "sd_doping", "sd_contacts", "doping_change")
             assert {k: v.get(k) for k in keys} == {k: same.get(k) for k in keys}, name
@@ -433,9 +437,11 @@ def test_page_numbers_are_the_records():
               for k, n in finer.items()}  # fmt: skip
     want["lim_dshift_finer_max_mv"] = f"{max(abs(d) for d in change.values()):.{digits}f}"
     want["lim_dshift_finer_nobias_mv"] = f"{dep['nobias@finer'] - dep['nobias']:+.{digits}f}"
+    # measured as the mesh-convergence study does: a level against the next finer one
     rel = max(abs(a / b - 1) for n in ("nobias", *finer.values())
-              for a, b in zip(rec[n + "@finer"]["cgg_total_ff"], rec[n]["cgg_total_ff"]))  # fmt: skip
+              for a, b in zip(rec[n]["cgg_total_ff"], rec[n + "@finer"]["cgg_total_ff"]))  # fmt: skip
     want["lim_dshift_finer_c_pct"] = f"{rel * 100:.2f}"
+    want["lim_dshift_finer_criterion_pct"] = "1"
     target = calcv.load_target(device, geometry_of(device, gid))
     want["lim_dshift_spice_c_min"] = f"{min(target.tt.cgg_ff):.{c_digits}f}"
     want["lim_dshift_bias_nm"] = f"{rec['committed']['poly_bias_nm']:g}"
@@ -506,8 +512,8 @@ def test_finer_mesh_holds_for_the_changed_profiles():
     assert len(finer) == 8
     for name in finer:
         base = name.removesuffix("@finer")
-        rel = max(abs(a / b - 1) for a, b in zip(rec[name]["cgg_total_ff"],
-                                                  rec[base]["cgg_total_ff"], strict=True))  # fmt: skip
+        rel = max(abs(a / b - 1) for a, b in zip(rec[base]["cgg_total_ff"],
+                                                  rec[name]["cgg_total_ff"], strict=True))  # fmt: skip
         assert rel < meshconv.CRITERION, name
         if base != "nobias":
             m1 = rec[base]["u_dep_v"] - rec["nobias"]["u_dep_v"]
