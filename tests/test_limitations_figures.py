@@ -65,6 +65,7 @@ FIGURES = [
     "depletion-doping",
     "depletion-reach",
     "depletion-mesh",
+    "depletion-doping-pfet",
     "depletion-mesh-cgg",
     "sd-profile",
     "mesh-grading",
@@ -1058,14 +1059,14 @@ def check_depletion_nfet07(fig):
     }, lf.DSHIFT_NFET07_CELL)  # fmt: skip
 
 
-def check_depletion_doping(fig):
+def _check_depletion_doping(fig, cell):
     """One bar per doping change, then the source/drain removed, in that order from the top: how
     far each moves the nfet W10/L0.6 cell's depletion crossing from the cell at the drawn poly
     length with its source/drain unchanged, read here from the record; coloured by the property
     changed, the removal muted; each value written at its bar's end; a zero line."""
     d = Drawn(fig)
     (ax,) = fig.axes
-    rec = lf.depletion_shift()["variants"]
+    rec = lf.depletion_shift(cell=cell)["variants"]
     base = rec["nobias"]["u_dep_v"]
     rows = [("peak-half", "peak ×0.5", "highlight"), ("peak-double", "peak ×2", "highlight"),
             ("depth-shallow", "junction depth ×0.75", "hole"),
@@ -1106,6 +1107,15 @@ def check_depletion_doping(fig):
         t = text.get_window_extent()
         assert box.x0 <= t.x0 and t.x1 <= box.x1, text.get_text()
     d.done()
+
+
+def check_depletion_doping(fig):
+    _check_depletion_doping(fig, ("nfet_05v0", "w10p0_l0p60"))
+
+
+def check_depletion_doping_pfet(fig):
+    """As check_depletion_doping, for the pfet W10/L0.7 cell."""
+    _check_depletion_doping(fig, ("pfet_05v0", "w10p0_l0p70"))
 
 
 def check_depletion_mesh(fig):
@@ -2097,6 +2107,7 @@ CHECKS = {
     "depletion-doping": (lf.depletion_doping_figure, check_depletion_doping),
     "depletion-reach": (lf.depletion_reach_figure, check_depletion_reach),
     "depletion-mesh": (lf.depletion_mesh_figure, check_depletion_mesh),
+    "depletion-doping-pfet": (lf.depletion_doping_pfet_figure, check_depletion_doping_pfet),
     "depletion-mesh-cgg": (lf.depletion_mesh_cgg_figure, check_depletion_mesh_cgg),
     "sd-profile": (lf.sd_profile_figure, check_sd_profile),
     "mesh-grading": (lf.mesh_grading_figure, check_mesh_grading),

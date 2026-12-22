@@ -48,7 +48,18 @@ CELL_VARIANTS = {
         "reach-double@finer",
         "nosd+nobias@finer",
     ],
-    ("pfet_05v0", "w10p0_l0p70"): ["committed", "nobias", "nosd+nobias", "float"],
+    ("pfet_05v0", "w10p0_l0p70"): [
+        "committed",
+        "nobias",
+        "nosd+nobias",
+        "float",
+        "peak-half",
+        "peak-double",
+        "depth-shallow",
+        "depth-deep",
+        "reach-half",
+        "reach-double",
+    ],
     ("nfet_05v0", "w10p0_l0p70"): ["committed", "nobias", "nosd+nobias", "float"],
 }
 
@@ -458,6 +469,14 @@ def test_page_numbers_are_the_records():
                         "contacts_doped": ("nobias", "float"),
                         "doping_float": ("float", "nosd+nobias")}.items():  # fmt: skip
         want[f"lim_dshift_pfet_{key}_mv"] = f"{pdep[a] - pdep[b]:+.{digits}f}"
+    for key, name in {"peak_half": "peak-half", "peak_double": "peak-double",
+                      "depth_shallow": "depth-shallow", "depth_deep": "depth-deep",
+                      "reach_half": "reach-half", "reach_double": "reach-double"}.items():  # fmt: skip
+        want[f"lim_dshift_pfet_doping_{key}_dep_mv"] = f"{prec[name]['dv_dep_v'] * 1e3:+.{digits}f}"
+        want[f"lim_dshift_pfet_doping_{key}_move_mv"] = f"{pdep[name] - pdep['nobias']:+.{digits}f}"
+    want["lim_dshift_pfet_doping_bare_move_mv"] = (
+        f"{pdep['nosd+nobias'] - pdep['nobias']:+.{digits}f}"
+    )
     target = calcv.load_target(device, geometry_of(device, gid))
     want["lim_dshift_pfet_spice_c_min"] = f"{min(target.tt.cgg_ff):.{c_digits}f}"
     want["lim_dshift_pfet_bias_nm"] = f"{prec['committed']['poly_bias_nm']:g}"
@@ -477,6 +496,22 @@ def test_page_numbers_are_the_records():
     want["lim_dshift_nfet07_spice_c_min"] = f"{min(target.tt.cgg_ff):.{c_digits}f}"
     want["lim_dshift_nfet07_bias_nm"] = f"{nrec['committed']['poly_bias_nm']:g}"
     assert subs == want
+
+
+@pytest.mark.parametrize(("device", "gid"), [("nfet_05v0", "w10p0_l0p60"),
+                                             ("pfet_05v0", "w10p0_l0p70")])  # fmt: skip
+def test_both_cells_are_most_sensitive_to_the_reach(device, gid):
+    """The page's reading of both cells' doping changes: of the three properties, the reach under
+    the gate moves the depletion crossing most, by half or double, and the reach moves follow the
+    reach in order (half moves the crossing up, double down)."""
+    rec = _record(device, gid)["variants"]
+    base = rec["nobias"]["u_dep_v"]
+    move = {n: rec[n]["u_dep_v"] - base for n in rec}
+    others = ("peak-half", "peak-double", "depth-shallow", "depth-deep")
+    assert min(abs(move["reach-half"]), abs(move["reach-double"])) > max(
+        abs(move[n]) for n in others
+    )
+    assert move["reach-half"] > 0 > move["reach-double"]
 
 
 def test_doping_changes_say_what_the_page_says():
