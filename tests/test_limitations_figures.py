@@ -1195,9 +1195,18 @@ def check_depletion_mesh_cgg(fig):
                                              rec[name + "@finer"]["cgg_total_ff"], strict=True)]  # fmt: skip
         if all(x > 0 for x in signed) or all(x < 0 for x in signed):
             assert ax.get_ylim()[0] < min(abs(x) for x in signed) * 100, name
-    # the legend sits clear of the axes, so it hides no curve and not the criterion line
+    # the legend sits clear of the axes, so it hides no curve and not the criterion line; below
+    # the x label and the tick labels, so it hides neither; and inside the figure, so no entry
+    # is cut off
     fig.canvas.draw()
-    assert ax.get_legend().get_window_extent().y1 <= ax.get_window_extent().y0
+    renderer = fig.canvas.get_renderer()
+    legend = ax.get_legend().get_window_extent()
+    assert legend.y1 <= ax.get_window_extent().y0
+    assert legend.y1 <= ax.xaxis.label.get_window_extent(renderer).y0
+    assert all(legend.y1 <= t.get_window_extent(renderer).y0
+               for t in ax.get_xticklabels() if t.get_text())  # fmt: skip
+    box = fig.bbox
+    assert box.x0 <= legend.x0 and legend.x1 <= box.x1 and box.y0 <= legend.y0
     # the unchanged cell drawn last, on top of every other curve
     rel = [ln for ln in ax.lines if (ln.get_gid() or "").startswith("rel ")]
     assert rel[-1].get_gid() == "rel nobias"
