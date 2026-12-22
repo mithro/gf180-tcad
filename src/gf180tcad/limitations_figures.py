@@ -151,9 +151,13 @@ STYLE = {
     "doping_pad": 1.0,
     # The percentage digits of the largest Cgg difference between the two mesh levels.
     "dshift_pct_digits": 2,
-    # The floor (%) of the finer-mesh Cgg difference's log axis: below every curve's least
-    # value but where its sign changes, where the difference passes through zero.
-    "dshift_rel_floor_pct": 0.01,
+    # The floor (%) of the finer-mesh Cgg difference's log axis: below the least value of every
+    # curve whose difference keeps its sign. A curve whose difference changes sign passes
+    # through zero there, and drops below the floor.
+    "dshift_rel_floor_pct": 0.005,
+    # Where the finer-mesh Cgg figure's legend sits: below the axes (axes fraction), clear of
+    # the criterion line.
+    "dshift_rel_legend_y": -0.18,
     # The decimals of a level's largest change (%) the mesh-convergence page prints.
     "meshconv_change_digits": 3,
     # The plugin record: bar width (V) of the region ranges.
@@ -2361,10 +2365,11 @@ def depletion_mesh_cgg_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
         ax.set_ylim(STYLE["dshift_rel_floor_pct"],
                     meshconv.CRITERION * pct * (1 + STYLE["width_pad"]))  # fmt: skip
         ax.set_xlabel("u = polarity × Vg (V)")
-        ax.set_ylabel("Cgg difference between the meshes (%)")
+        ax.set_ylabel("Cgg difference (%)")
         handles, labels = ax.get_legend_handles_labels()
         order = [labels.index(label) for _n, label, _c in rows]  # in the bar figure's order
-        ax.legend([handles[i] for i in order], [labels[i] for i in order], ncol=2)
+        ax.legend([handles[i] for i in order], [labels[i] for i in order], ncol=2,
+                  loc="upper center", bbox_to_anchor=(0.5, STYLE["dshift_rel_legend_y"]))  # fmt: skip
         ax.grid(True)
         return fig
 

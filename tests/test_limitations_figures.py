@@ -1187,13 +1187,23 @@ def check_depletion_mesh_cgg(fig):
                ls="--" if factor < 1 else "-")  # fmt: skip
     d.hline("criterion", 1.0, ax, color=pal["text"], ls="--")
     assert ax.get_yscale() == "log"
-    assert 0 < ax.get_ylim()[0] < 1.0 and top < 1.0 < ax.get_ylim()[1]
+    assert ax.get_ylim()[0] == lf.STYLE["dshift_rel_floor_pct"] and top < 1.0 < ax.get_ylim()[1]
+    # the floor is below every curve whose difference keeps its sign (one that changes sign
+    # passes through zero)
+    for name, _label, _colour in _FINER_ROWS:
+        signed = [a / b - 1 for a, b in zip(rec[name]["cgg_total_ff"],
+                                             rec[name + "@finer"]["cgg_total_ff"], strict=True)]  # fmt: skip
+        if all(x > 0 for x in signed) or all(x < 0 for x in signed):
+            assert ax.get_ylim()[0] < min(abs(x) for x in signed) * 100, name
+    # the legend sits clear of the axes, so it hides no curve and not the criterion line
+    fig.canvas.draw()
+    assert ax.get_legend().get_window_extent().y1 <= ax.get_window_extent().y0
     # the unchanged cell drawn last, on top of every other curve
     rel = [ln for ln in ax.lines if (ln.get_gid() or "").startswith("rel ")]
     assert rel[-1].get_gid() == "rel nobias"
     assert [t.get_text() for t in ax.get_legend().get_texts()] == [lb for _n, lb, _c in _FINER_ROWS]
     assert ax.get_xlabel() == "u = polarity × Vg (V)"
-    assert ax.get_ylabel() == "Cgg difference between the meshes (%)"
+    assert ax.get_ylabel() == "Cgg difference (%)"
     d.done()
 
 

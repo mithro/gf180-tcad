@@ -1146,14 +1146,14 @@ gate bias, measured as the mesh-convergence study measures it. It is at most
 ```{figure} /_generated/limitations/depletion-mesh-cgg-light.svg
 :name: fig-moscap2d-dmesh-cgg
 :figclass: only-light
-:alt: Eight curves on a log axis of the capacitance difference between the two meshes against gate bias, all below 0.2 percent, under a dashed line at the 1 percent criterion. The curve without a source and drain has two broad humps near −0.45 V and +0.45 V and a narrow peak near +0.7 V. Every curve dips sharply near +0.6 V, where the difference changes sign.
+:alt: Eight curves on a log axis of the capacitance difference between the two meshes against gate bias, all below 0.2 percent, under a dashed line at the 1 percent criterion. The curve without a source and drain has two broad humps near −0.45 V and +0.45 V and a narrow peak near +0.7 V. Most curves dip sharply near +0.6 V, and the reach ×0.5 and no-source/drain differences change sign there. The reach ×2 curve stays flat there.
 
 |C_selected / C_finer − 1| of the {term}`nfet_05v0` W10/L0.6 cell against u, one curve per run, coloured as its bar in {numref}`fig-moscap2d-dmesh`. C_selected and C_finer are Cgg (fF) on the selected and the finer mesh. Dashed curves: factors below 1. Dashed line: the mesh-convergence study's criterion.
 ```
 
 ```{figure} /_generated/limitations/depletion-mesh-cgg-dark.svg
 :figclass: only-dark
-:alt: Eight curves on a log axis of the capacitance difference between the two meshes against gate bias, all below 0.2 percent, under a dashed line at the 1 percent criterion. The curve without a source and drain has two broad humps near −0.45 V and +0.45 V and a narrow peak near +0.7 V. Every curve dips sharply near +0.6 V, where the difference changes sign.
+:alt: Eight curves on a log axis of the capacitance difference between the two meshes against gate bias, all below 0.2 percent, under a dashed line at the 1 percent criterion. The curve without a source and drain has two broad humps near −0.45 V and +0.45 V and a narrow peak near +0.7 V. Most curves dip sharply near +0.6 V, and the reach ×0.5 and no-source/drain differences change sign there. The reach ×2 curve stays flat there.
 
 |C_selected / C_finer − 1| of the {term}`nfet_05v0` W10/L0.6 cell against u, one curve per run, coloured as its bar in {numref}`fig-moscap2d-dmesh`. C_selected and C_finer are Cgg (fF) on the selected and the finer mesh. Dashed curves: factors below 1. Dashed line: the mesh-convergence study's criterion.
 ```
