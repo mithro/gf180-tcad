@@ -1167,9 +1167,10 @@ _FINER_ROWS = [("nobias", "unchanged cell", "text"),
 
 
 def check_depletion_mesh_cgg(fig):
-    """One line per finer run, |C_selected / C_finer - 1| (%) against u = polarity × Vg, read
-    here from the record; coloured as its bar, dashed for a factor below 1; the study's 1 %
-    criterion as a dashed line, above every curve; a legend of the runs."""
+    """One line per finer run, |C_selected / C_finer - 1| (%) against u = polarity × Vg on a log
+    axis, read here from the record; coloured as its bar, dashed for a factor below 1, the
+    unchanged cell drawn last; the study's 1 % criterion as a dashed line, above every curve; a
+    legend of the runs in the bar figure's order."""
     d = Drawn(fig)
     (ax,) = fig.axes
     rec = lf.depletion_shift()["variants"]
@@ -1185,7 +1186,11 @@ def check_depletion_mesh_cgg(fig):
         d.line(f"rel {name}", u, r, ax, label=label, color=pal[colour],
                ls="--" if factor < 1 else "-")  # fmt: skip
     d.hline("criterion", 1.0, ax, color=pal["text"], ls="--")
-    assert top < 1.0 < ax.get_ylim()[1] and ax.get_ylim()[0] == 0
+    assert ax.get_yscale() == "log"
+    assert 0 < ax.get_ylim()[0] < 1.0 and top < 1.0 < ax.get_ylim()[1]
+    # the unchanged cell drawn last, on top of every other curve
+    rel = [ln for ln in ax.lines if (ln.get_gid() or "").startswith("rel ")]
+    assert rel[-1].get_gid() == "rel nobias"
     assert [t.get_text() for t in ax.get_legend().get_texts()] == [lb for _n, lb, _c in _FINER_ROWS]
     assert ax.get_xlabel() == "u = polarity × Vg (V)"
     assert ax.get_ylabel() == "Cgg difference between the meshes (%)"

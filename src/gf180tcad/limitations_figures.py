@@ -151,6 +151,9 @@ STYLE = {
     "doping_pad": 1.0,
     # The percentage digits of the largest Cgg difference between the two mesh levels.
     "dshift_pct_digits": 2,
+    # The floor (%) of the finer-mesh Cgg difference's log axis: below every curve's least
+    # value but where its sign changes, where the difference passes through zero.
+    "dshift_rel_floor_pct": 0.01,
     # The decimals of a level's largest change (%) the mesh-convergence page prints.
     "meshconv_change_digits": 3,
     # The plugin record: bar width (V) of the region ranges.
@@ -2333,8 +2336,9 @@ def depletion_mesh_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
 
 def depletion_mesh_cgg_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
     """The relative Cgg difference between the selected mesh and the next finer one
-    (:func:`_finer_rel`, %) against u, one line per run of :func:`_finer_rows` coloured as its
-    bar (dashed for a factor below 1), and the mesh-convergence study's criterion
+    (``_finer_rel``, %) against u on a log axis, one line per run of ``_finer_rows`` coloured as
+    its bar (dashed for a factor below 1), the unchanged cell drawn last so no other curve hides
+    it, and the mesh-convergence study's criterion
     (:data:`gf180tcad.tcad.meshconv.CRITERION`) as a dashed horizontal line."""
     pal = ef.PALETTES[palette]
     rec = depletion_shift(roots)["variants"]
@@ -2344,7 +2348,8 @@ def depletion_mesh_cgg_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
     with matplotlib.rc_context(ef.palette_rc(palette)):
         fig = _figure(ef.STYLE["size_in"])
         ax = fig.subplots()
-        for name, label, colour in _finer_rows(rec):
+        rows = _finer_rows(rec)
+        for name, label, colour in [*rows[1:], rows[0]]:  # the unchanged cell on top
             change = rec[name].get("doping_change")
             ls = "--" if change and change["factor"] < 1 else "-"
             u, r = zip(*sorted(zip((pol * x for x in rec[name]["vg"]), _finer_rel(rec, name))))
@@ -2352,10 +2357,14 @@ def depletion_mesh_cgg_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
                     gid=f"rel {name}")  # fmt: skip
         ax.axhline(meshconv.CRITERION * pct, color=pal["text"], ls="--",
                    lw=ef.STYLE["edge_width"], gid="criterion")  # fmt: skip
-        ax.set_ylim(0, meshconv.CRITERION * pct * (1 + STYLE["width_pad"]))
+        ax.set_yscale("log")
+        ax.set_ylim(STYLE["dshift_rel_floor_pct"],
+                    meshconv.CRITERION * pct * (1 + STYLE["width_pad"]))  # fmt: skip
         ax.set_xlabel("u = polarity × Vg (V)")
         ax.set_ylabel("Cgg difference between the meshes (%)")
-        ax.legend(ncol=2)
+        handles, labels = ax.get_legend_handles_labels()
+        order = [labels.index(label) for _n, label, _c in rows]  # in the bar figure's order
+        ax.legend([handles[i] for i in order], [labels[i] for i in order], ncol=2)
         ax.grid(True)
         return fig
 
