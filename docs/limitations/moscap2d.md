@@ -1205,6 +1205,47 @@ The inversion shifts of the pfet variants are {{ lim_dshift_pfet_committed_inv_m
 {{ lim_dshift_pfet_float_c_min }} and {{ lim_dshift_pfet_bare_c_min }} fF, and SPICE's is
 {{ lim_dshift_pfet_spice_c_min }} fF.
 
+The pfet cell is swept with the same six doping changes as the nfet W10/L0.6 cell. Each keeps
+both source/drain parts at the drawn poly length. {numref}`fig-moscap2d-ddoping-pfet` shows how far each
+moves the crossing, and {numref}`tab-moscap2d-pfet-doping-shifts` gives their shifts.
+
+```{figure} /_generated/limitations/depletion-doping-pfet-light.svg
+:name: fig-moscap2d-ddoping-pfet
+:figclass: only-light
+:alt: Seven horizontal bars of how far the pfet cell's depletion crossing moves: short bars for the peak and junction depth changes, a bar to the right for half the reach under the gate, a long bar to the left for twice the reach, and a muted bar to the right for no source and drain.
+
+How far each change of the {term}`pfet_05v0` W10/L0.7 cell's source/drain doping moves its depletion crossing, at the drawn poly length. Coloured as in {numref}`fig-moscap2d-ddoping`. Muted: the move of removing the source and drain.
+```
+
+```{figure} /_generated/limitations/depletion-doping-pfet-dark.svg
+:figclass: only-dark
+:alt: Seven horizontal bars of how far the pfet cell's depletion crossing moves: short bars for the peak and junction depth changes, a bar to the right for half the reach under the gate, a long bar to the left for twice the reach, and a muted bar to the right for no source and drain.
+
+How far each change of the {term}`pfet_05v0` W10/L0.7 cell's source/drain doping moves its depletion crossing, at the drawn poly length. Coloured as in {numref}`fig-moscap2d-ddoping`. Muted: the move of removing the source and drain.
+```
+
+~~~{table} The pfet W10/L0.7 cell's depletion shift with each source/drain doping change, and the change's move.
+:name: tab-moscap2d-pfet-doping-shifts
+
+| Change | Depletion (mV) | Move (mV) |
+|---|---|---|
+| Peak ×0.5 | {{ lim_dshift_pfet_doping_peak_half_dep_mv }} | {{ lim_dshift_pfet_doping_peak_half_move_mv }} |
+| Peak ×2 | {{ lim_dshift_pfet_doping_peak_double_dep_mv }} | {{ lim_dshift_pfet_doping_peak_double_move_mv }} |
+| Depth ×0.75 | {{ lim_dshift_pfet_doping_depth_shallow_dep_mv }} | {{ lim_dshift_pfet_doping_depth_shallow_move_mv }} |
+| Depth ×1.25 | {{ lim_dshift_pfet_doping_depth_deep_dep_mv }} | {{ lim_dshift_pfet_doping_depth_deep_move_mv }} |
+| Reach ×0.5 | {{ lim_dshift_pfet_doping_reach_half_dep_mv }} | {{ lim_dshift_pfet_doping_reach_half_move_mv }} |
+| Reach ×2 | {{ lim_dshift_pfet_doping_reach_double_dep_mv }} | {{ lim_dshift_pfet_doping_reach_double_move_mv }} |
+~~~
+
+As in the nfet cell, the crossing is most sensitive to the reach under the gate. Halving the
+reach moves it by {{ lim_dshift_pfet_doping_reach_half_move_mv }} mV, and doubling it by
+{{ lim_dshift_pfet_doping_reach_double_move_mv }} mV. The peak changes move it by
+{{ lim_dshift_pfet_doping_peak_half_move_mv }} and {{ lim_dshift_pfet_doping_peak_double_move_mv }} mV,
+and the depth changes by {{ lim_dshift_pfet_doping_depth_shallow_move_mv }} and
+{{ lim_dshift_pfet_doping_depth_deep_move_mv }} mV. Removing the source and drain moves it by
+{{ lim_dshift_pfet_doping_bare_move_mv }} mV. These runs use the pfet's selected mesh; the
+finer-mesh check above covers the nfet W10/L0.6 cell.
+
 The {term}`nfet_05v0` W10/L0.7 cell has a gate 0.1 µm longer than the W10/L0.6 cell's. It is a
 {{ lim_v2d_nfet_w10p0_l0p70_dv_dep_verdict }} cell on its depletion crossing.
 
