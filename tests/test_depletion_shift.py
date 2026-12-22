@@ -38,6 +38,15 @@ CELL_VARIANTS = {
         "depth-deep",
         "reach-half",
         "reach-double",
+        # each swept again on the next finer mesh level (finer.py)
+        "nobias@finer",
+        "peak-half@finer",
+        "peak-double@finer",
+        "depth-shallow@finer",
+        "depth-deep@finer",
+        "reach-half@finer",
+        "reach-double@finer",
+        "nosd+nobias@finer",
     ],
     ("pfet_05v0", "w10p0_l0p70"): ["committed", "nobias", "nosd+nobias", "float"],
     ("nfet_05v0", "w10p0_l0p70"): ["committed", "nobias", "nosd+nobias", "float"],
@@ -97,9 +106,22 @@ def test_record_holds_every_variant(device, gid):
     assert tuple(splits) == _module("record").SPLITS == _module("run").SPLITS
     assert tuple(doping) == _module("record").DOPING == _module("run").DOPING
     assert sorted(rec["variants"]) == sorted(CELL_VARIANTS[(device, gid)])
-    assert set(rec["variants"]) <= {*variants, *splits, *doping}
+    finer = _module("record").FINER
+    base = {n.removesuffix(finer) for n in rec["variants"]}
+    assert base <= {*variants, *splits, *doping}
     for name, v in rec["variants"].items():
         assert v["pins"]["variant"] == name
+        if name.endswith(finer):
+            # the finer level's run of a variant on the selected mesh, of the same parts
+            assert v["mesh_level"] == 2 and name.removesuffix(finer) in rec["variants"], name
+            same = rec["variants"][name.removesuffix(finer)]
+            keys = ("with_bias", "with_sd", "sd_doping", "sd_contacts", "doping_change")
+            assert {k: v.get(k) for k in keys} == {k: same.get(k) for k in keys}, name
+            assert v["pins"]["script"] == "finer.py", name
+            assert v["pins"]["base_script"] == same["pins"]["script"], name
+            name = name.removesuffix(finer)
+        else:
+            assert "mesh_level" not in v, name
         if name in doping:
             prop, factor = doping[name]
             assert (v["doping_change"]["property"], v["doping_change"]["factor"]) == (prop, factor)
@@ -402,6 +424,20 @@ def test_page_numbers_are_the_records():
         c = rec[name]["cgg_total_ff"]
         want[f"lim_dshift_dip_{key}_ff"] = f"{c[0] - min(c):.{c_digits}f}"
     want["lim_dshift_doping_bare_move_mv"] = f"{dep['nosd+nobias'] - dep['nobias']:+.{digits}f}"
+    # the finer mesh: each move's change, the largest, the reference's crossing, the largest
+    # relative Cgg difference
+    finer = {"peak_half": "peak-half", "peak_double": "peak-double",
+             "depth_shallow": "depth-shallow", "depth_deep": "depth-deep",
+             "reach_half": "reach-half", "reach_double": "reach-double", "bare": "nosd+nobias"}  # fmt: skip
+    change = {k: (dep[n + "@finer"] - dep["nobias@finer"]) - (dep[n] - dep["nobias"])
+              for k, n in finer.items()}  # fmt: skip
+    for key, d in change.items():
+        want[f"lim_dshift_finer_{key}_mv"] = f"{d:+.{digits}f}"
+    want["lim_dshift_finer_max_mv"] = f"{max(abs(d) for d in change.values()):.{digits}f}"
+    want["lim_dshift_finer_nobias_mv"] = f"{dep['nobias@finer'] - dep['nobias']:+.{digits}f}"
+    rel = max(abs(a / b - 1) for n in ("nobias", *finer.values())
+              for a, b in zip(rec[n + "@finer"]["cgg_total_ff"], rec[n]["cgg_total_ff"]))  # fmt: skip
+    want["lim_dshift_finer_c_pct"] = f"{rel * 100:.2f}"
     target = calcv.load_target(device, geometry_of(device, gid))
     want["lim_dshift_spice_c_min"] = f"{min(target.tt.cgg_ff):.{c_digits}f}"
     want["lim_dshift_bias_nm"] = f"{rec['committed']['poly_bias_nm']:g}"
@@ -459,6 +495,26 @@ def test_doping_changes_say_what_the_page_says():
         for n in ("nobias", "reach-double")
     }
     assert 0 < dip["reach-double"] < dip["nobias"]
+
+
+def test_finer_mesh_holds_for_the_changed_profiles():
+    """The page's reading of the finer runs: on the next finer level of the mesh-convergence
+    study every C-V curve of the nfet W10/L0.6 cell (the reference and each changed profile)
+    changes by less than that study's criterion, and every move keeps its sign."""
+    from gf180tcad.tcad import meshconv
+
+    rec = _record("nfet_05v0", "w10p0_l0p60")["variants"]
+    finer = [n for n in rec if n.endswith("@finer")]
+    assert len(finer) == 8
+    for name in finer:
+        base = name.removesuffix("@finer")
+        rel = max(abs(a / b - 1) for a, b in zip(rec[name]["cgg_total_ff"],
+                                                  rec[base]["cgg_total_ff"], strict=True))  # fmt: skip
+        assert rel < meshconv.CRITERION, name
+        if base != "nobias":
+            m1 = rec[base]["u_dep_v"] - rec["nobias"]["u_dep_v"]
+            m2 = rec[name]["u_dep_v"] - rec["nobias@finer"]["u_dep_v"]
+            assert m1 * m2 > 0, name
 
 
 @pytest.mark.parametrize(("device", "gid"), CELLS)

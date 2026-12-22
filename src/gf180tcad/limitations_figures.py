@@ -149,6 +149,8 @@ STYLE = {
     # The depletion-doping figure's x range past its longest bar, as a fraction of it: room for
     # that bar's value written at its end.
     "doping_pad": 1.0,
+    # The percentage digits of the largest Cgg difference between the two mesh levels.
+    "dshift_pct_digits": 2,
     # The decimals of a level's largest change (%) the mesh-convergence page prints.
     "meshconv_change_digits": 3,
     # The plugin record: bar width (V) of the region ranges.
@@ -2006,6 +2008,25 @@ DSHIFT_DOPING = {
 }
 
 
+#: The changed profiles swept again on the next finer level of the mesh-convergence study
+#: (experiments/depletion-shift/finer.py), as named in the substitutions
+#: (``lim_dshift_finer_<key>_*``): the record's variant on the selected mesh; the finer run is
+#: that name with ``@finer``. ``nobias`` is the reference each move is taken from.
+DSHIFT_FINER = {**{k: name for k, (name, _w, _c) in DSHIFT_DOPING.items()}, "bare": "nosd+nobias"}
+#: The suffix of a finer run's variant (finer.SUFFIX).
+FINER_SUFFIX = "@finer"
+
+
+def _finer_changes(rec: dict) -> dict:
+    """For each of :data:`DSHIFT_FINER`: how far its move of the depletion crossing from
+    ``nobias`` changes on the finer mesh (V), the finer move less the selected one."""
+
+    def move(name, suffix=""):
+        return rec[name + suffix]["u_dep_v"] - rec["nobias" + suffix]["u_dep_v"]
+
+    return {k: move(n, FINER_SUFFIX) - move(n) for k, n in DSHIFT_FINER.items()}
+
+
 #: The curves of the depletion-reach figure: the cell at the drawn poly length with its
 #: source/drain unchanged, at half and double the reach under the gate, and with neither
 #: source/drain part, as named in the substitutions: the record's variant.
@@ -2087,6 +2108,19 @@ def _dshift_substitutions(roots: Roots) -> dict[str, str]:
     out["lim_dshift_doping_bare_move_mv"] = (
         f"{(rec['nosd+nobias']['u_dep_v'] - rec['nobias']['u_dep_v']) * mv:+.{digits}f}"
     )
+    # the finer mesh: how far each move changes, the largest change, the reference's own
+    # crossing change, and the largest relative Cgg difference over every finer run
+    changes = _finer_changes(rec)
+    for key, d in changes.items():
+        out[f"lim_dshift_finer_{key}_mv"] = f"{d * mv:+.{digits}f}"
+    out["lim_dshift_finer_max_mv"] = f"{max(abs(d) for d in changes.values()) * mv:.{digits}f}"
+    out["lim_dshift_finer_nobias_mv"] = (
+        f"{(rec['nobias' + FINER_SUFFIX]['u_dep_v'] - rec['nobias']['u_dep_v']) * mv:+.{digits}f}"
+    )
+    rel = [abs(a / b - 1) for name in ("nobias", *DSHIFT_FINER.values())
+           for a, b in zip(rec[name + FINER_SUFFIX]["cgg_total_ff"], rec[name]["cgg_total_ff"],
+                           strict=True)]  # fmt: skip
+    out["lim_dshift_finer_c_pct"] = f"{max(rel) * UNITS['percent']:.{STYLE['dshift_pct_digits']}f}"
     # the pfet cell
     prec = depletion_shift(roots, DSHIFT_PFET_CELL)["variants"]
     device, gid = DSHIFT_PFET_CELL
@@ -2242,6 +2276,40 @@ def depletion_doping_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
         pad = span * (1 + STYLE["doping_pad"])
         ax.set_xlim(-pad, pad)
         ax.set_xlabel("move of the depletion crossing (mV)")
+        ax.grid(True, axis="x")
+        return fig
+
+
+def depletion_mesh_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
+    """How far each changed profile's move of the depletion crossing (:data:`DSHIFT_FINER`)
+    changes on the next finer level of the mesh-convergence study, one horizontal bar each,
+    coloured as in :func:`depletion_doping_figure`, its value written at its end."""
+    pal = ef.PALETTES[palette]
+    rec = depletion_shift(roots)["variants"]
+    mv = UNITS["mv_per_v"]
+    changes = _finer_changes(rec)
+    rows = []
+    for key, d in changes.items():
+        if key == "bare":
+            rows.append(("no source/drain", d * mv, "muted"))
+            continue
+        name, words, colour = DSHIFT_DOPING[key]
+        rows.append((f"{words} ×{rec[name]['doping_change']['factor']:g}", d * mv, colour))
+    with matplotlib.rc_context(ef.palette_rc(palette)):
+        fig = _figure(ef.STYLE["size_in"])
+        ax = fig.subplots()
+        span = max(abs(m) for _, m, _ in rows)
+        for i, (label, d, colour) in enumerate(rows):
+            ax.barh(i, d, color=pal[colour], gid=label)
+            gap = span * STYLE["label_lift"] * (1 if d >= 0 else -1)
+            ax.text(d + gap, i, f"{d:+.{STYLE['dshift_digits']}f} mV", va="center",
+                    ha="left" if d >= 0 else "right", color=pal["text"])  # fmt: skip
+        ax.axvline(0, color=pal["text"], lw=ef.STYLE["edge_width"], gid="zero")
+        ax.set_yticks(range(len(rows)), [label for label, _, _ in rows])
+        ax.invert_yaxis()
+        pad = span * (1 + STYLE["doping_pad"])
+        ax.set_xlim(-pad, pad)
+        ax.set_xlabel("change of the move on the finer mesh (mV)")
         ax.grid(True, axis="x")
         return fig
 
@@ -3545,6 +3613,7 @@ FIGURES: dict[str, Callable[[str, Roots], bytes]] = {
     "depletion-nfet07": _svg_of(depletion_nfet07_figure),
     "depletion-doping": _svg_of(depletion_doping_figure),
     "depletion-reach": _svg_of(depletion_reach_figure),
+    "depletion-mesh": _svg_of(depletion_mesh_figure),
     "sd-profile": _svg_of(sd_profile_figure),
     "mesh-grading": _svg_of(mesh_grading_figure),
     "meshconv-1d": _svg_of(meshconv_1d_figure),

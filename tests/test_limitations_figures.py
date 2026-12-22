@@ -64,6 +64,7 @@ FIGURES = [
     "depletion-nfet07",
     "depletion-doping",
     "depletion-reach",
+    "depletion-mesh",
     "sd-profile",
     "mesh-grading",
     "meshconv-1d",
@@ -1106,6 +1107,55 @@ def check_depletion_doping(fig):
     d.done()
 
 
+def check_depletion_mesh(fig):
+    """One bar per changed profile, in the doping figure's order with the source/drain removed
+    last: how far its move of the depletion crossing changes on the next finer mesh level, read
+    here from the record's finer runs; coloured as in the doping figure; each value written at
+    its bar's end, inside the plot; a zero line."""
+    d = Drawn(fig)
+    (ax,) = fig.axes
+    rec = lf.depletion_shift()["variants"]
+    rows = [("peak-half", "peak ×0.5", "highlight"), ("peak-double", "peak ×2", "highlight"),
+            ("depth-shallow", "junction depth ×0.75", "hole"),
+            ("depth-deep", "junction depth ×1.25", "hole"),
+            ("reach-half", "reach under the gate ×0.5", "electron"),
+            ("reach-double", "reach under the gate ×2", "electron"),
+            ("nosd+nobias", "no source/drain", "muted")]  # fmt: skip
+    bars = [b for b in ax.patches if b.get_gid() is not None]
+    assert [b.get_gid() for b in bars] == [label for _n, label, _c in rows]
+    heights = [b.get_height() for b in bars]
+    assert _close(heights, [heights[-1]] * len(bars))
+    pal = _palette(bars[0], "highlight")
+    words = {round(t.get_position()[1]): t for t in ax.texts}
+
+    def move(name, suffix=""):
+        return rec[name + suffix]["u_dep_v"] - rec["nobias" + suffix]["u_dep_v"]
+
+    for i, (bar, (name, label, colour)) in enumerate(zip(bars, rows, strict=True)):
+        d(label, ax)
+        change = (move(name, "@finer") - move(name)) * 1e3
+        assert _close([bar.get_x(), bar.get_width(), bar.get_y() + bar.get_height() / 2],
+                      [0.0, change, i]), label  # fmt: skip
+        assert matplotlib.colors.to_hex(bar.get_facecolor()) == matplotlib.colors.to_hex(
+            pal[colour]
+        )
+        text = words[i]
+        assert text.get_text() == f"{change:+.1f} mV", (label, text.get_text())
+        assert (text.get_position()[0] - change) * (1 if change >= 0 else -1) > 0, label
+        assert matplotlib.colors.to_hex(text.get_color()) == matplotlib.colors.to_hex(pal["text"])
+    assert [t.get_text() for t in ax.get_yticklabels()] == [label for _n, label, _c in rows]
+    assert ax.get_ylim()[0] > ax.get_ylim()[1]
+    d.vline("zero", 0.0, ax, color=pal["text"], ls="-")
+    assert ax.get_xlabel() == "change of the move on the finer mesh (mV)"
+    assert len(ax.texts) == len(rows)
+    fig.canvas.draw()
+    box = ax.get_window_extent()
+    for text in ax.texts:
+        t = text.get_window_extent()
+        assert box.x0 <= t.x0 and t.x1 <= box.x1, text.get_text()
+    d.done()
+
+
 def check_depletion_reach(fig):
     """Solid: the reach as committed; dashed: half the reach; dotted: twice; muted dashed: no
     source/drain."""
@@ -1986,6 +2036,7 @@ CHECKS = {
     "depletion-nfet07": (lf.depletion_nfet07_figure, check_depletion_nfet07),
     "depletion-doping": (lf.depletion_doping_figure, check_depletion_doping),
     "depletion-reach": (lf.depletion_reach_figure, check_depletion_reach),
+    "depletion-mesh": (lf.depletion_mesh_figure, check_depletion_mesh),
     "sd-profile": (lf.sd_profile_figure, check_sd_profile),
     "mesh-grading": (lf.mesh_grading_figure, check_mesh_grading),
     "meshconv-1d": (lf.meshconv_1d_figure, check_meshconv_1d),
