@@ -64,6 +64,8 @@ FIGURES = [
     "depletion-nfet07",
     "depletion-doping",
     "depletion-reach",
+    "depletion-mesh",
+    "depletion-mesh-cgg",
     "sd-profile",
     "mesh-grading",
     "meshconv-1d",
@@ -1106,6 +1108,114 @@ def check_depletion_doping(fig):
     d.done()
 
 
+def check_depletion_mesh(fig):
+    """On top, the unchanged cell's own depletion crossing; then one bar per changed profile, in
+    the doping figure's order with the source/drain removed last, of how far its move of the
+    crossing changes; each the finer mesh level less the selected one, read here from the
+    record's finer runs; coloured as in the doping figure, the unchanged cell in the text
+    colour; each value written at its bar's end, inside the plot; a zero line."""
+    d = Drawn(fig)
+    (ax,) = fig.axes
+    rec = lf.depletion_shift()["variants"]
+    rows = _FINER_ROWS
+    bars = [b for b in ax.patches if b.get_gid() is not None]
+    assert [b.get_gid() for b in bars] == [label for _n, label, _c in rows]
+    heights = [b.get_height() for b in bars]
+    assert _close(heights, [heights[-1]] * len(bars))
+    pal = _palette(bars[1], "highlight")
+    words = {round(t.get_position()[1]): t for t in ax.texts}
+
+    def move(name, suffix=""):
+        return rec[name + suffix]["u_dep_v"] - rec["nobias" + suffix]["u_dep_v"]
+
+    for i, (bar, (name, label, colour)) in enumerate(zip(bars, rows, strict=True)):
+        d(label, ax)
+        if name == "nobias":
+            change = (rec["nobias@finer"]["u_dep_v"] - rec["nobias"]["u_dep_v"]) * 1e3
+        else:
+            change = (move(name, "@finer") - move(name)) * 1e3
+        assert _close([bar.get_x(), bar.get_width(), bar.get_y() + bar.get_height() / 2],
+                      [0.0, change, i]), label  # fmt: skip
+        assert matplotlib.colors.to_hex(bar.get_facecolor()) == matplotlib.colors.to_hex(
+            pal[colour]
+        )
+        text = words[i]
+        assert text.get_text() == f"{change:+.1f} mV", (label, text.get_text())
+        assert (text.get_position()[0] - change) * (1 if change >= 0 else -1) > 0, label
+        assert matplotlib.colors.to_hex(text.get_color()) == matplotlib.colors.to_hex(pal["text"])
+    assert [t.get_text() for t in ax.get_yticklabels()] == [label for _n, label, _c in rows]
+    assert ax.get_ylim()[0] > ax.get_ylim()[1]
+    d.vline("zero", 0.0, ax, color=pal["text"], ls="-")
+    assert ax.get_xlabel() == "change on the finer mesh (mV)"
+    assert len(ax.texts) == len(rows)
+    fig.canvas.draw()
+    box = ax.get_window_extent()
+    for text in ax.texts:
+        t = text.get_window_extent()
+        assert box.x0 <= t.x0 and t.x1 <= box.x1, text.get_text()
+    d.done()
+
+
+#: The finer-mesh figures' rows: (record variant, label, colour key).
+_FINER_ROWS = [("nobias", "unchanged cell", "text"),
+               ("peak-half", "peak ×0.5", "highlight"), ("peak-double", "peak ×2", "highlight"),
+               ("depth-shallow", "junction depth ×0.75", "hole"),
+               ("depth-deep", "junction depth ×1.25", "hole"),
+               ("reach-half", "reach under the gate ×0.5", "electron"),
+               ("reach-double", "reach under the gate ×2", "electron"),
+               ("nosd+nobias", "no source/drain", "muted")]  # fmt: skip
+
+
+def check_depletion_mesh_cgg(fig):
+    """One line per finer run, |C_selected / C_finer - 1| (%) against u = polarity × Vg on a log
+    axis, read here from the record; coloured as its bar, dashed for a factor below 1, the
+    unchanged cell drawn last; the study's 1 % criterion as a dashed line, above every curve; a
+    legend of the runs in the bar figure's order."""
+    d = Drawn(fig)
+    (ax,) = fig.axes
+    rec = lf.depletion_shift()["variants"]
+    pol = DEVICES["nfet_05v0"].polarity
+    pal = _palette(d("rel peak-half", ax), "highlight")
+    top = 0.0
+    for name, label, colour in _FINER_ROWS:
+        u, r = zip(*sorted((pol * vg, abs(a / b - 1) * 100) for vg, a, b in zip(
+            rec[name]["vg"], rec[name]["cgg_total_ff"], rec[name + "@finer"]["cgg_total_ff"],
+            strict=True)))  # fmt: skip
+        top = max(top, max(r))
+        factor = rec[name].get("doping_change", {}).get("factor", 1)
+        d.line(f"rel {name}", u, r, ax, label=label, color=pal[colour],
+               ls="--" if factor < 1 else "-")  # fmt: skip
+    d.hline("criterion", 1.0, ax, color=pal["text"], ls="--")
+    assert ax.get_yscale() == "log"
+    assert ax.get_ylim()[0] == lf.STYLE["dshift_rel_floor_pct"] and top < 1.0 < ax.get_ylim()[1]
+    # the floor is below every curve whose difference keeps its sign (one that changes sign
+    # passes through zero)
+    for name, _label, _colour in _FINER_ROWS:
+        signed = [a / b - 1 for a, b in zip(rec[name]["cgg_total_ff"],
+                                             rec[name + "@finer"]["cgg_total_ff"], strict=True)]  # fmt: skip
+        if all(x > 0 for x in signed) or all(x < 0 for x in signed):
+            assert ax.get_ylim()[0] < min(abs(x) for x in signed) * 100, name
+    # the legend sits clear of the axes, so it hides no curve and not the criterion line; below
+    # the x label and the tick labels, so it hides neither; and inside the figure, so no entry
+    # is cut off
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    legend = ax.get_legend().get_window_extent()
+    assert legend.y1 <= ax.get_window_extent().y0
+    assert legend.y1 <= ax.xaxis.label.get_window_extent(renderer).y0
+    assert all(legend.y1 <= t.get_window_extent(renderer).y0
+               for t in ax.get_xticklabels() if t.get_text())  # fmt: skip
+    box = fig.bbox
+    assert box.x0 <= legend.x0 and legend.x1 <= box.x1 and box.y0 <= legend.y0
+    # the unchanged cell drawn last, on top of every other curve
+    rel = [ln for ln in ax.lines if (ln.get_gid() or "").startswith("rel ")]
+    assert rel[-1].get_gid() == "rel nobias"
+    assert [t.get_text() for t in ax.get_legend().get_texts()] == [lb for _n, lb, _c in _FINER_ROWS]
+    assert ax.get_xlabel() == "u = polarity × Vg (V)"
+    assert ax.get_ylabel() == "Cgg difference (%)"
+    d.done()
+
+
 def check_depletion_reach(fig):
     """Solid: the reach as committed; dashed: half the reach; dotted: twice; muted dashed: no
     source/drain."""
@@ -1986,6 +2096,8 @@ CHECKS = {
     "depletion-nfet07": (lf.depletion_nfet07_figure, check_depletion_nfet07),
     "depletion-doping": (lf.depletion_doping_figure, check_depletion_doping),
     "depletion-reach": (lf.depletion_reach_figure, check_depletion_reach),
+    "depletion-mesh": (lf.depletion_mesh_figure, check_depletion_mesh),
+    "depletion-mesh-cgg": (lf.depletion_mesh_cgg_figure, check_depletion_mesh_cgg),
     "sd-profile": (lf.sd_profile_figure, check_sd_profile),
     "mesh-grading": (lf.mesh_grading_figure, check_mesh_grading),
     "meshconv-1d": (lf.meshconv_1d_figure, check_meshconv_1d),

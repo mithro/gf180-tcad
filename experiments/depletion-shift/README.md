@@ -33,7 +33,9 @@ the two levels checks it for the changed ones.
 ```sh
 uv run --locked python experiments/depletion-shift/run.py \
     ~/.cache/gf180-tcad/depletion-shift nfet_05v0 w10p0_l0p60 nosd+nobias nobias nosd committed float contacts \
-    peak-half peak-double depth-shallow depth-deep reach-half reach-double
+    peak-half peak-double depth-shallow depth-deep reach-half reach-double \
+    nobias@finer peak-half@finer peak-double@finer depth-shallow@finer depth-deep@finer \
+    reach-half@finer reach-double@finer nosd+nobias@finer
 uv run --locked python experiments/depletion-shift/record.py \
     ~/.cache/gf180-tcad/depletion-shift nfet_05v0 w10p0_l0p60 results/depletion-shift/nfet_05v0-w10p0_l0p60.json
 uv run --locked python experiments/depletion-shift/run.py \

@@ -1117,8 +1117,46 @@ Cgg of the {term}`nfet_05v0` W10/L0.6 cell at the drawn poly length against u, w
 Cgg of the {term}`nfet_05v0` W10/L0.6 cell at the drawn poly length against u, with its source/drain reaching under the gate as committed, half as far and twice as far, and without a source and drain, and of SPICE TT (dotted). Solid: as committed; dashed: half; dotted coloured: twice; grey: no source and drain. Each vertical line marks that curve's depletion crossing, and each dot its midpoint level.
 ```
 
-The changed profiles ran on the mesh selected for the unchanged cell. A mesh-convergence check of
-them is tracked on issue #108.
+These changed profiles ran on the mesh selected for the unchanged cell. To check that mesh for
+them, each ran again on the next finer level of the mesh-convergence study, with the unchanged
+cell as the reference. {numref}`fig-moscap2d-dmesh` shows each change, finer less selected.
+The unchanged cell's own crossing moves by {{ lim_dshift_finer_nobias_mv }} mV. Each move
+changes by at most {{ lim_dshift_finer_max_mv }} mV.
+
+```{figure} /_generated/limitations/depletion-mesh-light.svg
+:name: fig-moscap2d-dmesh
+:figclass: only-light
+:alt: Eight horizontal bars around a zero line, each under one millivolt. A bar to the right for the unchanged cell's crossing, short bars for the peak and depth changes, and bars to the left for the reach changes and for no source and drain.
+
+Each run's change on the next finer level of the mesh-convergence study, the finer value less the selected one. Top: the unchanged {term}`nfet_05v0` W10/L0.6 cell's depletion crossing. Below: each change's move of the crossing from it. Coloured as in {numref}`fig-moscap2d-ddoping`.
+```
+
+```{figure} /_generated/limitations/depletion-mesh-dark.svg
+:figclass: only-dark
+:alt: Eight horizontal bars around a zero line, each under one millivolt. A bar to the right for the unchanged cell's crossing, short bars for the peak and depth changes, and bars to the left for the reach changes and for no source and drain.
+
+Each run's change on the next finer level of the mesh-convergence study, the finer value less the selected one. Top: the unchanged {term}`nfet_05v0` W10/L0.6 cell's depletion crossing. Below: each change's move of the crossing from it. Coloured as in {numref}`fig-moscap2d-ddoping`.
+```
+
+{numref}`fig-moscap2d-dmesh-cgg` shows the Cgg difference between the two meshes at each
+gate bias, measured as the mesh-convergence study measures it. It is at most
+{{ lim_dshift_finer_c_pct }} %, under the study's criterion of
+{{ lim_dshift_finer_criterion_pct }} %.
+
+```{figure} /_generated/limitations/depletion-mesh-cgg-light.svg
+:name: fig-moscap2d-dmesh-cgg
+:figclass: only-light
+:alt: Eight curves on a log axis of the capacitance difference between the two meshes against gate bias, all below 0.2 percent, under a dashed line at the 1 percent criterion. The curve without a source and drain has two broad humps near −0.45 V and +0.45 V and a narrow peak near +0.7 V. Most curves dip sharply near +0.6 V, and the reach ×0.5 and no-source/drain differences change sign there. The reach ×2 curve stays flat there.
+
+|C_selected / C_finer − 1| of the {term}`nfet_05v0` W10/L0.6 cell against u, one curve per run, coloured as its bar in {numref}`fig-moscap2d-dmesh`. C_selected and C_finer are Cgg (fF) on the selected and the finer mesh. Dashed curves: factors below 1. Dashed line: the mesh-convergence study's criterion.
+```
+
+```{figure} /_generated/limitations/depletion-mesh-cgg-dark.svg
+:figclass: only-dark
+:alt: Eight curves on a log axis of the capacitance difference between the two meshes against gate bias, all below 0.2 percent, under a dashed line at the 1 percent criterion. The curve without a source and drain has two broad humps near −0.45 V and +0.45 V and a narrow peak near +0.7 V. Most curves dip sharply near +0.6 V, and the reach ×0.5 and no-source/drain differences change sign there. The reach ×2 curve stays flat there.
+
+|C_selected / C_finer − 1| of the {term}`nfet_05v0` W10/L0.6 cell against u, one curve per run, coloured as its bar in {numref}`fig-moscap2d-dmesh`. C_selected and C_finer are Cgg (fF) on the selected and the finer mesh. Dashed curves: factors below 1. Dashed line: the mesh-convergence study's criterion.
+```
 
 The {term}`pfet_05v0` W10/L0.7 cell, a {{ lim_v2d_pfet_w10p0_l0p70_dv_dep_verdict }} cell on its depletion crossing, is swept the same way in four
 variants. One is the committed cell. The others are at the drawn poly length, with both
