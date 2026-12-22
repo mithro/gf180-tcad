@@ -2108,11 +2108,10 @@ def _dshift_substitutions(roots: Roots) -> dict[str, str]:
     out["lim_dshift_doping_bare_move_mv"] = (
         f"{(rec['nosd+nobias']['u_dep_v'] - rec['nobias']['u_dep_v']) * mv:+.{digits}f}"
     )
-    # the finer mesh: how far each move changes, the largest change, the reference's own
-    # crossing change, and the largest relative Cgg difference over every finer run
+    # the finer mesh: the largest change of a move (each is written on depletion_mesh_figure's
+    # bars), the reference's own crossing change, and the largest relative Cgg difference over
+    # every finer run
     changes = _finer_changes(rec)
-    for key, d in changes.items():
-        out[f"lim_dshift_finer_{key}_mv"] = f"{d * mv:+.{digits}f}"
     out["lim_dshift_finer_max_mv"] = f"{max(abs(d) for d in changes.values()) * mv:.{digits}f}"
     out["lim_dshift_finer_nobias_mv"] = (
         f"{(rec['nobias' + FINER_SUFFIX]['u_dep_v'] - rec['nobias']['u_dep_v']) * mv:+.{digits}f}"

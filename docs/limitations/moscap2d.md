@@ -1117,8 +1117,27 @@ Cgg of the {term}`nfet_05v0` W10/L0.6 cell at the drawn poly length against u, w
 Cgg of the {term}`nfet_05v0` W10/L0.6 cell at the drawn poly length against u, with its source/drain reaching under the gate as committed, half as far and twice as far, and without a source and drain, and of SPICE TT (dotted). Solid: as committed; dashed: half; dotted coloured: twice; grey: no source and drain. Each vertical line marks that curve's depletion crossing, and each dot its midpoint level.
 ```
 
-The changed profiles ran on the mesh selected for the unchanged cell. A mesh-convergence check of
-them is tracked on issue #108.
+These changed profiles ran on the mesh selected for the unchanged cell. To check that mesh for
+them, each ran again on the next finer level of the mesh-convergence study, with the unchanged
+cell as the reference. {numref}`fig-moscap2d-dmesh` shows how far each move changes: at most
+{{ lim_dshift_finer_max_mv }} mV. The unchanged cell's own crossing moves by
+{{ lim_dshift_finer_nobias_mv }} mV. No Cgg of these runs differs between the two levels by more
+than {{ lim_dshift_finer_c_pct }} %, under the study's 1 % criterion.
+
+```{figure} /_generated/limitations/depletion-mesh-light.svg
+:name: fig-moscap2d-dmesh
+:figclass: only-light
+:alt: Seven short horizontal bars, each under one millivolt, of how far each doping change's move of the depletion crossing changes on the finer mesh, around a zero line.
+
+How far each change's move of the {term}`nfet_05v0` W10/L0.6 cell's depletion crossing changes when it runs again on the next finer level of the mesh-convergence study. Coloured as in {numref}`fig-moscap2d-ddoping`.
+```
+
+```{figure} /_generated/limitations/depletion-mesh-dark.svg
+:figclass: only-dark
+:alt: Seven short horizontal bars, each under one millivolt, of how far each doping change's move of the depletion crossing changes on the finer mesh, around a zero line.
+
+How far each change's move of the {term}`nfet_05v0` W10/L0.6 cell's depletion crossing changes when it runs again on the next finer level of the mesh-convergence study. Coloured as in {numref}`fig-moscap2d-ddoping`.
+```
 
 The {term}`pfet_05v0` W10/L0.7 cell, a {{ lim_v2d_pfet_w10p0_l0p70_dv_dep_verdict }} cell on its depletion crossing, is swept the same way in four
 variants. One is the committed cell. The others are at the drawn poly length, with both

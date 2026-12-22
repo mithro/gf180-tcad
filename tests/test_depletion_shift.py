@@ -431,8 +431,6 @@ def test_page_numbers_are_the_records():
              "reach_half": "reach-half", "reach_double": "reach-double", "bare": "nosd+nobias"}  # fmt: skip
     change = {k: (dep[n + "@finer"] - dep["nobias@finer"]) - (dep[n] - dep["nobias"])
               for k, n in finer.items()}  # fmt: skip
-    for key, d in change.items():
-        want[f"lim_dshift_finer_{key}_mv"] = f"{d:+.{digits}f}"
     want["lim_dshift_finer_max_mv"] = f"{max(abs(d) for d in change.values()):.{digits}f}"
     want["lim_dshift_finer_nobias_mv"] = f"{dep['nobias@finer'] - dep['nobias']:+.{digits}f}"
     rel = max(abs(a / b - 1) for n in ("nobias", *finer.values())
