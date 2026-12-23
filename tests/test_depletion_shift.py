@@ -59,6 +59,14 @@ CELL_VARIANTS = {
         "depth-deep",
         "reach-half",
         "reach-double",
+        "nobias@finer",
+        "peak-half@finer",
+        "peak-double@finer",
+        "depth-shallow@finer",
+        "depth-deep@finer",
+        "reach-half@finer",
+        "reach-double@finer",
+        "nosd+nobias@finer",
     ],
     ("nfet_05v0", "w10p0_l0p70"): [
         "committed",
@@ -486,6 +494,16 @@ def test_page_numbers_are_the_records():
                       "reach_half": "reach-half", "reach_double": "reach-double"}.items():  # fmt: skip
         want[f"lim_dshift_pfet_doping_{key}_dep_mv"] = f"{prec[name]['dv_dep_v'] * 1e3:+.{digits}f}"
         want[f"lim_dshift_pfet_doping_{key}_move_mv"] = f"{pdep[name] - pdep['nobias']:+.{digits}f}"
+    pfiner = {"peak_half": "peak-half", "peak_double": "peak-double",
+              "depth_shallow": "depth-shallow", "depth_deep": "depth-deep",
+              "reach_half": "reach-half", "reach_double": "reach-double", "bare": "nosd+nobias"}  # fmt: skip
+    pchange = [(pdep[n + "@finer"] - pdep["nobias@finer"]) - (pdep[n] - pdep["nobias"])
+               for n in pfiner.values()]  # fmt: skip
+    want["lim_dshift_pfet_finer_max_mv"] = f"{max(abs(d) for d in pchange):.{digits}f}"
+    want["lim_dshift_pfet_finer_nobias_mv"] = f"{pdep['nobias@finer'] - pdep['nobias']:+.{digits}f}"
+    prel = max(abs(a / b - 1) for n in ("nobias", *pfiner.values())
+               for a, b in zip(prec[n]["cgg_total_ff"], prec[n + "@finer"]["cgg_total_ff"]))  # fmt: skip
+    want["lim_dshift_pfet_finer_c_pct"] = f"{prel * 100:.2f}"
     want["lim_dshift_pfet_doping_bare_move_mv"] = (
         f"{pdep['nosd+nobias'] - pdep['nobias']:+.{digits}f}"
     )
@@ -582,13 +600,15 @@ def test_doping_changes_say_what_the_page_says():
     assert 0 < dip["reach-double"] < dip["nobias"]
 
 
-def test_finer_mesh_holds_for_the_changed_profiles():
+@pytest.mark.parametrize(("device", "gid"), [("nfet_05v0", "w10p0_l0p60"),
+                                             ("pfet_05v0", "w10p0_l0p70")])  # fmt: skip
+def test_finer_mesh_holds_for_the_changed_profiles(device, gid):
     """The page's reading of the finer runs: on the next finer level of the mesh-convergence
-    study every C-V curve of the nfet W10/L0.6 cell (the reference and each changed profile)
-    changes by less than that study's criterion, and every move keeps its sign."""
+    study every C-V curve of the cell (the reference and each changed profile) changes by less
+    than that study's criterion, and every move keeps its sign."""
     from gf180tcad.tcad import meshconv
 
-    rec = _record("nfet_05v0", "w10p0_l0p60")["variants"]
+    rec = _record(device, gid)["variants"]
     finer = [n for n in rec if n.endswith("@finer")]
     assert len(finer) == 8
     for name in finer:

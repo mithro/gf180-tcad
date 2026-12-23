@@ -2171,6 +2171,18 @@ def _dshift_substitutions(roots: Roots) -> dict[str, str]:
         out[f"lim_dshift_pfet_doping_{key}_move_mv"] = (
             f"{(v['u_dep_v'] - pdep['nobias']) * mv:+.{digits}f}"
         )
+    # the pfet cell's finer-mesh check, as the nfet W10/L0.6 cell's
+    pchanges = _finer_changes(prec)
+    out["lim_dshift_pfet_finer_max_mv"] = (
+        f"{max(abs(d) for d in pchanges.values()) * mv:.{digits}f}"
+    )
+    out["lim_dshift_pfet_finer_nobias_mv"] = (
+        f"{(prec['nobias' + FINER_SUFFIX]['u_dep_v'] - prec['nobias']['u_dep_v']) * mv:+.{digits}f}"
+    )
+    prel = [max(_finer_rel(prec, name)) for name in ("nobias", *DSHIFT_FINER.values())]
+    out["lim_dshift_pfet_finer_c_pct"] = (
+        f"{max(prel) * UNITS['percent']:.{STYLE['dshift_pct_digits']}f}"
+    )
     out["lim_dshift_pfet_doping_bare_move_mv"] = (
         f"{(pdep['bare'] - pdep['nobias']) * mv:+.{digits}f}"
     )
@@ -2340,13 +2352,15 @@ def depletion_doping_nfet07_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
     return depletion_doping_figure(palette, roots, DSHIFT_NFET07_CELL)
 
 
-def depletion_mesh_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
+def depletion_mesh_figure(palette: str, roots: Roots = DEFAULT_ROOTS,
+                          cell: tuple[str, str] = DSHIFT_CELL):  # fmt: skip
     """The change on the next finer level of the mesh-convergence study, finer less selected,
-    one horizontal bar each: on top the unchanged cell's own depletion crossing, then each
-    changed profile's move of the crossing from it (:data:`DSHIFT_FINER`), coloured as in
-    :func:`depletion_doping_figure`, each value written at its bar's end."""
+    one horizontal bar each, for ``cell`` (by default :data:`DSHIFT_CELL`): on top the unchanged
+    cell's own depletion crossing, then each changed profile's move of the crossing from it
+    (:data:`DSHIFT_FINER`), coloured as in :func:`depletion_doping_figure`, each value written at
+    its bar's end."""
     pal = ef.PALETTES[palette]
-    rec = depletion_shift(roots)["variants"]
+    rec = depletion_shift(roots, cell)["variants"]
     mv = UNITS["mv_per_v"]
     changes = _finer_changes(rec)
     own = rec["nobias" + FINER_SUFFIX]["u_dep_v"] - rec["nobias"]["u_dep_v"]
@@ -2372,15 +2386,16 @@ def depletion_mesh_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
         return fig
 
 
-def depletion_mesh_cgg_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
-    """The relative Cgg difference between the selected mesh and the next finer one
-    (``_finer_rel``, %) against u on a log axis, one line per run of ``_finer_rows`` coloured as
-    its bar (dashed for a factor below 1), the unchanged cell drawn last so no other curve hides
-    it, and the mesh-convergence study's criterion
+def depletion_mesh_cgg_figure(palette: str, roots: Roots = DEFAULT_ROOTS,
+                              cell: tuple[str, str] = DSHIFT_CELL):  # fmt: skip
+    """The relative Cgg difference of ``cell`` (by default :data:`DSHIFT_CELL`) between the
+    selected mesh and the next finer one (``_finer_rel``, %) against u on a log axis, one line
+    per run of ``_finer_rows`` coloured as its bar (dashed for a factor below 1), the unchanged
+    cell drawn last so no other curve hides it, and the mesh-convergence study's criterion
     (:data:`gf180tcad.tcad.meshconv.CRITERION`) as a dashed horizontal line."""
     pal = ef.PALETTES[palette]
-    rec = depletion_shift(roots)["variants"]
-    pol = DEVICES[DSHIFT_CELL[0]].polarity
+    rec = depletion_shift(roots, cell)["variants"]
+    pol = DEVICES[cell[0]].polarity
     pct = UNITS["percent"]
     lw = ef.STYLE["line_width"]
     with matplotlib.rc_context(ef.palette_rc(palette)):
@@ -2406,6 +2421,16 @@ def depletion_mesh_cgg_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
                   loc="upper center", bbox_to_anchor=STYLE["dshift_rel_legend_at"])  # fmt: skip
         ax.grid(True)
         return fig
+
+
+def depletion_mesh_pfet_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
+    """:func:`depletion_mesh_figure` of the pfet cell, :data:`DSHIFT_PFET_CELL`."""
+    return depletion_mesh_figure(palette, roots, DSHIFT_PFET_CELL)
+
+
+def depletion_mesh_cgg_pfet_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
+    """:func:`depletion_mesh_cgg_figure` of the pfet cell, :data:`DSHIFT_PFET_CELL`."""
+    return depletion_mesh_cgg_figure(palette, roots, DSHIFT_PFET_CELL)
 
 
 def depletion_reach_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
@@ -3711,6 +3736,8 @@ FIGURES: dict[str, Callable[[str, Roots], bytes]] = {
     "depletion-doping-pfet": _svg_of(depletion_doping_pfet_figure),
     "depletion-doping-nfet07": _svg_of(depletion_doping_nfet07_figure),
     "depletion-mesh-cgg": _svg_of(depletion_mesh_cgg_figure),
+    "depletion-mesh-pfet": _svg_of(depletion_mesh_pfet_figure),
+    "depletion-mesh-cgg-pfet": _svg_of(depletion_mesh_cgg_pfet_figure),
     "sd-profile": _svg_of(sd_profile_figure),
     "mesh-grading": _svg_of(mesh_grading_figure),
     "meshconv-1d": _svg_of(meshconv_1d_figure),
