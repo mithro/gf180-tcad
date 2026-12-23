@@ -1295,9 +1295,49 @@ Their least Cgg is {{ lim_dshift_nfet07_committed_c_min }}, {{ lim_dshift_nfet07
 {{ lim_dshift_nfet07_float_c_min }} and {{ lim_dshift_nfet07_bare_c_min }} fF. SPICE's is
 {{ lim_dshift_nfet07_spice_c_min }} fF.
 
-The doping is a modelled Gaussian ({ref}`moscap2d-sd`), and this study does not separate its
-peak, its depth and its reach under the gate. The other 2D cells are not swept
-(issue #108).
+This cell is swept with the same six doping changes as the other two cells. Each keeps both
+source/drain parts at the drawn poly length. {numref}`fig-moscap2d-ddoping-nfet07` shows how far
+each moves the crossing, and {numref}`tab-moscap2d-nfet07-doping-shifts` gives their shifts.
+
+```{figure} /_generated/limitations/depletion-doping-nfet07-light.svg
+:name: fig-moscap2d-ddoping-nfet07
+:figclass: only-light
+:alt: Seven horizontal bars of how far the nfet W10/L0.7 cell's depletion crossing moves: peak bars too short to see at this scale, shown by their values, short bars for the junction depth changes, a bar to the right for half the reach under the gate, a long bar to the left for twice the reach, and a muted bar to the right for no source and drain.
+
+How far each change of the {term}`nfet_05v0` W10/L0.7 cell's source/drain doping moves its depletion crossing, at the drawn poly length. Coloured as in {numref}`fig-moscap2d-ddoping`. Muted: the move of removing the source and drain.
+```
+
+```{figure} /_generated/limitations/depletion-doping-nfet07-dark.svg
+:figclass: only-dark
+:alt: Seven horizontal bars of how far the nfet W10/L0.7 cell's depletion crossing moves: peak bars too short to see at this scale, shown by their values, short bars for the junction depth changes, a bar to the right for half the reach under the gate, a long bar to the left for twice the reach, and a muted bar to the right for no source and drain.
+
+How far each change of the {term}`nfet_05v0` W10/L0.7 cell's source/drain doping moves its depletion crossing, at the drawn poly length. Coloured as in {numref}`fig-moscap2d-ddoping`. Muted: the move of removing the source and drain.
+```
+
+~~~{table} The nfet W10/L0.7 cell's depletion shift with each source/drain doping change, and the change's move.
+:name: tab-moscap2d-nfet07-doping-shifts
+
+| Change | Depletion (mV) | Move (mV) |
+|---|---|---|
+| Peak ×0.5 | {{ lim_dshift_nfet07_doping_peak_half_dep_mv }} | {{ lim_dshift_nfet07_doping_peak_half_move_mv }} |
+| Peak ×2 | {{ lim_dshift_nfet07_doping_peak_double_dep_mv }} | {{ lim_dshift_nfet07_doping_peak_double_move_mv }} |
+| Depth ×0.75 | {{ lim_dshift_nfet07_doping_depth_shallow_dep_mv }} | {{ lim_dshift_nfet07_doping_depth_shallow_move_mv }} |
+| Depth ×1.25 | {{ lim_dshift_nfet07_doping_depth_deep_dep_mv }} | {{ lim_dshift_nfet07_doping_depth_deep_move_mv }} |
+| Reach ×0.5 | {{ lim_dshift_nfet07_doping_reach_half_dep_mv }} | {{ lim_dshift_nfet07_doping_reach_half_move_mv }} |
+| Reach ×2 | {{ lim_dshift_nfet07_doping_reach_double_dep_mv }} | {{ lim_dshift_nfet07_doping_reach_double_move_mv }} |
+~~~
+
+As in the other two cells, the crossing is most sensitive to the reach under the gate. Halving
+the reach moves it by {{ lim_dshift_nfet07_doping_reach_half_move_mv }} mV, and doubling it by
+{{ lim_dshift_nfet07_doping_reach_double_move_mv }} mV. The peak changes move it by
+{{ lim_dshift_nfet07_doping_peak_half_move_mv }} and {{ lim_dshift_nfet07_doping_peak_double_move_mv }} mV.
+The depth changes, by the smaller factors 0.75 and 1.25, move it by
+{{ lim_dshift_nfet07_doping_depth_shallow_move_mv }} and
+{{ lim_dshift_nfet07_doping_depth_deep_move_mv }} mV. Removing the source and drain moves it by
+{{ lim_dshift_nfet07_doping_bare_move_mv }} mV.
+
+These runs use the nfet's selected mesh. No run on a finer mesh checks this cell's changes. The
+other 2D cells, at L = 1 µm, at L = 2 µm and at W = 1.6 µm, are not swept (issue #108).
 
 (moscap2d-l10)=
 

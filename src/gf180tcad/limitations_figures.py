@@ -2190,6 +2190,17 @@ def _dshift_substitutions(roots: Roots) -> dict[str, str]:
                         "contacts_doped": ("nobias", "float"),
                         "doping_float": ("float", "bare")}.items():  # fmt: skip
         out[f"lim_dshift_nfet07_{key}_mv"] = f"{(ndep[a] - ndep[b]) * mv:+.{digits}f}"
+    # its doping changes, as the other cells': each one's shift and its move from the cell at the
+    # drawn poly length with its source/drain unchanged, and the removal's move
+    for key, (name, _label, _colour) in DSHIFT_DOPING.items():
+        v = nrec[name]
+        out[f"lim_dshift_nfet07_doping_{key}_dep_mv"] = f"{v['dv_dep_v'] * mv:+.{digits}f}"
+        out[f"lim_dshift_nfet07_doping_{key}_move_mv"] = (
+            f"{(v['u_dep_v'] - ndep['nobias']) * mv:+.{digits}f}"
+        )
+    out["lim_dshift_nfet07_doping_bare_move_mv"] = (
+        f"{(ndep['bare'] - ndep['nobias']) * mv:+.{digits}f}"
+    )
     return out
 
 
@@ -2322,6 +2333,11 @@ def depletion_doping_figure(palette: str, roots: Roots = DEFAULT_ROOTS,
 def depletion_doping_pfet_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
     """:func:`depletion_doping_figure` of the pfet cell, :data:`DSHIFT_PFET_CELL`."""
     return depletion_doping_figure(palette, roots, DSHIFT_PFET_CELL)
+
+
+def depletion_doping_nfet07_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
+    """:func:`depletion_doping_figure` of the second nfet cell, :data:`DSHIFT_NFET07_CELL`."""
+    return depletion_doping_figure(palette, roots, DSHIFT_NFET07_CELL)
 
 
 def depletion_mesh_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
@@ -3693,6 +3709,7 @@ FIGURES: dict[str, Callable[[str, Roots], bytes]] = {
     "depletion-reach": _svg_of(depletion_reach_figure),
     "depletion-mesh": _svg_of(depletion_mesh_figure),
     "depletion-doping-pfet": _svg_of(depletion_doping_pfet_figure),
+    "depletion-doping-nfet07": _svg_of(depletion_doping_nfet07_figure),
     "depletion-mesh-cgg": _svg_of(depletion_mesh_cgg_figure),
     "sd-profile": _svg_of(sd_profile_figure),
     "mesh-grading": _svg_of(mesh_grading_figure),
