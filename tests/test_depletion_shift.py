@@ -48,7 +48,18 @@ CELL_VARIANTS = {
         "reach-double@finer",
         "nosd+nobias@finer",
     ],
-    ("pfet_05v0", "w10p0_l0p70"): ["committed", "nobias", "nosd+nobias", "float"],
+    ("pfet_05v0", "w10p0_l0p70"): [
+        "committed",
+        "nobias",
+        "nosd+nobias",
+        "float",
+        "peak-half",
+        "peak-double",
+        "depth-shallow",
+        "depth-deep",
+        "reach-half",
+        "reach-double",
+    ],
     ("nfet_05v0", "w10p0_l0p70"): ["committed", "nobias", "nosd+nobias", "float"],
 }
 
@@ -223,7 +234,8 @@ def test_finer_refuses_a_mesh_off_the_study_or_at_its_end(monkeypatch):
         finer.finer_spec("nfet_05v0")
 
 
-def test_doping_variants_change_one_property():
+@pytest.mark.parametrize("device", ["nfet_05v0", "pfet_05v0"])
+def test_doping_variants_change_one_property(device):
     """Each doping variant changes one property of the source/drain profile by its factor and
     keeps the other two, checked on the profile it builds: the peak, the junction depth where
     the Gaussian meets the body doping, and the lateral straggle (µm), which the peak and depth
@@ -239,7 +251,7 @@ def test_doping_variants_change_one_property():
         "reach-half": ("lateral_straggle_um", 0.5),
         "reach-double": ("lateral_straggle_um", 2.0),
     }  # fmt: skip
-    proc, _sha = load_params("nfet_05v0", "calibrated")
+    proc, _sha = load_params(device, "calibrated")
     base = proc.values()
     ratio0 = st.LATERAL_STRAGGLE_RATIO
     peak0, xj0, body = base["sd_peak_cm3"], base["xj_um"], base["n_ch_cm3"]
@@ -458,6 +470,14 @@ def test_page_numbers_are_the_records():
                         "contacts_doped": ("nobias", "float"),
                         "doping_float": ("float", "nosd+nobias")}.items():  # fmt: skip
         want[f"lim_dshift_pfet_{key}_mv"] = f"{pdep[a] - pdep[b]:+.{digits}f}"
+    for key, name in {"peak_half": "peak-half", "peak_double": "peak-double",
+                      "depth_shallow": "depth-shallow", "depth_deep": "depth-deep",
+                      "reach_half": "reach-half", "reach_double": "reach-double"}.items():  # fmt: skip
+        want[f"lim_dshift_pfet_doping_{key}_dep_mv"] = f"{prec[name]['dv_dep_v'] * 1e3:+.{digits}f}"
+        want[f"lim_dshift_pfet_doping_{key}_move_mv"] = f"{pdep[name] - pdep['nobias']:+.{digits}f}"
+    want["lim_dshift_pfet_doping_bare_move_mv"] = (
+        f"{pdep['nosd+nobias'] - pdep['nobias']:+.{digits}f}"
+    )
     target = calcv.load_target(device, geometry_of(device, gid))
     want["lim_dshift_pfet_spice_c_min"] = f"{min(target.tt.cgg_ff):.{c_digits}f}"
     want["lim_dshift_pfet_bias_nm"] = f"{prec['committed']['poly_bias_nm']:g}"
@@ -477,6 +497,41 @@ def test_page_numbers_are_the_records():
     want["lim_dshift_nfet07_spice_c_min"] = f"{min(target.tt.cgg_ff):.{c_digits}f}"
     want["lim_dshift_nfet07_bias_nm"] = f"{nrec['committed']['poly_bias_nm']:g}"
     assert subs == want
+
+
+@pytest.mark.parametrize(("table", "prefix"), [("tab-moscap2d-doping-shifts", "lim_dshift_doping"),
+                                               ("tab-moscap2d-pfet-doping-shifts",
+                                                "lim_dshift_pfet_doping")])  # fmt: skip
+def test_doping_tables_put_each_change_in_its_row(table, prefix):
+    """Each row of the page's doping tables names its change and factor, and holds that
+    change's own depletion shift and move, in that order."""
+    page = (REPO_ROOT / "docs/limitations/moscap2d.md").read_text("utf-8")
+    block = page[page.index(f":name: {table}") :]
+    block = block[: block.index("~~~")]
+    rows = {"Peak ×0.5": "peak_half", "Peak ×2": "peak_double", "Depth ×0.75": "depth_shallow",
+            "Depth ×1.25": "depth_deep", "Reach ×0.5": "reach_half", "Reach ×2": "reach_double"}  # fmt: skip
+    found = [line for line in block.splitlines() if line.startswith("| ") and "{{" in line]
+    assert len(found) == len(rows)
+    for line, (label, key) in zip(found, rows.items(), strict=True):
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        assert cells == [label, f"{{{{ {prefix}_{key}_dep_mv }}}}",
+                         f"{{{{ {prefix}_{key}_move_mv }}}}"], line  # fmt: skip
+
+
+@pytest.mark.parametrize(("device", "gid"), [("nfet_05v0", "w10p0_l0p60"),
+                                             ("pfet_05v0", "w10p0_l0p70")])  # fmt: skip
+def test_both_cells_are_most_sensitive_to_the_reach(device, gid):
+    """The page's reading of both cells' doping changes: of the three properties, the reach under
+    the gate moves the depletion crossing most, by half or double, and the reach moves follow the
+    reach in order (half moves the crossing up, double down)."""
+    rec = _record(device, gid)["variants"]
+    base = rec["nobias"]["u_dep_v"]
+    move = {n: rec[n]["u_dep_v"] - base for n in rec}
+    others = ("peak-half", "peak-double", "depth-shallow", "depth-deep")
+    assert min(abs(move["reach-half"]), abs(move["reach-double"])) > max(
+        abs(move[n]) for n in others
+    )
+    assert move["reach-half"] > 0 > move["reach-double"]
 
 
 def test_doping_changes_say_what_the_page_says():
