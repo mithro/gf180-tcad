@@ -1061,9 +1061,9 @@ def check_depletion_nfet07(fig):
 
 def _check_depletion_doping(fig, cell):
     """One bar per doping change, then the source/drain removed, in that order from the top: how
-    far each moves the nfet W10/L0.6 cell's depletion crossing from the cell at the drawn poly
-    length with its source/drain unchanged, read here from the record; coloured by the property
-    changed, the removal muted; each value written at its bar's end; a zero line."""
+    far each moves ``cell``'s depletion crossing from the cell at the drawn poly length with its
+    source/drain unchanged, read here from the record; coloured by the property changed, the
+    removal muted; each value written at its bar's end; a zero line."""
     d = Drawn(fig)
     (ax,) = fig.axes
     rec = lf.depletion_shift(cell=cell)["variants"]
@@ -1110,6 +1110,7 @@ def _check_depletion_doping(fig, cell):
 
 
 def check_depletion_doping(fig):
+    """The doping figure of the nfet W10/L0.6 cell (_check_depletion_doping)."""
     _check_depletion_doping(fig, ("nfet_05v0", "w10p0_l0p60"))
 
 
