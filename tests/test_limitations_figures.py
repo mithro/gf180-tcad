@@ -66,6 +66,7 @@ FIGURES = [
     "depletion-reach",
     "depletion-mesh",
     "depletion-doping-pfet",
+    "depletion-doping-nfet07",
     "depletion-mesh-cgg",
     "sd-profile",
     "mesh-grading",
@@ -1114,6 +1115,11 @@ def check_depletion_doping(fig):
     _check_depletion_doping(fig, ("nfet_05v0", "w10p0_l0p60"))
 
 
+def check_depletion_doping_nfet07(fig):
+    """As check_depletion_doping, for the nfet W10/L0.7 cell."""
+    _check_depletion_doping(fig, ("nfet_05v0", "w10p0_l0p70"))
+
+
 def check_depletion_doping_pfet(fig):
     """As check_depletion_doping, for the pfet W10/L0.7 cell."""
     _check_depletion_doping(fig, ("pfet_05v0", "w10p0_l0p70"))
@@ -2109,6 +2115,7 @@ CHECKS = {
     "depletion-reach": (lf.depletion_reach_figure, check_depletion_reach),
     "depletion-mesh": (lf.depletion_mesh_figure, check_depletion_mesh),
     "depletion-doping-pfet": (lf.depletion_doping_pfet_figure, check_depletion_doping_pfet),
+    "depletion-doping-nfet07": (lf.depletion_doping_nfet07_figure, check_depletion_doping_nfet07),
     "depletion-mesh-cgg": (lf.depletion_mesh_cgg_figure, check_depletion_mesh_cgg),
     "sd-profile": (lf.sd_profile_figure, check_sd_profile),
     "mesh-grading": (lf.mesh_grading_figure, check_mesh_grading),

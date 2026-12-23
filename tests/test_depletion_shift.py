@@ -60,7 +60,18 @@ CELL_VARIANTS = {
         "reach-half",
         "reach-double",
     ],
-    ("nfet_05v0", "w10p0_l0p70"): ["committed", "nobias", "nosd+nobias", "float"],
+    ("nfet_05v0", "w10p0_l0p70"): [
+        "committed",
+        "nobias",
+        "nosd+nobias",
+        "float",
+        "peak-half",
+        "peak-double",
+        "depth-shallow",
+        "depth-deep",
+        "reach-half",
+        "reach-double",
+    ],
 }
 
 
@@ -493,6 +504,18 @@ def test_page_numbers_are_the_records():
                         "contacts_doped": ("nobias", "float"),
                         "doping_float": ("float", "nosd+nobias")}.items():  # fmt: skip
         want[f"lim_dshift_nfet07_{key}_mv"] = f"{ndep[a] - ndep[b]:+.{digits}f}"
+    for key, name in {"peak_half": "peak-half", "peak_double": "peak-double",
+                      "depth_shallow": "depth-shallow", "depth_deep": "depth-deep",
+                      "reach_half": "reach-half", "reach_double": "reach-double"}.items():  # fmt: skip
+        want[f"lim_dshift_nfet07_doping_{key}_dep_mv"] = (
+            f"{nrec[name]['dv_dep_v'] * 1e3:+.{digits}f}"
+        )
+        want[f"lim_dshift_nfet07_doping_{key}_move_mv"] = (
+            f"{ndep[name] - ndep['nobias']:+.{digits}f}"
+        )
+    want["lim_dshift_nfet07_doping_bare_move_mv"] = (
+        f"{ndep['nosd+nobias'] - ndep['nobias']:+.{digits}f}"
+    )
     target = calcv.load_target(device, geometry_of(device, gid))
     want["lim_dshift_nfet07_spice_c_min"] = f"{min(target.tt.cgg_ff):.{c_digits}f}"
     want["lim_dshift_nfet07_bias_nm"] = f"{nrec['committed']['poly_bias_nm']:g}"
@@ -501,7 +524,9 @@ def test_page_numbers_are_the_records():
 
 @pytest.mark.parametrize(("table", "prefix"), [("tab-moscap2d-doping-shifts", "lim_dshift_doping"),
                                                ("tab-moscap2d-pfet-doping-shifts",
-                                                "lim_dshift_pfet_doping")])  # fmt: skip
+                                                "lim_dshift_pfet_doping"),
+                                               ("tab-moscap2d-nfet07-doping-shifts",
+                                                "lim_dshift_nfet07_doping")])  # fmt: skip
 def test_doping_tables_put_each_change_in_its_row(table, prefix):
     """Each row of the page's doping tables names its change and factor, and holds that
     change's own depletion shift and move, in that order."""
@@ -519,9 +544,10 @@ def test_doping_tables_put_each_change_in_its_row(table, prefix):
 
 
 @pytest.mark.parametrize(("device", "gid"), [("nfet_05v0", "w10p0_l0p60"),
-                                             ("pfet_05v0", "w10p0_l0p70")])  # fmt: skip
-def test_both_cells_are_most_sensitive_to_the_reach(device, gid):
-    """The page's reading of both cells' doping changes: of the three properties, the reach under
+                                             ("pfet_05v0", "w10p0_l0p70"),
+                                             ("nfet_05v0", "w10p0_l0p70")])  # fmt: skip
+def test_every_cell_is_most_sensitive_to_the_reach(device, gid):
+    """The page's reading of each cell's doping changes: of the three properties, the reach under
     the gate moves the depletion crossing most, by half or double, and the reach moves follow the
     reach in order (half moves the crossing up, double down)."""
     rec = _record(device, gid)["variants"]
