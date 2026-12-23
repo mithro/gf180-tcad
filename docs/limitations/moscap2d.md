@@ -1336,8 +1336,11 @@ The depth changes, by the smaller factors 0.75 and 1.25, move it by
 {{ lim_dshift_nfet07_doping_depth_deep_move_mv }} mV. Removing the source and drain moves it by
 {{ lim_dshift_nfet07_doping_bare_move_mv }} mV.
 
-These runs use the nfet's selected mesh. No run on a finer mesh checks this cell's changes. The
-other 2D cells, at L = 1 µm, at L = 2 µm and at W = 1.6 µm, are not swept (issue #108).
+These runs use the nfet's selected mesh. No run on a finer mesh checks this cell's changes.
+
+The other calibrated 2D cells are not swept (issue #108). For the nfet they are at L = 1 µm,
+L = 2 µm and W = 1.6 µm. For the pfet they are at L = 0.5 µm, L = 1 µm, L = 2 µm and
+W = 1.6 µm.
 
 (moscap2d-l10)=
 
