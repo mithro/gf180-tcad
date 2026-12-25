@@ -466,7 +466,7 @@ def test_page_numbers_are_the_records():
              "reach_half": "reach-half", "reach_double": "reach-double", "bare": "nosd+nobias"}  # fmt: skip
     change = {k: (dep[n + "@finer"] - dep["nobias@finer"]) - (dep[n] - dep["nobias"])
               for k, n in finer.items()}  # fmt: skip
-    want["lim_dshift_finer_max_mv"] = f"{max(abs(d) for d in change.values()):.{digits}f}"
+    want["lim_dshift_finer_max_mv"] = f"{max(abs(d) for d in change.values()):.2f}"
     want["lim_dshift_finer_nobias_mv"] = f"{dep['nobias@finer'] - dep['nobias']:+.{digits}f}"
     # measured as the mesh-convergence study does: a level against the next finer one
     rel = max(abs(a / b - 1) for n in ("nobias", *finer.values())
@@ -499,7 +499,7 @@ def test_page_numbers_are_the_records():
               "reach_half": "reach-half", "reach_double": "reach-double", "bare": "nosd+nobias"}  # fmt: skip
     pchange = [(pdep[n + "@finer"] - pdep["nobias@finer"]) - (pdep[n] - pdep["nobias"])
                for n in pfiner.values()]  # fmt: skip
-    want["lim_dshift_pfet_finer_max_mv"] = f"{max(abs(d) for d in pchange):.{digits}f}"
+    want["lim_dshift_pfet_finer_max_mv"] = f"{max(abs(d) for d in pchange):.2f}"
     want["lim_dshift_pfet_finer_nobias_mv"] = f"{pdep['nobias@finer'] - pdep['nobias']:+.{digits}f}"
     prel = max(abs(a / b - 1) for n in ("nobias", *pfiner.values())
                for a, b in zip(prec[n]["cgg_total_ff"], prec[n + "@finer"]["cgg_total_ff"]))  # fmt: skip

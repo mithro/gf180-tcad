@@ -1255,14 +1255,14 @@ shows each change, finer less selected. The unchanged cell's own crossing moves 
 ```{figure} /_generated/limitations/depletion-mesh-pfet-light.svg
 :name: fig-moscap2d-dmesh-pfet
 :figclass: only-light
-:alt: Eight horizontal bars around a zero line, each under one millivolt. A bar to the right for the unchanged cell's crossing, bars to the left for peak ×2, junction depth ×1.25, half the reach and no source and drain, and the other changes' bars too short to see, shown by their values.
+:alt: Eight horizontal bars around a zero line, each under one millivolt. A bar to the right for the unchanged cell's crossing, bars to the left for peak ×2, junction depth ×1.25, half the reach and no source and drain, and hairline bars, shown by their values, for the other changes.
 
 Each run's change on the next finer level of the mesh-convergence study, the finer value less the selected one. Top: the unchanged {term}`pfet_05v0` W10/L0.7 cell's depletion crossing. Below: each change's move of the crossing from it. Coloured as in {numref}`fig-moscap2d-ddoping`.
 ```
 
 ```{figure} /_generated/limitations/depletion-mesh-pfet-dark.svg
 :figclass: only-dark
-:alt: Eight horizontal bars around a zero line, each under one millivolt. A bar to the right for the unchanged cell's crossing, bars to the left for peak ×2, junction depth ×1.25, half the reach and no source and drain, and the other changes' bars too short to see, shown by their values.
+:alt: Eight horizontal bars around a zero line, each under one millivolt. A bar to the right for the unchanged cell's crossing, bars to the left for peak ×2, junction depth ×1.25, half the reach and no source and drain, and hairline bars, shown by their values, for the other changes.
 
 Each run's change on the next finer level of the mesh-convergence study, the finer value less the selected one. Top: the unchanged {term}`pfet_05v0` W10/L0.7 cell's depletion crossing. Below: each change's move of the crossing from it. Coloured as in {numref}`fig-moscap2d-ddoping`.
 ```
@@ -1274,14 +1274,14 @@ criterion of {{ lim_dshift_finer_criterion_pct }} %.
 ```{figure} /_generated/limitations/depletion-mesh-cgg-pfet-light.svg
 :name: fig-moscap2d-dmesh-cgg-pfet
 :figclass: only-light
-:alt: Eight curves on a log axis of the capacitance difference between the two meshes against gate bias, all below 0.11 percent, under a dashed line at the 1 percent criterion. Every curve but the one for twice the reach dips sharply between +0.65 V and +1.05 V, where its difference changes sign. The curve for twice the reach stays above 0.045 percent.
+:alt: Eight curves on a log axis of the capacitance difference between the two meshes against u, polarity times gate bias, all below 0.11 percent, under a dashed line at the 1 percent criterion. Every curve but the one for twice the reach dips sharply between u = +0.65 V and +1.05 V, where its difference changes sign. The curve for twice the reach stays above 0.045 percent.
 
 |C_selected / C_finer − 1| of the {term}`pfet_05v0` W10/L0.7 cell against u, one curve per run, coloured as its bar in {numref}`fig-moscap2d-dmesh-pfet`. C_selected and C_finer are Cgg (fF) on the selected and the finer mesh. Dashed curves: factors below 1. Dashed line: the mesh-convergence study's criterion.
 ```
 
 ```{figure} /_generated/limitations/depletion-mesh-cgg-pfet-dark.svg
 :figclass: only-dark
-:alt: Eight curves on a log axis of the capacitance difference between the two meshes against gate bias, all below 0.11 percent, under a dashed line at the 1 percent criterion. Every curve but the one for twice the reach dips sharply between +0.65 V and +1.05 V, where its difference changes sign. The curve for twice the reach stays above 0.045 percent.
+:alt: Eight curves on a log axis of the capacitance difference between the two meshes against u, polarity times gate bias, all below 0.11 percent, under a dashed line at the 1 percent criterion. Every curve but the one for twice the reach dips sharply between u = +0.65 V and +1.05 V, where its difference changes sign. The curve for twice the reach stays above 0.045 percent.
 
 |C_selected / C_finer − 1| of the {term}`pfet_05v0` W10/L0.7 cell against u, one curve per run, coloured as its bar in {numref}`fig-moscap2d-dmesh-pfet`. C_selected and C_finer are Cgg (fF) on the selected and the finer mesh. Dashed curves: factors below 1. Dashed line: the mesh-convergence study's criterion.
 ```

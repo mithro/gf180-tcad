@@ -151,6 +151,11 @@ STYLE = {
     "doping_pad": 1.0,
     # The percentage digits of the largest Cgg difference between the two mesh levels.
     "dshift_pct_digits": 2,
+    # The digits of the largest change of a move on the finer mesh: two, so the bound the page
+    # states is not rounded below the largest change.
+    "dshift_finer_digits": 2,
+    # The most x ticks of the finer-mesh bar figures, so their labels do not run together.
+    "dshift_mesh_ticks": 5,
     # The floor (%) of the finer-mesh Cgg difference's log axis: below the least value of every
     # curve whose difference keeps its sign. A curve whose difference changes sign passes
     # through zero there, and drops below the floor.
@@ -2140,7 +2145,8 @@ def _dshift_substitutions(roots: Roots) -> dict[str, str]:
     # bars), the reference's own crossing change, and the largest relative Cgg difference over
     # every finer run
     changes = _finer_changes(rec)
-    out["lim_dshift_finer_max_mv"] = f"{max(abs(d) for d in changes.values()) * mv:.{digits}f}"
+    fd = STYLE["dshift_finer_digits"]
+    out["lim_dshift_finer_max_mv"] = f"{max(abs(d) for d in changes.values()) * mv:.{fd}f}"
     out["lim_dshift_finer_nobias_mv"] = (
         f"{(rec['nobias' + FINER_SUFFIX]['u_dep_v'] - rec['nobias']['u_dep_v']) * mv:+.{digits}f}"
     )
@@ -2174,7 +2180,7 @@ def _dshift_substitutions(roots: Roots) -> dict[str, str]:
     # the pfet cell's finer-mesh check, as the nfet W10/L0.6 cell's
     pchanges = _finer_changes(prec)
     out["lim_dshift_pfet_finer_max_mv"] = (
-        f"{max(abs(d) for d in pchanges.values()) * mv:.{digits}f}"
+        f"{max(abs(d) for d in pchanges.values()) * mv:.{STYLE['dshift_finer_digits']}f}"
     )
     out["lim_dshift_pfet_finer_nobias_mv"] = (
         f"{(prec['nobias' + FINER_SUFFIX]['u_dep_v'] - prec['nobias']['u_dep_v']) * mv:+.{digits}f}"
@@ -2382,6 +2388,7 @@ def depletion_mesh_figure(palette: str, roots: Roots = DEFAULT_ROOTS,
         pad = span * (1 + STYLE["doping_pad"])
         ax.set_xlim(-pad, pad)
         ax.set_xlabel("change on the finer mesh (mV)")
+        ax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(STYLE["dshift_mesh_ticks"]))
         ax.grid(True, axis="x")
         return fig
 

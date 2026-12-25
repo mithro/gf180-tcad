@@ -1176,6 +1176,13 @@ def _depletion_mesh(fig, cell):
     assert ax.get_ylim()[0] > ax.get_ylim()[1]
     d.vline("zero", 0.0, ax, color=pal["text"], ls="-")
     assert ax.get_xlabel() == "change on the finer mesh (mV)"
+    # the x tick labels do not run into each other
+    fig.canvas.draw()
+    ticks = sorted((t.get_window_extent() for t in ax.get_xticklabels() if t.get_text()),
+                   key=lambda b: b.x0)  # fmt: skip
+    assert all(a.x1 <= b.x0 for a, b in itertools.pairwise(ticks)), [
+        t.get_text() for t in ax.get_xticklabels()
+    ]
     assert len(ax.texts) == len(rows)
     fig.canvas.draw()
     box = ax.get_window_extent()
