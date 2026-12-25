@@ -70,6 +70,8 @@ FIGURES = [
     "depletion-mesh-cgg",
     "depletion-mesh-pfet",
     "depletion-mesh-cgg-pfet",
+    "depletion-mesh-nfet07",
+    "depletion-mesh-cgg-nfet07",
     "sd-profile",
     "mesh-grading",
     "meshconv-1d",
@@ -1132,6 +1134,11 @@ def check_depletion_mesh(fig):
     _depletion_mesh(fig, ("nfet_05v0", "w10p0_l0p60"))
 
 
+def check_depletion_mesh_nfet07(fig):
+    """The finer-mesh bars of the nfet W10/L0.7 cell (_depletion_mesh)."""
+    _depletion_mesh(fig, ("nfet_05v0", "w10p0_l0p70"))
+
+
 def check_depletion_mesh_pfet(fig):
     """The finer-mesh bars of the pfet W10/L0.7 cell (_depletion_mesh)."""
     _depletion_mesh(fig, ("pfet_05v0", "w10p0_l0p70"))
@@ -1205,6 +1212,11 @@ _FINER_ROWS = [("nobias", "unchanged cell", "text"),
 def check_depletion_mesh_cgg(fig):
     """The finer-mesh Cgg differences of the nfet W10/L0.6 cell (_depletion_mesh_cgg)."""
     _depletion_mesh_cgg(fig, ("nfet_05v0", "w10p0_l0p60"))
+
+
+def check_depletion_mesh_cgg_nfet07(fig):
+    """The finer-mesh Cgg differences of the nfet W10/L0.7 cell (_depletion_mesh_cgg)."""
+    _depletion_mesh_cgg(fig, ("nfet_05v0", "w10p0_l0p70"))
 
 
 def check_depletion_mesh_cgg_pfet(fig):
@@ -2148,6 +2160,11 @@ CHECKS = {
     "depletion-mesh-cgg": (lf.depletion_mesh_cgg_figure, check_depletion_mesh_cgg),
     "depletion-mesh-pfet": (lf.depletion_mesh_pfet_figure, check_depletion_mesh_pfet),
     "depletion-mesh-cgg-pfet": (lf.depletion_mesh_cgg_pfet_figure, check_depletion_mesh_cgg_pfet),
+    "depletion-mesh-nfet07": (lf.depletion_mesh_nfet07_figure, check_depletion_mesh_nfet07),
+    "depletion-mesh-cgg-nfet07": (
+        lf.depletion_mesh_cgg_nfet07_figure,
+        check_depletion_mesh_cgg_nfet07,
+    ),
     "sd-profile": (lf.sd_profile_figure, check_sd_profile),
     "mesh-grading": (lf.mesh_grading_figure, check_mesh_grading),
     "meshconv-1d": (lf.meshconv_1d_figure, check_meshconv_1d),

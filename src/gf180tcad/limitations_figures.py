@@ -154,8 +154,10 @@ STYLE = {
     # The digits of the largest change of a move on the finer mesh: two, so the bound the page
     # states is not rounded below the largest change.
     "dshift_finer_digits": 2,
-    # The most x ticks of the finer-mesh bar figures, so their labels do not run together.
+    # The most x ticks of the finer-mesh bar figures, so their labels do not run together, and
+    # the steps they may take (MaxNLocator's), so they fall on round values.
     "dshift_mesh_ticks": 5,
+    "dshift_mesh_steps": (1, 2, 2.5, 5, 10),
     # The floor (%) of the finer-mesh Cgg difference's log axis: below the least value of every
     # curve whose difference keeps its sign. A curve whose difference changes sign passes
     # through zero there, and drops below the floor.
@@ -2216,6 +2218,18 @@ def _dshift_substitutions(roots: Roots) -> dict[str, str]:
         out[f"lim_dshift_nfet07_doping_{key}_move_mv"] = (
             f"{(v['u_dep_v'] - ndep['nobias']) * mv:+.{digits}f}"
         )
+    # its finer-mesh check, as the other two cells'
+    nchanges = _finer_changes(nrec)
+    out["lim_dshift_nfet07_finer_max_mv"] = (
+        f"{max(abs(d) for d in nchanges.values()) * mv:.{STYLE['dshift_finer_digits']}f}"
+    )
+    out["lim_dshift_nfet07_finer_nobias_mv"] = (
+        f"{(nrec['nobias' + FINER_SUFFIX]['u_dep_v'] - nrec['nobias']['u_dep_v']) * mv:+.{digits}f}"
+    )
+    nrel = [max(_finer_rel(nrec, name)) for name in ("nobias", *DSHIFT_FINER.values())]
+    out["lim_dshift_nfet07_finer_c_pct"] = (
+        f"{max(nrel) * UNITS['percent']:.{STYLE['dshift_pct_digits']}f}"
+    )
     out["lim_dshift_nfet07_doping_bare_move_mv"] = (
         f"{(ndep['bare'] - ndep['nobias']) * mv:+.{digits}f}"
     )
@@ -2388,7 +2402,11 @@ def depletion_mesh_figure(palette: str, roots: Roots = DEFAULT_ROOTS,
         pad = span * (1 + STYLE["doping_pad"])
         ax.set_xlim(-pad, pad)
         ax.set_xlabel("change on the finer mesh (mV)")
-        ax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(STYLE["dshift_mesh_ticks"]))
+        ax.xaxis.set_major_locator(
+            matplotlib.ticker.MaxNLocator(
+                STYLE["dshift_mesh_ticks"], steps=STYLE["dshift_mesh_steps"]
+            )
+        )
         ax.grid(True, axis="x")
         return fig
 
@@ -2438,6 +2456,16 @@ def depletion_mesh_pfet_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
 def depletion_mesh_cgg_pfet_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
     """:func:`depletion_mesh_cgg_figure` of the pfet cell, :data:`DSHIFT_PFET_CELL`."""
     return depletion_mesh_cgg_figure(palette, roots, DSHIFT_PFET_CELL)
+
+
+def depletion_mesh_nfet07_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
+    """:func:`depletion_mesh_figure` of the second nfet cell, :data:`DSHIFT_NFET07_CELL`."""
+    return depletion_mesh_figure(palette, roots, DSHIFT_NFET07_CELL)
+
+
+def depletion_mesh_cgg_nfet07_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
+    """:func:`depletion_mesh_cgg_figure` of the second nfet cell, :data:`DSHIFT_NFET07_CELL`."""
+    return depletion_mesh_cgg_figure(palette, roots, DSHIFT_NFET07_CELL)
 
 
 def depletion_reach_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
@@ -3745,6 +3773,8 @@ FIGURES: dict[str, Callable[[str, Roots], bytes]] = {
     "depletion-mesh-cgg": _svg_of(depletion_mesh_cgg_figure),
     "depletion-mesh-pfet": _svg_of(depletion_mesh_pfet_figure),
     "depletion-mesh-cgg-pfet": _svg_of(depletion_mesh_cgg_pfet_figure),
+    "depletion-mesh-nfet07": _svg_of(depletion_mesh_nfet07_figure),
+    "depletion-mesh-cgg-nfet07": _svg_of(depletion_mesh_cgg_nfet07_figure),
     "sd-profile": _svg_of(sd_profile_figure),
     "mesh-grading": _svg_of(mesh_grading_figure),
     "meshconv-1d": _svg_of(meshconv_1d_figure),

@@ -79,6 +79,14 @@ CELL_VARIANTS = {
         "depth-deep",
         "reach-half",
         "reach-double",
+        "nobias@finer",
+        "peak-half@finer",
+        "peak-double@finer",
+        "depth-shallow@finer",
+        "depth-deep@finer",
+        "reach-half@finer",
+        "reach-double@finer",
+        "nosd+nobias@finer",
     ],
 }
 
@@ -531,6 +539,18 @@ def test_page_numbers_are_the_records():
         want[f"lim_dshift_nfet07_doping_{key}_move_mv"] = (
             f"{ndep[name] - ndep['nobias']:+.{digits}f}"
         )
+    nfiner = {"peak_half": "peak-half", "peak_double": "peak-double",
+              "depth_shallow": "depth-shallow", "depth_deep": "depth-deep",
+              "reach_half": "reach-half", "reach_double": "reach-double", "bare": "nosd+nobias"}  # fmt: skip
+    nchange = [(ndep[n + "@finer"] - ndep["nobias@finer"]) - (ndep[n] - ndep["nobias"])
+               for n in nfiner.values()]  # fmt: skip
+    want["lim_dshift_nfet07_finer_max_mv"] = f"{max(abs(d) for d in nchange):.2f}"
+    want["lim_dshift_nfet07_finer_nobias_mv"] = (
+        f"{ndep['nobias@finer'] - ndep['nobias']:+.{digits}f}"
+    )
+    nrel = max(abs(a / b - 1) for n in ("nobias", *nfiner.values())
+               for a, b in zip(nrec[n]["cgg_total_ff"], nrec[n + "@finer"]["cgg_total_ff"]))  # fmt: skip
+    want["lim_dshift_nfet07_finer_c_pct"] = f"{nrel * 100:.2f}"
     want["lim_dshift_nfet07_doping_bare_move_mv"] = (
         f"{ndep['nosd+nobias'] - ndep['nobias']:+.{digits}f}"
     )
@@ -601,7 +621,8 @@ def test_doping_changes_say_what_the_page_says():
 
 
 @pytest.mark.parametrize(("device", "gid"), [("nfet_05v0", "w10p0_l0p60"),
-                                             ("pfet_05v0", "w10p0_l0p70")])  # fmt: skip
+                                             ("pfet_05v0", "w10p0_l0p70"),
+                                             ("nfet_05v0", "w10p0_l0p70")])  # fmt: skip
 def test_finer_mesh_holds_for_the_changed_profiles(device, gid):
     """The page's reading of the finer runs: on the next finer level of the mesh-convergence
     study every C-V curve of the cell (the reference and each changed profile) changes by less
