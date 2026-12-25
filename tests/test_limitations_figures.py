@@ -68,6 +68,8 @@ FIGURES = [
     "depletion-doping-pfet",
     "depletion-doping-nfet07",
     "depletion-mesh-cgg",
+    "depletion-mesh-pfet",
+    "depletion-mesh-cgg-pfet",
     "sd-profile",
     "mesh-grading",
     "meshconv-1d",
@@ -1126,6 +1128,16 @@ def check_depletion_doping_pfet(fig):
 
 
 def check_depletion_mesh(fig):
+    """The finer-mesh bars of the nfet W10/L0.6 cell (_depletion_mesh)."""
+    _depletion_mesh(fig, ("nfet_05v0", "w10p0_l0p60"))
+
+
+def check_depletion_mesh_pfet(fig):
+    """The finer-mesh bars of the pfet W10/L0.7 cell (_depletion_mesh)."""
+    _depletion_mesh(fig, ("pfet_05v0", "w10p0_l0p70"))
+
+
+def _depletion_mesh(fig, cell):
     """On top, the unchanged cell's own depletion crossing; then one bar per changed profile, in
     the doping figure's order with the source/drain removed last, of how far its move of the
     crossing changes; each the finer mesh level less the selected one, read here from the
@@ -1133,7 +1145,7 @@ def check_depletion_mesh(fig):
     colour; each value written at its bar's end, inside the plot; a zero line."""
     d = Drawn(fig)
     (ax,) = fig.axes
-    rec = lf.depletion_shift()["variants"]
+    rec = lf.depletion_shift(cell=cell)["variants"]
     rows = _FINER_ROWS
     bars = [b for b in ax.patches if b.get_gid() is not None]
     assert [b.get_gid() for b in bars] == [label for _n, label, _c in rows]
@@ -1164,6 +1176,13 @@ def check_depletion_mesh(fig):
     assert ax.get_ylim()[0] > ax.get_ylim()[1]
     d.vline("zero", 0.0, ax, color=pal["text"], ls="-")
     assert ax.get_xlabel() == "change on the finer mesh (mV)"
+    # the x tick labels do not run into each other
+    fig.canvas.draw()
+    ticks = sorted((t.get_window_extent() for t in ax.get_xticklabels() if t.get_text()),
+                   key=lambda b: b.x0)  # fmt: skip
+    assert all(a.x1 <= b.x0 for a, b in itertools.pairwise(ticks)), [
+        t.get_text() for t in ax.get_xticklabels()
+    ]
     assert len(ax.texts) == len(rows)
     fig.canvas.draw()
     box = ax.get_window_extent()
@@ -1184,14 +1203,24 @@ _FINER_ROWS = [("nobias", "unchanged cell", "text"),
 
 
 def check_depletion_mesh_cgg(fig):
+    """The finer-mesh Cgg differences of the nfet W10/L0.6 cell (_depletion_mesh_cgg)."""
+    _depletion_mesh_cgg(fig, ("nfet_05v0", "w10p0_l0p60"))
+
+
+def check_depletion_mesh_cgg_pfet(fig):
+    """The finer-mesh Cgg differences of the pfet W10/L0.7 cell (_depletion_mesh_cgg)."""
+    _depletion_mesh_cgg(fig, ("pfet_05v0", "w10p0_l0p70"))
+
+
+def _depletion_mesh_cgg(fig, cell):
     """One line per finer run, |C_selected / C_finer - 1| (%) against u = polarity × Vg on a log
     axis, read here from the record; coloured as its bar, dashed for a factor below 1, the
     unchanged cell drawn last; the study's 1 % criterion as a dashed line, above every curve; a
     legend of the runs in the bar figure's order."""
     d = Drawn(fig)
     (ax,) = fig.axes
-    rec = lf.depletion_shift()["variants"]
-    pol = DEVICES["nfet_05v0"].polarity
+    rec = lf.depletion_shift(cell=cell)["variants"]
+    pol = DEVICES[cell[0]].polarity
     pal = _palette(d("rel peak-half", ax), "highlight")
     top = 0.0
     for name, label, colour in _FINER_ROWS:
@@ -2117,6 +2146,8 @@ CHECKS = {
     "depletion-doping-pfet": (lf.depletion_doping_pfet_figure, check_depletion_doping_pfet),
     "depletion-doping-nfet07": (lf.depletion_doping_nfet07_figure, check_depletion_doping_nfet07),
     "depletion-mesh-cgg": (lf.depletion_mesh_cgg_figure, check_depletion_mesh_cgg),
+    "depletion-mesh-pfet": (lf.depletion_mesh_pfet_figure, check_depletion_mesh_pfet),
+    "depletion-mesh-cgg-pfet": (lf.depletion_mesh_cgg_pfet_figure, check_depletion_mesh_cgg_pfet),
     "sd-profile": (lf.sd_profile_figure, check_sd_profile),
     "mesh-grading": (lf.mesh_grading_figure, check_mesh_grading),
     "meshconv-1d": (lf.meshconv_1d_figure, check_meshconv_1d),

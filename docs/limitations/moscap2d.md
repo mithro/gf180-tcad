@@ -1246,8 +1246,45 @@ The depth changes, by the smaller factors 0.75 and 1.25, move it by
 {{ lim_dshift_pfet_doping_depth_deep_move_mv }} mV. Removing the source and drain moves it by
 {{ lim_dshift_pfet_doping_bare_move_mv }} mV.
 
-These pfet runs use the pfet's selected mesh. No run on a finer mesh checks the pfet changes; the
-finer-mesh check above covers the nfet W10/L0.6 cell only.
+These pfet runs use the pfet's selected mesh. Each ran again on the next finer level of the
+mesh-convergence study, as the nfet W10/L0.6 cell's did. {numref}`fig-moscap2d-dmesh-pfet`
+shows each change, finer less selected. The unchanged cell's own crossing moves by
+{{ lim_dshift_pfet_finer_nobias_mv }} mV. Each move changes by at most
+{{ lim_dshift_pfet_finer_max_mv }} mV.
+
+```{figure} /_generated/limitations/depletion-mesh-pfet-light.svg
+:name: fig-moscap2d-dmesh-pfet
+:figclass: only-light
+:alt: Eight horizontal bars around a zero line, each under one millivolt. A bar to the right for the unchanged cell's crossing, bars to the left for peak ×2, junction depth ×1.25, half the reach and no source and drain, and hairline bars, shown by their values, for the other changes.
+
+Each run's change on the next finer level of the mesh-convergence study, the finer value less the selected one. Top: the unchanged {term}`pfet_05v0` W10/L0.7 cell's depletion crossing. Below: each change's move of the crossing from it. Coloured as in {numref}`fig-moscap2d-ddoping`.
+```
+
+```{figure} /_generated/limitations/depletion-mesh-pfet-dark.svg
+:figclass: only-dark
+:alt: Eight horizontal bars around a zero line, each under one millivolt. A bar to the right for the unchanged cell's crossing, bars to the left for peak ×2, junction depth ×1.25, half the reach and no source and drain, and hairline bars, shown by their values, for the other changes.
+
+Each run's change on the next finer level of the mesh-convergence study, the finer value less the selected one. Top: the unchanged {term}`pfet_05v0` W10/L0.7 cell's depletion crossing. Below: each change's move of the crossing from it. Coloured as in {numref}`fig-moscap2d-ddoping`.
+```
+
+{numref}`fig-moscap2d-dmesh-cgg-pfet` shows the pfet cell's Cgg difference between the two
+meshes at each gate bias. It is at most {{ lim_dshift_pfet_finer_c_pct }} %, under the study's
+criterion of {{ lim_dshift_finer_criterion_pct }} %.
+
+```{figure} /_generated/limitations/depletion-mesh-cgg-pfet-light.svg
+:name: fig-moscap2d-dmesh-cgg-pfet
+:figclass: only-light
+:alt: Eight curves on a log axis of the capacitance difference between the two meshes against u, polarity times gate bias, all below 0.11 percent, under a dashed line at the 1 percent criterion. Every curve but the one for twice the reach dips sharply between u = +0.65 V and +1.05 V, where its difference changes sign. The curve for twice the reach stays above 0.045 percent.
+
+|C_selected / C_finer − 1| of the {term}`pfet_05v0` W10/L0.7 cell against u, one curve per run, coloured as its bar in {numref}`fig-moscap2d-dmesh-pfet`. C_selected and C_finer are Cgg (fF) on the selected and the finer mesh. Dashed curves: factors below 1. Dashed line: the mesh-convergence study's criterion.
+```
+
+```{figure} /_generated/limitations/depletion-mesh-cgg-pfet-dark.svg
+:figclass: only-dark
+:alt: Eight curves on a log axis of the capacitance difference between the two meshes against u, polarity times gate bias, all below 0.11 percent, under a dashed line at the 1 percent criterion. Every curve but the one for twice the reach dips sharply between u = +0.65 V and +1.05 V, where its difference changes sign. The curve for twice the reach stays above 0.045 percent.
+
+|C_selected / C_finer − 1| of the {term}`pfet_05v0` W10/L0.7 cell against u, one curve per run, coloured as its bar in {numref}`fig-moscap2d-dmesh-pfet`. C_selected and C_finer are Cgg (fF) on the selected and the finer mesh. Dashed curves: factors below 1. Dashed line: the mesh-convergence study's criterion.
+```
 
 The {term}`nfet_05v0` W10/L0.7 cell has a gate 0.1 µm longer than the W10/L0.6 cell's. It is a
 {{ lim_v2d_nfet_w10p0_l0p70_dv_dep_verdict }} cell on its depletion crossing.
