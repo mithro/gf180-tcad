@@ -1192,6 +1192,12 @@ def _depletion_mesh(fig, cell):
     assert all(a.x1 <= b.x0 for a, b in itertools.pairwise(ticks)), [
         t.get_text() for t in ax.get_xticklabels()
     ]
+    # and fall on round steps: the spacing is 1, 2, 2.5 or 5 times a power of ten
+    lo, hi = ax.get_xlim()
+    shown = [t for t in ax.get_xticks() if lo <= t <= hi]
+    step = shown[1] - shown[0]
+    mantissa = step / 10 ** math.floor(math.log10(step))
+    assert any(math.isclose(mantissa, m) for m in (1, 2, 2.5, 5)), shown
     assert len(ax.texts) == len(rows)
     fig.canvas.draw()
     box = ax.get_window_extent()
