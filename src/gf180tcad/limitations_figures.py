@@ -155,6 +155,9 @@ STYLE = {
     # The digits of the largest change of a move on the finer mesh: two, so the bound the page
     # states is not rounded below the largest change.
     "dshift_finer_digits": 2,
+    # The decimals a bound is rounded to before it is rounded up, so float noise (0.30000000000000004)
+    # does not lift it a step.
+    "bound_noise_digits": 9,
     # The most x ticks of the finer-mesh bar figures, so their labels do not run together, and
     # the steps they may take (MaxNLocator's), so they fall on round values.
     "dshift_mesh_ticks": 5,
@@ -2046,7 +2049,8 @@ def _at_most(x: float, digits: int) -> str:
     """``x`` rounded up to ``digits`` decimals, so a bound stated as "at most" this is never
     below the value it bounds."""
     step = decimal.Decimal(1).scaleb(-digits)
-    return str(decimal.Decimal(repr(x)).quantize(step, rounding=decimal.ROUND_CEILING))
+    clean = round(x, STYLE["bound_noise_digits"])
+    return str(decimal.Decimal(repr(clean)).quantize(step, rounding=decimal.ROUND_CEILING))
 
 
 def _finer_rel(rec: dict, name: str) -> list[float]:

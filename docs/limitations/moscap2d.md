@@ -1126,14 +1126,14 @@ changes by at most {{ lim_dshift_finer_max_mv }} mV.
 ```{figure} /_generated/limitations/depletion-mesh-light.svg
 :name: fig-moscap2d-dmesh
 :figclass: only-light
-:alt: Eight horizontal bars around a zero line, each under one millivolt. One bar points right, for the unchanged cell's crossing. Short bars show the peak and depth changes. Bars to the left show the reach changes and no source and drain.
+:alt: Eight horizontal bars around a zero line, each under one millivolt. Bars to the right show the unchanged cell's crossing, peak ×0.5, junction depth ×0.75 and junction depth ×1.25. Bars to the left show peak ×2, half the reach, twice the reach and no source and drain. Hairline bars are shown by their values.
 
 Each run's change on the next finer level of the mesh-convergence study, the finer value less the selected one. Top: the unchanged {term}`nfet_05v0` W10/L0.6 cell's depletion crossing. Below: each change's move of the crossing from it. Coloured as in {numref}`fig-moscap2d-ddoping`.
 ```
 
 ```{figure} /_generated/limitations/depletion-mesh-dark.svg
 :figclass: only-dark
-:alt: Eight horizontal bars around a zero line, each under one millivolt. One bar points right, for the unchanged cell's crossing. Short bars show the peak and depth changes. Bars to the left show the reach changes and no source and drain.
+:alt: Eight horizontal bars around a zero line, each under one millivolt. Bars to the right show the unchanged cell's crossing, peak ×0.5, junction depth ×0.75 and junction depth ×1.25. Bars to the left show peak ×2, half the reach, twice the reach and no source and drain. Hairline bars are shown by their values.
 
 Each run's change on the next finer level of the mesh-convergence study, the finer value less the selected one. Top: the unchanged {term}`nfet_05v0` W10/L0.6 cell's depletion crossing. Below: each change's move of the crossing from it. Coloured as in {numref}`fig-moscap2d-ddoping`.
 ```
@@ -1255,14 +1255,14 @@ shows each change, finer less selected. The unchanged cell's own crossing moves 
 ```{figure} /_generated/limitations/depletion-mesh-pfet-light.svg
 :name: fig-moscap2d-dmesh-pfet
 :figclass: only-light
-:alt: Eight horizontal bars around a zero line, each under one millivolt. One bar points right, for the unchanged cell's crossing. Bars to the left show peak ×2, junction depth ×1.25, half the reach and no source and drain. Hairline bars, shown by their values, mark the other changes.
+:alt: Eight horizontal bars around a zero line, each under one millivolt. Bars to the right show the unchanged cell's crossing, peak ×0.5, junction depth ×0.75 and twice the reach. Bars to the left show peak ×2, junction depth ×1.25, half the reach and no source and drain. Hairline bars are shown by their values.
 
 Each run's change on the next finer level of the mesh-convergence study, the finer value less the selected one. Top: the unchanged {term}`pfet_05v0` W10/L0.7 cell's depletion crossing. Below: each change's move of the crossing from it. Coloured as in {numref}`fig-moscap2d-ddoping`.
 ```
 
 ```{figure} /_generated/limitations/depletion-mesh-pfet-dark.svg
 :figclass: only-dark
-:alt: Eight horizontal bars around a zero line, each under one millivolt. One bar points right, for the unchanged cell's crossing. Bars to the left show peak ×2, junction depth ×1.25, half the reach and no source and drain. Hairline bars, shown by their values, mark the other changes.
+:alt: Eight horizontal bars around a zero line, each under one millivolt. Bars to the right show the unchanged cell's crossing, peak ×0.5, junction depth ×0.75 and twice the reach. Bars to the left show peak ×2, junction depth ×1.25, half the reach and no source and drain. Hairline bars are shown by their values.
 
 Each run's change on the next finer level of the mesh-convergence study, the finer value less the selected one. Top: the unchanged {term}`pfet_05v0` W10/L0.7 cell's depletion crossing. Below: each change's move of the crossing from it. Coloured as in {numref}`fig-moscap2d-ddoping`.
 ```
@@ -1382,14 +1382,14 @@ each change, finer less selected. The unchanged cell's own crossing moves by
 ```{figure} /_generated/limitations/depletion-mesh-nfet07-light.svg
 :name: fig-moscap2d-dmesh-nfet07
 :figclass: only-light
-:alt: Eight horizontal bars around a zero line, each under one millivolt. Bars to the right show the unchanged cell's crossing, half and twice the reach, and no source and drain. Twice the reach has the longest bar. Short or hairline bars to the left, shown by their values, mark the peak and depth changes.
+:alt: Eight horizontal bars around a zero line, each under one millivolt. Bars to the right show the unchanged cell's crossing, half the reach, twice the reach and no source and drain. Bars to the left show peak ×0.5, peak ×2, junction depth ×0.75 and junction depth ×1.25. Hairline bars are shown by their values.
 
 Each run's change on the next finer level of the mesh-convergence study, the finer value less the selected one. Top: the unchanged {term}`nfet_05v0` W10/L0.7 cell's depletion crossing. Below: each change's move of the crossing from it. Coloured as in {numref}`fig-moscap2d-ddoping`.
 ```
 
 ```{figure} /_generated/limitations/depletion-mesh-nfet07-dark.svg
 :figclass: only-dark
-:alt: Eight horizontal bars around a zero line, each under one millivolt. Bars to the right show the unchanged cell's crossing, half and twice the reach, and no source and drain. Twice the reach has the longest bar. Short or hairline bars to the left, shown by their values, mark the peak and depth changes.
+:alt: Eight horizontal bars around a zero line, each under one millivolt. Bars to the right show the unchanged cell's crossing, half the reach, twice the reach and no source and drain. Bars to the left show peak ×0.5, peak ×2, junction depth ×0.75 and junction depth ×1.25. Hairline bars are shown by their values.
 
 Each run's change on the next finer level of the mesh-convergence study, the finer value less the selected one. Top: the unchanged {term}`nfet_05v0` W10/L0.7 cell's depletion crossing. Below: each change's move of the crossing from it. Coloured as in {numref}`fig-moscap2d-ddoping`.
 ```
