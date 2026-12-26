@@ -79,6 +79,14 @@ CELL_VARIANTS = {
         "depth-deep",
         "reach-half",
         "reach-double",
+        "nobias@finer",
+        "peak-half@finer",
+        "peak-double@finer",
+        "depth-shallow@finer",
+        "depth-deep@finer",
+        "reach-half@finer",
+        "reach-double@finer",
+        "nosd+nobias@finer",
     ],
 }
 
@@ -423,6 +431,11 @@ def test_page_keys_name_the_right_variants():
     }  # fmt: skip
 
 
+def _ceil2(x: float) -> str:
+    """``x`` rounded up to two decimals: an "at most" bound is never below what it bounds."""
+    return f"{math.ceil(round(x * 100, 9)) / 100:.2f}"
+
+
 def test_page_numbers_are_the_records():
     """Every depletion-shift substitution is the record's value as printed: each variant's
     shifts (mV) and least Cgg (fF), the differences of crossings, SPICE's least Cgg, the fitted
@@ -466,12 +479,12 @@ def test_page_numbers_are_the_records():
              "reach_half": "reach-half", "reach_double": "reach-double", "bare": "nosd+nobias"}  # fmt: skip
     change = {k: (dep[n + "@finer"] - dep["nobias@finer"]) - (dep[n] - dep["nobias"])
               for k, n in finer.items()}  # fmt: skip
-    want["lim_dshift_finer_max_mv"] = f"{max(abs(d) for d in change.values()):.2f}"
+    want["lim_dshift_finer_max_mv"] = _ceil2(max(abs(d) for d in change.values()))
     want["lim_dshift_finer_nobias_mv"] = f"{dep['nobias@finer'] - dep['nobias']:+.{digits}f}"
     # measured as the mesh-convergence study does: a level against the next finer one
     rel = max(abs(a / b - 1) for n in ("nobias", *finer.values())
               for a, b in zip(rec[n]["cgg_total_ff"], rec[n + "@finer"]["cgg_total_ff"]))  # fmt: skip
-    want["lim_dshift_finer_c_pct"] = f"{rel * 100:.2f}"
+    want["lim_dshift_finer_c_pct"] = _ceil2(rel * 100)
     want["lim_dshift_finer_criterion_pct"] = "1"
     target = calcv.load_target(device, geometry_of(device, gid))
     want["lim_dshift_spice_c_min"] = f"{min(target.tt.cgg_ff):.{c_digits}f}"
@@ -499,11 +512,11 @@ def test_page_numbers_are_the_records():
               "reach_half": "reach-half", "reach_double": "reach-double", "bare": "nosd+nobias"}  # fmt: skip
     pchange = [(pdep[n + "@finer"] - pdep["nobias@finer"]) - (pdep[n] - pdep["nobias"])
                for n in pfiner.values()]  # fmt: skip
-    want["lim_dshift_pfet_finer_max_mv"] = f"{max(abs(d) for d in pchange):.2f}"
+    want["lim_dshift_pfet_finer_max_mv"] = _ceil2(max(abs(d) for d in pchange))
     want["lim_dshift_pfet_finer_nobias_mv"] = f"{pdep['nobias@finer'] - pdep['nobias']:+.{digits}f}"
     prel = max(abs(a / b - 1) for n in ("nobias", *pfiner.values())
                for a, b in zip(prec[n]["cgg_total_ff"], prec[n + "@finer"]["cgg_total_ff"]))  # fmt: skip
-    want["lim_dshift_pfet_finer_c_pct"] = f"{prel * 100:.2f}"
+    want["lim_dshift_pfet_finer_c_pct"] = _ceil2(prel * 100)
     want["lim_dshift_pfet_doping_bare_move_mv"] = (
         f"{pdep['nosd+nobias'] - pdep['nobias']:+.{digits}f}"
     )
@@ -531,6 +544,18 @@ def test_page_numbers_are_the_records():
         want[f"lim_dshift_nfet07_doping_{key}_move_mv"] = (
             f"{ndep[name] - ndep['nobias']:+.{digits}f}"
         )
+    nfiner = {"peak_half": "peak-half", "peak_double": "peak-double",
+              "depth_shallow": "depth-shallow", "depth_deep": "depth-deep",
+              "reach_half": "reach-half", "reach_double": "reach-double", "bare": "nosd+nobias"}  # fmt: skip
+    nchange = [(ndep[n + "@finer"] - ndep["nobias@finer"]) - (ndep[n] - ndep["nobias"])
+               for n in nfiner.values()]  # fmt: skip
+    want["lim_dshift_nfet07_finer_max_mv"] = _ceil2(max(abs(d) for d in nchange))
+    want["lim_dshift_nfet07_finer_nobias_mv"] = (
+        f"{ndep['nobias@finer'] - ndep['nobias']:+.{digits}f}"
+    )
+    nrel = max(abs(a / b - 1) for n in ("nobias", *nfiner.values())
+               for a, b in zip(nrec[n]["cgg_total_ff"], nrec[n + "@finer"]["cgg_total_ff"]))  # fmt: skip
+    want["lim_dshift_nfet07_finer_c_pct"] = _ceil2(nrel * 100)
     want["lim_dshift_nfet07_doping_bare_move_mv"] = (
         f"{ndep['nosd+nobias'] - ndep['nobias']:+.{digits}f}"
     )
@@ -600,8 +625,77 @@ def test_doping_changes_say_what_the_page_says():
     assert 0 < dip["reach-double"] < dip["nobias"]
 
 
+@pytest.mark.parametrize(("figure", "device", "gid"), [
+    ("depletion-mesh-cgg", "nfet_05v0", "w10p0_l0p60"),
+    ("depletion-mesh-cgg-pfet", "pfet_05v0", "w10p0_l0p70"),
+    ("depletion-mesh-cgg-nfet07", "nfet_05v0", "w10p0_l0p70")])  # fmt: skip
+def test_finer_mesh_alt_text_numbers_hold(figure, device, gid):
+    """The finer-mesh Cgg figures' alt texts state a bound on every curve ("All are below X
+    percent") and, where given, a floor on the twice-the-reach curve ("stays above Y
+    percent"); both hold on the record, |C_selected / C_finer - 1| in percent."""
+    import re
+
+    page = (REPO_ROOT / "docs/limitations/moscap2d.md").read_text("utf-8")
+    block = page[page.index(f"/_generated/limitations/{figure}-light.svg") :]
+    alt = block[block.index(":alt: ") :].split("\n", 1)[0]
+    rec = _record(device, gid)["variants"]
+
+    def rel(name):
+        return [abs(a / b - 1) * 100 for a, b in zip(rec[name]["cgg_total_ff"],
+                                                     rec[name + "@finer"]["cgg_total_ff"])]  # fmt: skip
+
+    names = ["nobias", "peak-half", "peak-double", "depth-shallow", "depth-deep", "reach-half",
+             "reach-double", "nosd+nobias"]  # fmt: skip
+    below = float(re.search(r"All are below ([0-9.]+) percent", alt).group(1))
+    assert max(max(rel(n)) for n in names) < below, alt
+    above = re.search(r"twice the reach stays above ([0-9.]+) percent", alt)
+    if above:
+        assert min(rel("reach-double")) > float(above.group(1)), alt
+
+
+@pytest.mark.parametrize(("figure", "device", "gid"), [
+    ("depletion-mesh", "nfet_05v0", "w10p0_l0p60"),
+    ("depletion-mesh-pfet", "pfet_05v0", "w10p0_l0p70"),
+    ("depletion-mesh-nfet07", "nfet_05v0", "w10p0_l0p70")])  # fmt: skip
+def test_finer_mesh_bar_alt_text_sides_hold(figure, device, gid):
+    """Each finer-mesh bar figure's alt text names which bars point right and which left; the
+    two lists hold every run exactly once, each on the side its change, finer less selected,
+    has on the record."""
+    import re
+
+    page = (REPO_ROOT / "docs/limitations/moscap2d.md").read_text("utf-8")
+    words = {"the unchanged cell's crossing": "nobias", "peak ×0.5": "peak-half",
+             "peak ×2": "peak-double", "junction depth ×0.75": "depth-shallow",
+             "junction depth ×1.25": "depth-deep", "half the reach": "reach-half",
+             "twice the reach": "reach-double", "no source and drain": "nosd+nobias"}  # fmt: skip
+
+    def listed(alt, side):
+        """The runs an alt text lists as its bars on ``side``, and nothing else in that list."""
+        text = re.search(rf"Bars to the {side} show (.+?)\.(?:\s|$)", alt).group(1)
+        found = {w for w in words if w in text}
+        rest = text
+        for w in found:
+            rest = rest.replace(w, "")
+        assert re.fullmatch(r"[ ,]*(?:and[ ,]*)*", rest.replace(", and", ",")), (side, text)
+        return {words[w] for w in found}
+
+    for pal in ("light", "dark"):
+        block = page[page.index(f"/_generated/limitations/{figure}-{pal}.svg") :]
+        alt = block[block.index(":alt: ") :].split("\n", 1)[0]
+        rec = _record(device, gid)["variants"]
+        own = rec["nobias@finer"]["u_dep_v"] - rec["nobias"]["u_dep_v"]
+        change = {n: (rec[n + "@finer"]["u_dep_v"] - rec["nobias@finer"]["u_dep_v"])
+                  - (rec[n]["u_dep_v"] - rec["nobias"]["u_dep_v"])
+                  for n in words.values() if n != "nobias"}  # fmt: skip
+        change["nobias"] = own
+        right, left = listed(alt, "right"), listed(alt, "left")
+        assert right | left == set(words.values()) and not right & left, alt
+        assert right == {n for n, d in change.items() if d > 0}, (pal, alt)
+
+
 @pytest.mark.parametrize(("device", "gid"), [("nfet_05v0", "w10p0_l0p60"),
-                                             ("pfet_05v0", "w10p0_l0p70")])  # fmt: skip
+                                             ("pfet_05v0", "w10p0_l0p70"),
+                                             ("nfet_05v0", "w10p0_l0p70")])  # fmt: skip
 def test_finer_mesh_holds_for_the_changed_profiles(device, gid):
     """The page's reading of the finer runs: on the next finer level of the mesh-convergence
     study every C-V curve of the cell (the reference and each changed profile) changes by less

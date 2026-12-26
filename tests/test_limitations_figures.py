@@ -70,6 +70,8 @@ FIGURES = [
     "depletion-mesh-cgg",
     "depletion-mesh-pfet",
     "depletion-mesh-cgg-pfet",
+    "depletion-mesh-nfet07",
+    "depletion-mesh-cgg-nfet07",
     "sd-profile",
     "mesh-grading",
     "meshconv-1d",
@@ -1132,6 +1134,11 @@ def check_depletion_mesh(fig):
     _depletion_mesh(fig, ("nfet_05v0", "w10p0_l0p60"))
 
 
+def check_depletion_mesh_nfet07(fig):
+    """The finer-mesh bars of the nfet W10/L0.7 cell (_depletion_mesh)."""
+    _depletion_mesh(fig, ("nfet_05v0", "w10p0_l0p70"))
+
+
 def check_depletion_mesh_pfet(fig):
     """The finer-mesh bars of the pfet W10/L0.7 cell (_depletion_mesh)."""
     _depletion_mesh(fig, ("pfet_05v0", "w10p0_l0p70"))
@@ -1169,7 +1176,9 @@ def _depletion_mesh(fig, cell):
             pal[colour]
         )
         text = words[i]
-        assert text.get_text() == f"{change:+.1f} mV", (label, text.get_text())
+        # a change that rounds to zero is written unsigned; any other carries its sign
+        want = f"{abs(change):.1f} mV" if round(change, 1) == 0 else f"{change:+.1f} mV"
+        assert text.get_text() == want, (label, text.get_text())
         assert (text.get_position()[0] - change) * (1 if change >= 0 else -1) > 0, label
         assert matplotlib.colors.to_hex(text.get_color()) == matplotlib.colors.to_hex(pal["text"])
     assert [t.get_text() for t in ax.get_yticklabels()] == [label for _n, label, _c in rows]
@@ -1183,6 +1192,12 @@ def _depletion_mesh(fig, cell):
     assert all(a.x1 <= b.x0 for a, b in itertools.pairwise(ticks)), [
         t.get_text() for t in ax.get_xticklabels()
     ]
+    # and fall on round steps: the spacing is 1, 2, 2.5 or 5 times a power of ten
+    lo, hi = ax.get_xlim()
+    shown = [t for t in ax.get_xticks() if lo <= t <= hi]
+    step = shown[1] - shown[0]
+    mantissa = step / 10 ** math.floor(math.log10(step))
+    assert any(math.isclose(mantissa, m) for m in (1, 2, 2.5, 5)), shown
     assert len(ax.texts) == len(rows)
     fig.canvas.draw()
     box = ax.get_window_extent()
@@ -1205,6 +1220,11 @@ _FINER_ROWS = [("nobias", "unchanged cell", "text"),
 def check_depletion_mesh_cgg(fig):
     """The finer-mesh Cgg differences of the nfet W10/L0.6 cell (_depletion_mesh_cgg)."""
     _depletion_mesh_cgg(fig, ("nfet_05v0", "w10p0_l0p60"))
+
+
+def check_depletion_mesh_cgg_nfet07(fig):
+    """The finer-mesh Cgg differences of the nfet W10/L0.7 cell (_depletion_mesh_cgg)."""
+    _depletion_mesh_cgg(fig, ("nfet_05v0", "w10p0_l0p70"))
 
 
 def check_depletion_mesh_cgg_pfet(fig):
@@ -2148,6 +2168,11 @@ CHECKS = {
     "depletion-mesh-cgg": (lf.depletion_mesh_cgg_figure, check_depletion_mesh_cgg),
     "depletion-mesh-pfet": (lf.depletion_mesh_pfet_figure, check_depletion_mesh_pfet),
     "depletion-mesh-cgg-pfet": (lf.depletion_mesh_cgg_pfet_figure, check_depletion_mesh_cgg_pfet),
+    "depletion-mesh-nfet07": (lf.depletion_mesh_nfet07_figure, check_depletion_mesh_nfet07),
+    "depletion-mesh-cgg-nfet07": (
+        lf.depletion_mesh_cgg_nfet07_figure,
+        check_depletion_mesh_cgg_nfet07,
+    ),
     "sd-profile": (lf.sd_profile_figure, check_sd_profile),
     "mesh-grading": (lf.mesh_grading_figure, check_mesh_grading),
     "meshconv-1d": (lf.meshconv_1d_figure, check_meshconv_1d),

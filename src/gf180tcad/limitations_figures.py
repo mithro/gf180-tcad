@@ -18,6 +18,7 @@ its source), so a figure's data come only from the committed files (tested).
 
 from __future__ import annotations
 
+import decimal
 import json
 import math
 import re
@@ -154,12 +155,17 @@ STYLE = {
     # The digits of the largest change of a move on the finer mesh: two, so the bound the page
     # states is not rounded below the largest change.
     "dshift_finer_digits": 2,
-    # The most x ticks of the finer-mesh bar figures, so their labels do not run together.
+    # The decimals a bound is rounded to before it is rounded up, so float noise (0.30000000000000004)
+    # does not lift it a step.
+    "bound_noise_digits": 9,
+    # The most x ticks of the finer-mesh bar figures, so their labels do not run together, and
+    # the steps they may take (MaxNLocator's), so they fall on round values.
     "dshift_mesh_ticks": 5,
+    "dshift_mesh_steps": (1, 2, 2.5, 5, 10),
     # The floor (%) of the finer-mesh Cgg difference's log axis: below the least value of every
-    # curve whose difference keeps its sign. A curve whose difference changes sign passes
-    # through zero there, and drops below the floor.
-    "dshift_rel_floor_pct": 0.005,
+    # curve whose difference keeps its sign (the nfet W10/L0.7 peak x2 curve's least is 0.0007 %).
+    # A curve whose difference changes sign passes through zero there, and drops below the floor.
+    "dshift_rel_floor_pct": 0.0005,
     # Where the finer-mesh Cgg figure's legend's top centre sits: centred below the axes (axes
     # fraction), clear of the criterion line.
     "dshift_rel_legend_at": (0.5, -0.18),
@@ -2039,6 +2045,14 @@ def _finer_changes(rec: dict) -> dict:
     return {k: move(n, FINER_SUFFIX) - move(n) for k, n in DSHIFT_FINER.items()}
 
 
+def _at_most(x: float, digits: int) -> str:
+    """``x`` rounded up to ``digits`` decimals, so a bound stated as "at most" this is never
+    below the value it bounds."""
+    step = decimal.Decimal(1).scaleb(-digits)
+    clean = round(x, STYLE["bound_noise_digits"])
+    return str(decimal.Decimal(repr(clean)).quantize(step, rounding=decimal.ROUND_CEILING))
+
+
 def _finer_rel(rec: dict, name: str) -> list[float]:
     """The record variant ``name``'s relative Cgg difference at each gate bias between the
     selected mesh and the finer one, measured as the mesh-convergence study measures a level
@@ -2146,12 +2160,14 @@ def _dshift_substitutions(roots: Roots) -> dict[str, str]:
     # every finer run
     changes = _finer_changes(rec)
     fd = STYLE["dshift_finer_digits"]
-    out["lim_dshift_finer_max_mv"] = f"{max(abs(d) for d in changes.values()) * mv:.{fd}f}"
+    out["lim_dshift_finer_max_mv"] = _at_most(max(abs(d) for d in changes.values()) * mv, fd)
     out["lim_dshift_finer_nobias_mv"] = (
         f"{(rec['nobias' + FINER_SUFFIX]['u_dep_v'] - rec['nobias']['u_dep_v']) * mv:+.{digits}f}"
     )
     rel = [max(_finer_rel(rec, name)) for name in ("nobias", *DSHIFT_FINER.values())]
-    out["lim_dshift_finer_c_pct"] = f"{max(rel) * UNITS['percent']:.{STYLE['dshift_pct_digits']}f}"
+    out["lim_dshift_finer_c_pct"] = _at_most(
+        max(rel) * UNITS["percent"], STYLE["dshift_pct_digits"]
+    )
     out["lim_dshift_finer_criterion_pct"] = f"{meshconv.CRITERION * UNITS['percent']:g}"
     # the pfet cell
     prec = depletion_shift(roots, DSHIFT_PFET_CELL)["variants"]
@@ -2179,15 +2195,15 @@ def _dshift_substitutions(roots: Roots) -> dict[str, str]:
         )
     # the pfet cell's finer-mesh check, as the nfet W10/L0.6 cell's
     pchanges = _finer_changes(prec)
-    out["lim_dshift_pfet_finer_max_mv"] = (
-        f"{max(abs(d) for d in pchanges.values()) * mv:.{STYLE['dshift_finer_digits']}f}"
+    out["lim_dshift_pfet_finer_max_mv"] = _at_most(
+        max(abs(d) for d in pchanges.values()) * mv, STYLE["dshift_finer_digits"]
     )
     out["lim_dshift_pfet_finer_nobias_mv"] = (
         f"{(prec['nobias' + FINER_SUFFIX]['u_dep_v'] - prec['nobias']['u_dep_v']) * mv:+.{digits}f}"
     )
     prel = [max(_finer_rel(prec, name)) for name in ("nobias", *DSHIFT_FINER.values())]
-    out["lim_dshift_pfet_finer_c_pct"] = (
-        f"{max(prel) * UNITS['percent']:.{STYLE['dshift_pct_digits']}f}"
+    out["lim_dshift_pfet_finer_c_pct"] = _at_most(
+        max(prel) * UNITS["percent"], STYLE["dshift_pct_digits"]
     )
     out["lim_dshift_pfet_doping_bare_move_mv"] = (
         f"{(pdep['bare'] - pdep['nobias']) * mv:+.{digits}f}"
@@ -2216,6 +2232,18 @@ def _dshift_substitutions(roots: Roots) -> dict[str, str]:
         out[f"lim_dshift_nfet07_doping_{key}_move_mv"] = (
             f"{(v['u_dep_v'] - ndep['nobias']) * mv:+.{digits}f}"
         )
+    # its finer-mesh check, as the other two cells'
+    nchanges = _finer_changes(nrec)
+    out["lim_dshift_nfet07_finer_max_mv"] = _at_most(
+        max(abs(d) for d in nchanges.values()) * mv, STYLE["dshift_finer_digits"]
+    )
+    out["lim_dshift_nfet07_finer_nobias_mv"] = (
+        f"{(nrec['nobias' + FINER_SUFFIX]['u_dep_v'] - nrec['nobias']['u_dep_v']) * mv:+.{digits}f}"
+    )
+    nrel = [max(_finer_rel(nrec, name)) for name in ("nobias", *DSHIFT_FINER.values())]
+    out["lim_dshift_nfet07_finer_c_pct"] = _at_most(
+        max(nrel) * UNITS["percent"], STYLE["dshift_pct_digits"]
+    )
     out["lim_dshift_nfet07_doping_bare_move_mv"] = (
         f"{(ndep['bare'] - ndep['nobias']) * mv:+.{digits}f}"
     )
@@ -2380,7 +2408,10 @@ def depletion_mesh_figure(palette: str, roots: Roots = DEFAULT_ROOTS,
         for i, (label, d, colour) in enumerate(rows):
             ax.barh(i, d, color=pal[colour], gid=label)
             gap = span * STYLE["label_lift"] * (1 if d >= 0 else -1)
-            ax.text(d + gap, i, f"{d:+.{STYLE['dshift_digits']}f} mV", va="center",
+            # a change that rounds to zero is written unsigned: its sign is the bar's side
+            sign = "+" if round(d, STYLE["dshift_digits"]) else ""
+            ax.text(d + gap, i, f"{abs(d) if not sign else d:{sign}.{STYLE['dshift_digits']}f} mV",
+                    va="center",
                     ha="left" if d >= 0 else "right", color=pal["text"])  # fmt: skip
         ax.axvline(0, color=pal["text"], lw=ef.STYLE["edge_width"], gid="zero")
         ax.set_yticks(range(len(rows)), [label for label, _, _ in rows])
@@ -2388,7 +2419,11 @@ def depletion_mesh_figure(palette: str, roots: Roots = DEFAULT_ROOTS,
         pad = span * (1 + STYLE["doping_pad"])
         ax.set_xlim(-pad, pad)
         ax.set_xlabel("change on the finer mesh (mV)")
-        ax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(STYLE["dshift_mesh_ticks"]))
+        ax.xaxis.set_major_locator(
+            matplotlib.ticker.MaxNLocator(
+                STYLE["dshift_mesh_ticks"], steps=STYLE["dshift_mesh_steps"]
+            )
+        )
         ax.grid(True, axis="x")
         return fig
 
@@ -2438,6 +2473,16 @@ def depletion_mesh_pfet_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
 def depletion_mesh_cgg_pfet_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
     """:func:`depletion_mesh_cgg_figure` of the pfet cell, :data:`DSHIFT_PFET_CELL`."""
     return depletion_mesh_cgg_figure(palette, roots, DSHIFT_PFET_CELL)
+
+
+def depletion_mesh_nfet07_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
+    """:func:`depletion_mesh_figure` of the second nfet cell, :data:`DSHIFT_NFET07_CELL`."""
+    return depletion_mesh_figure(palette, roots, DSHIFT_NFET07_CELL)
+
+
+def depletion_mesh_cgg_nfet07_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
+    """:func:`depletion_mesh_cgg_figure` of the second nfet cell, :data:`DSHIFT_NFET07_CELL`."""
+    return depletion_mesh_cgg_figure(palette, roots, DSHIFT_NFET07_CELL)
 
 
 def depletion_reach_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
@@ -3745,6 +3790,8 @@ FIGURES: dict[str, Callable[[str, Roots], bytes]] = {
     "depletion-mesh-cgg": _svg_of(depletion_mesh_cgg_figure),
     "depletion-mesh-pfet": _svg_of(depletion_mesh_pfet_figure),
     "depletion-mesh-cgg-pfet": _svg_of(depletion_mesh_cgg_pfet_figure),
+    "depletion-mesh-nfet07": _svg_of(depletion_mesh_nfet07_figure),
+    "depletion-mesh-cgg-nfet07": _svg_of(depletion_mesh_cgg_nfet07_figure),
     "sd-profile": _svg_of(sd_profile_figure),
     "mesh-grading": _svg_of(mesh_grading_figure),
     "meshconv-1d": _svg_of(meshconv_1d_figure),
