@@ -36,7 +36,7 @@ CELL_VARIANTS = {
         "depth-deep",
         "reach-half",
         "reach-double",
-    ],  # fmt: skip
+    ],
     ("nfet_05v0", "w10p0_l0p60"): [
         "committed",
         "nobias",
