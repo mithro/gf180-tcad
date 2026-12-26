@@ -67,6 +67,9 @@ FIGURES = [
     "depletion-mesh",
     "depletion-doping-pfet",
     "depletion-doping-nfet07",
+    "depletion-pfet05",
+    "depletion-doping-pfet05",
+    "depletion-reach-pfet05",
     "depletion-mesh-cgg",
     "depletion-mesh-pfet",
     "depletion-mesh-cgg-pfet",
@@ -991,7 +994,7 @@ def check_precision_timing(fig):
     d.done()
 
 
-def _check_dshift(fig, variants, looks, cell=None):
+def _check_dshift(fig, variants, looks, cell=None, window=None):
     """SPICE TT and each of ``variants``' Cgg against u inside the shown range, each depletion
     crossing and its midpoint level (SPICE's from the validation's calcv.regions). Each curve,
     line and dot is coloured by whether its variant has the source/drain doping (the record's
@@ -1002,7 +1005,7 @@ def _check_dshift(fig, variants, looks, cell=None):
     cell = cell or lf.DSHIFT_CELL
     device, gid = cell
     pol = DEVICES[device].polarity
-    lo, hi = lf.STYLE["dshift_u_v"]
+    lo, hi = window or lf.STYLE["dshift_u_v"]
 
     def by_u(vg, c):
         return [list(t) for t in zip(*sorted(zip((pol * x for x in vg), c)))]
@@ -1028,7 +1031,8 @@ def _check_dshift(fig, variants, looks, cell=None):
         u, c = by_u(v["vg"], v["cgg_total_ff"])
         d.line(f"cgg {key}", *shown(u, c), ax, label=label, color=colour, ls=ls)
         d.vline(f"crossing {key}", v["u_dep_v"], ax, color=colour, ls=ls)
-        d.points(f"midpoint {key}", [v["u_dep_v"]], [calcv.regions(u, c).c_mid], ax, color=colour)
+        # the midpoint level as the figure defines it: (least Cgg + Cgg at u = -5 V) / 2
+        d.points(f"midpoint {key}", [v["u_dep_v"]], [(min(c) + c[0]) / 2], ax, color=colour)
     d.done()
 
 
@@ -1054,6 +1058,20 @@ def check_depletion_pfet(fig):
         "committed": ("committed cell", "-"), "nobias": ("no poly bias", "--"),
         "float": ("no bias, doping only", ":"), "bare": ("no bias, no source/drain", "--"),
     }, lf.DSHIFT_PFET_CELL)  # fmt: skip
+
+
+def check_depletion_pfet05(fig):
+    """Solid: the committed pfet W10/L0.5 cell; dashed: at the drawn poly length; muted: no
+    source/drain."""
+    _check_dshift(fig, lf.DSHIFT_PFET05, {
+        "committed": ("committed cell", "-"), "nobias": ("no poly bias", "--"),
+        "bare": ("no bias, no source/drain", "--"),
+    }, lf.DSHIFT_PFET05_CELL)  # fmt: skip
+
+
+def check_depletion_doping_pfet05(fig):
+    """As check_depletion_doping, for the pfet W10/L0.5 cell."""
+    _check_depletion_doping(fig, ("pfet_05v0", "w10p0_l0p50"))
 
 
 def check_depletion_nfet07(fig):
@@ -1280,6 +1298,14 @@ def _depletion_mesh_cgg(fig, cell):
     assert ax.get_xlabel() == "u = polarity × Vg (V)"
     assert ax.get_ylabel() == "Cgg difference (%)"
     d.done()
+
+
+def check_depletion_reach_pfet05(fig):
+    """As check_depletion_reach, for the pfet W10/L0.5 cell."""
+    _check_dshift(fig, lf.DSHIFT_REACH, {
+        "nobias": ("reach as committed", "-"), "reach_half": ("reach ×0.5", "--"),
+        "reach_double": ("reach ×2", ":"), "bare": ("no source/drain", "--"),
+    }, lf.DSHIFT_PFET05_CELL, lf.STYLE["dshift_u_wide_v"])  # fmt: skip
 
 
 def check_depletion_reach(fig):
@@ -2165,6 +2191,9 @@ CHECKS = {
     "depletion-mesh": (lf.depletion_mesh_figure, check_depletion_mesh),
     "depletion-doping-pfet": (lf.depletion_doping_pfet_figure, check_depletion_doping_pfet),
     "depletion-doping-nfet07": (lf.depletion_doping_nfet07_figure, check_depletion_doping_nfet07),
+    "depletion-pfet05": (lf.depletion_pfet05_figure, check_depletion_pfet05),
+    "depletion-doping-pfet05": (lf.depletion_doping_pfet05_figure, check_depletion_doping_pfet05),
+    "depletion-reach-pfet05": (lf.depletion_reach_pfet05_figure, check_depletion_reach_pfet05),
     "depletion-mesh-cgg": (lf.depletion_mesh_cgg_figure, check_depletion_mesh_cgg),
     "depletion-mesh-pfet": (lf.depletion_mesh_pfet_figure, check_depletion_mesh_pfet),
     "depletion-mesh-cgg-pfet": (lf.depletion_mesh_cgg_pfet_figure, check_depletion_mesh_cgg_pfet),

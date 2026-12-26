@@ -147,14 +147,21 @@ STYLE = {
     # The z-order of its midpoint dots, above the curves.
     "dshift_dot_zorder": 3,
     "dshift_u_v": (-1.5, 1.0),
+    # The wider u window of the pfet W10/L0.5 reach figure: its reach x2 crossing lies near -2.7 V.
+    "dshift_u_wide_v": (-3.0, 1.0),
     # The depletion-doping figure's x range past its longest bar, as a fraction of it: room for
     # that bar's value written at its end.
     "doping_pad": 1.0,
+    # The margin, as a fraction of the x range, kept between a value label and the plot's edge
+    # when the longest bar's label needs more room than doping_pad gives.
+    "doping_text_margin": 0.05,
     # The percentage digits of the largest Cgg difference between the two mesh levels.
     "dshift_pct_digits": 2,
     # The digits of the largest change of a move on the finer mesh: two, so the bound the page
     # states is not rounded below the largest change.
     "dshift_finer_digits": 2,
+    # Decimal places of a u on the 0.05 V gate-bias grid (the dips' positions).
+    "dshift_u_digits": 2,
     # The decimals a bound is rounded to before it is rounded up, so float noise (0.30000000000000004)
     # does not lift it a step.
     "bound_noise_digits": 9,
@@ -2012,6 +2019,11 @@ DSHIFT_PFET_CELL = ("pfet_05v0", "w10p0_l0p70")
 #: variant.
 DSHIFT_PFET = {"committed": "committed", "nobias": "nobias", "float": "float",
                "bare": "nosd+nobias"}  # fmt: skip
+#: The pfet cell at L = 0.5 um, the one with the largest 2D-only depletion gap.
+DSHIFT_PFET05_CELL = ("pfet_05v0", "w10p0_l0p50")
+#: Its variants, as named in the substitutions (``lim_dshift_pfet05_<key>_*``): the record's
+#: variant.
+DSHIFT_PFET05 = {"committed": "committed", "nobias": "nobias", "bare": "nosd+nobias"}
 #: The doping changes of the depletion-shift study's nfet cell (:data:`DSHIFT_CELL`, made by
 #: experiments/depletion-shift/doping.py), as named in the substitutions
 #: (``lim_dshift_doping_<key>_*``): the record's variant, the words for the property it changes
@@ -2090,7 +2102,7 @@ DSHIFT_NFET07 = {"committed": "committed", "nobias": "nobias", "float": "float",
 
 def depletion_shift(roots: Roots = DEFAULT_ROOTS, cell: tuple[str, str] = DSHIFT_CELL) -> dict:
     """The committed depletion-shift record of ``cell`` (:data:`DSHIFT_CELL`,
-    :data:`DSHIFT_PFET_CELL` or :data:`DSHIFT_NFET07_CELL`): the calibrated 2D cell swept with and without its fitted poly
+    :data:`DSHIFT_PFET_CELL`, :data:`DSHIFT_NFET07_CELL` or :data:`DSHIFT_PFET05_CELL`): the calibrated 2D cell swept with and without its fitted poly
     length bias and its source/drain doping and contacts (issue #108)."""
     device, gid = cell
     path = Path(roots.spice).parent / "depletion-shift" / f"{device}-{gid}.json"
@@ -2247,6 +2259,39 @@ def _dshift_substitutions(roots: Roots) -> dict[str, str]:
     out["lim_dshift_nfet07_doping_bare_move_mv"] = (
         f"{(ndep['bare'] - ndep['nobias']) * mv:+.{digits}f}"
     )
+    # the pfet cell at L = 0.5 um: each variant's shifts and least Cgg, the source/drain's and the
+    # bias's moves, and its doping changes as the other cells'
+    qrec = depletion_shift(roots, DSHIFT_PFET05_CELL)["variants"]
+    device, gid = DSHIFT_PFET05_CELL
+    spice = calcv.load_target(device, _geometry(device, gid), roots.spice).tt.cgg_ff
+    out["lim_dshift_pfet05_spice_c_min"] = f"{min(spice):.{c_digits}f}"
+    for key, name in DSHIFT_PFET05.items():
+        v = qrec[name]
+        out[f"lim_dshift_pfet05_{key}_dep_mv"] = f"{v['dv_dep_v'] * mv:+.{digits}f}"
+        out[f"lim_dshift_pfet05_{key}_inv_mv"] = f"{v['dv_inv_v'] * mv:+.{digits}f}"
+        out[f"lim_dshift_pfet05_{key}_c_min"] = f"{min(v['cgg_total_ff']):.{c_digits}f}"
+    qdep = {k: qrec[n]["u_dep_v"] for k, n in DSHIFT_PFET05.items()}
+    out["lim_dshift_pfet05_bias_nm"] = f"{qrec['committed']['poly_bias_nm']:g}"
+    out["lim_dshift_pfet05_sd_nobias_mv"] = f"{(qdep['nobias'] - qdep['bare']) * mv:+.{digits}f}"
+    out["lim_dshift_pfet05_bias_mv"] = f"{(qdep['committed'] - qdep['nobias']) * mv:+.{digits}f}"
+    for key, (name, _label, _colour) in DSHIFT_DOPING.items():
+        v = qrec[name]
+        out[f"lim_dshift_pfet05_doping_{key}_dep_mv"] = f"{v['dv_dep_v'] * mv:+.{digits}f}"
+        out[f"lim_dshift_pfet05_doping_{key}_move_mv"] = (
+            f"{(v['u_dep_v'] - qdep['nobias']) * mv:+.{digits}f}"
+        )
+    out["lim_dshift_pfet05_doping_bare_move_mv"] = (
+        f"{(qdep['bare'] - qdep['nobias']) * mv:+.{digits}f}"
+    )
+    # the reach changes' dips (Cgg at the first gate bias, u = -5 V, less the least Cgg) and where
+    # the least Cgg lies, in u
+    pol = DEVICES[device].polarity
+    for key, name in (("nobias", "nobias"), ("reach_half", "reach-half"),
+                      ("reach_double", "reach-double")):  # fmt: skip
+        c, vg = qrec[name]["cgg_total_ff"], qrec[name]["vg"]
+        k = c.index(min(c))
+        out[f"lim_dshift_pfet05_dip_{key}_ff"] = f"{c[0] - c[k]:.{c_digits}f}"
+        out[f"lim_dshift_pfet05_dip_{key}_u_v"] = f"{pol * vg[k]:+.{STYLE['dshift_u_digits']}f}"
     return out
 
 
@@ -2257,6 +2302,7 @@ def _dshift_draw(
     look: dict,
     labels: dict,
     cell: tuple[str, str] = DSHIFT_CELL,
+    window: tuple[float, float] | None = None,
 ):
     """Cgg against u of ``variants`` (key: record name) of :func:`depletion_shift` and of SPICE
     TT around the depletion crossings, each crossing marked by a vertical line and a dot at its
@@ -2266,7 +2312,7 @@ def _dshift_draw(
     lw = ef.STYLE["line_width"]
     device, gid = cell
     pol = DEVICES[device].polarity
-    lo, hi = STYLE["dshift_u_v"]
+    lo, hi = window or STYLE["dshift_u_v"]
     rec = depletion_shift(roots, cell)["variants"]
     target = calcv.load_target(device, _geometry(device, gid), roots.spice)
 
@@ -2371,6 +2417,14 @@ def depletion_doping_figure(palette: str, roots: Roots = DEFAULT_ROOTS,
         ax.invert_yaxis()
         pad = span * (1 + STYLE["doping_pad"])
         ax.set_xlim(-pad, pad)
+        # widen the range until every value label fits: a label's width in pixels is fixed, so
+        # a label ending at x needs a half-range of x / (1 - 2 * its share of the axes' width)
+        fig.canvas.draw()
+        width = ax.get_window_extent().width
+        need = max(abs(t.get_position()[0]) / (1 - 2 * t.get_window_extent().width / width)
+                   for t in ax.texts)  # fmt: skip
+        pad = max(pad, need * (1 + STYLE["doping_text_margin"]))
+        ax.set_xlim(-pad, pad)
         ax.set_xlabel("move of the depletion crossing (mV)")
         ax.grid(True, axis="x")
         return fig
@@ -2379,6 +2433,21 @@ def depletion_doping_figure(palette: str, roots: Roots = DEFAULT_ROOTS,
 def depletion_doping_pfet_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
     """:func:`depletion_doping_figure` of the pfet cell, :data:`DSHIFT_PFET_CELL`."""
     return depletion_doping_figure(palette, roots, DSHIFT_PFET_CELL)
+
+
+def depletion_pfet05_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
+    """Cgg against u of each of :data:`DSHIFT_PFET05` (the pfet cell of :data:`DSHIFT_PFET05_CELL`)
+    and of SPICE TT, drawn as :func:`depletion_pfet_figure` draws its variants."""
+    look = {"committed": ("highlight", "-"), "nobias": ("highlight", "--"),
+            "bare": ("muted", "--")}  # fmt: skip
+    labels = {"committed": "committed cell", "nobias": "no poly bias",
+              "bare": "no bias, no source/drain"}  # fmt: skip
+    return _dshift_draw(palette, roots, DSHIFT_PFET05, look, labels, DSHIFT_PFET05_CELL)
+
+
+def depletion_doping_pfet05_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
+    """:func:`depletion_doping_figure` of the pfet cell at L = 0.5 um, :data:`DSHIFT_PFET05_CELL`."""
+    return depletion_doping_figure(palette, roots, DSHIFT_PFET05_CELL)
 
 
 def depletion_doping_nfet07_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
@@ -2485,18 +2554,25 @@ def depletion_mesh_cgg_nfet07_figure(palette: str, roots: Roots = DEFAULT_ROOTS)
     return depletion_mesh_cgg_figure(palette, roots, DSHIFT_NFET07_CELL)
 
 
-def depletion_reach_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
-    """Cgg against u of each of :data:`DSHIFT_REACH` (the :data:`DSHIFT_CELL` cell at the drawn
-    poly length, its source/drain reaching under the gate as committed, half as far, twice as
-    far, and absent) and of SPICE TT, drawn as :func:`depletion_shift_figure` draws its
+def depletion_reach_figure(palette: str, roots: Roots = DEFAULT_ROOTS,
+                           cell: tuple[str, str] = DSHIFT_CELL,
+                           window: tuple[float, float] | None = None):  # fmt: skip
+    """Cgg against u of each of :data:`DSHIFT_REACH` (the ``cell``, by default :data:`DSHIFT_CELL`,
+    at the drawn poly length, its source/drain reaching under the gate as committed, half as far,
+    twice as far, and absent) and of SPICE TT, drawn as :func:`depletion_shift_figure` draws its
     variants."""
     look = {"nobias": ("highlight", "-"), "reach_half": ("highlight", "--"),
             "reach_double": ("highlight", ":"), "bare": ("muted", "--")}  # fmt: skip
-    rec = depletion_shift(roots)["variants"]
+    rec = depletion_shift(roots, cell)["variants"]
     labels = {"nobias": "reach as committed", "bare": "no source/drain"}
     for key in ("reach_half", "reach_double"):
         labels[key] = f"reach ×{rec[DSHIFT_REACH[key]]['doping_change']['factor']:g}"
-    return _dshift_draw(palette, roots, DSHIFT_REACH, look, labels)
+    return _dshift_draw(palette, roots, DSHIFT_REACH, look, labels, cell, window)
+
+
+def depletion_reach_pfet05_figure(palette: str, roots: Roots = DEFAULT_ROOTS):
+    """:func:`depletion_reach_figure` of the pfet cell at L = 0.5 um, :data:`DSHIFT_PFET05_CELL`."""
+    return depletion_reach_figure(palette, roots, DSHIFT_PFET05_CELL, STYLE["dshift_u_wide_v"])
 
 
 def _meshconv_fitted_substitutions(roots: Roots) -> dict[str, str]:
@@ -3787,6 +3863,9 @@ FIGURES: dict[str, Callable[[str, Roots], bytes]] = {
     "depletion-mesh": _svg_of(depletion_mesh_figure),
     "depletion-doping-pfet": _svg_of(depletion_doping_pfet_figure),
     "depletion-doping-nfet07": _svg_of(depletion_doping_nfet07_figure),
+    "depletion-pfet05": _svg_of(depletion_pfet05_figure),
+    "depletion-doping-pfet05": _svg_of(depletion_doping_pfet05_figure),
+    "depletion-reach-pfet05": _svg_of(depletion_reach_pfet05_figure),
     "depletion-mesh-cgg": _svg_of(depletion_mesh_cgg_figure),
     "depletion-mesh-pfet": _svg_of(depletion_mesh_pfet_figure),
     "depletion-mesh-cgg-pfet": _svg_of(depletion_mesh_cgg_pfet_figure),

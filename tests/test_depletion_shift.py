@@ -22,9 +22,21 @@ from gf180tcad.tcad.__main__ import geometry_of
 
 HERE = REPO_ROOT / "experiments" / "depletion-shift"
 ROOT = REPO_ROOT / "results" / "depletion-shift"
-CELLS = [("nfet_05v0", "w10p0_l0p60"), ("pfet_05v0", "w10p0_l0p70"), ("nfet_05v0", "w10p0_l0p70")]
+CELLS = [("nfet_05v0", "w10p0_l0p60"), ("pfet_05v0", "w10p0_l0p70"), ("nfet_05v0", "w10p0_l0p70"),
+         ("pfet_05v0", "w10p0_l0p50")]  # fmt: skip
 #: The variants each cell's record holds.
 CELL_VARIANTS = {
+    ("pfet_05v0", "w10p0_l0p50"): [
+        "committed",
+        "nobias",
+        "nosd+nobias",
+        "peak-half",
+        "peak-double",
+        "depth-shallow",
+        "depth-deep",
+        "reach-half",
+        "reach-double",
+    ],
     ("nfet_05v0", "w10p0_l0p60"): [
         "committed",
         "nobias",
@@ -562,6 +574,38 @@ def test_page_numbers_are_the_records():
     target = calcv.load_target(device, geometry_of(device, gid))
     want["lim_dshift_nfet07_spice_c_min"] = f"{min(target.tt.cgg_ff):.{c_digits}f}"
     want["lim_dshift_nfet07_bias_nm"] = f"{nrec['committed']['poly_bias_nm']:g}"
+    # the pfet cell at L = 0.5 um
+    device, gid = lf.DSHIFT_PFET05_CELL
+    qrec = _record(device, gid)["variants"]
+    for key, name in {"committed": "committed", "nobias": "nobias", "bare": "nosd+nobias"}.items():
+        v = qrec[name]
+        want[f"lim_dshift_pfet05_{key}_dep_mv"] = f"{v['dv_dep_v'] * 1e3:+.{digits}f}"
+        want[f"lim_dshift_pfet05_{key}_inv_mv"] = f"{v['dv_inv_v'] * 1e3:+.{digits}f}"
+        want[f"lim_dshift_pfet05_{key}_c_min"] = f"{min(v['cgg_total_ff']):.{c_digits}f}"
+    qdep = {n: v["u_dep_v"] * 1e3 for n, v in qrec.items()}
+    want["lim_dshift_pfet05_sd_nobias_mv"] = f"{qdep['nobias'] - qdep['nosd+nobias']:+.{digits}f}"
+    want["lim_dshift_pfet05_bias_mv"] = f"{qdep['committed'] - qdep['nobias']:+.{digits}f}"
+    for key, name in {"peak_half": "peak-half", "peak_double": "peak-double",
+                      "depth_shallow": "depth-shallow", "depth_deep": "depth-deep",
+                      "reach_half": "reach-half", "reach_double": "reach-double"}.items():  # fmt: skip
+        want[f"lim_dshift_pfet05_doping_{key}_dep_mv"] = (
+            f"{qrec[name]['dv_dep_v'] * 1e3:+.{digits}f}"
+        )
+        want[f"lim_dshift_pfet05_doping_{key}_move_mv"] = (
+            f"{qdep[name] - qdep['nobias']:+.{digits}f}"
+        )
+    want["lim_dshift_pfet05_doping_bare_move_mv"] = (
+        f"{qdep['nosd+nobias'] - qdep['nobias']:+.{digits}f}"
+    )
+    target = calcv.load_target(device, geometry_of(device, gid))
+    want["lim_dshift_pfet05_spice_c_min"] = f"{min(target.tt.cgg_ff):.{c_digits}f}"
+    want["lim_dshift_pfet05_bias_nm"] = f"{qrec['committed']['poly_bias_nm']:g}"
+    for key, name in (("nobias", "nobias"), ("reach_half", "reach-half"),
+                      ("reach_double", "reach-double")):  # fmt: skip
+        c, vg = qrec[name]["cgg_total_ff"], qrec[name]["vg"]
+        k = min(range(len(c)), key=c.__getitem__)
+        want[f"lim_dshift_pfet05_dip_{key}_ff"] = f"{c[0] - c[k]:.{c_digits}f}"
+        want[f"lim_dshift_pfet05_dip_{key}_u_v"] = f"{-vg[k]:+.2f}"  # pfet: u = -Vg, 0.05 V grid
     assert subs == want
 
 
@@ -569,7 +613,9 @@ def test_page_numbers_are_the_records():
                                                ("tab-moscap2d-pfet-doping-shifts",
                                                 "lim_dshift_pfet_doping"),
                                                ("tab-moscap2d-nfet07-doping-shifts",
-                                                "lim_dshift_nfet07_doping")])  # fmt: skip
+                                                "lim_dshift_nfet07_doping"),
+                                               ("tab-moscap2d-pfet05-doping-shifts",
+                                                "lim_dshift_pfet05_doping")])  # fmt: skip
 def test_doping_tables_put_each_change_in_its_row(table, prefix):
     """Each row of the page's doping tables names its change and factor, and holds that
     change's own depletion shift and move, in that order."""
@@ -588,7 +634,8 @@ def test_doping_tables_put_each_change_in_its_row(table, prefix):
 
 @pytest.mark.parametrize(("device", "gid"), [("nfet_05v0", "w10p0_l0p60"),
                                              ("pfet_05v0", "w10p0_l0p70"),
-                                             ("nfet_05v0", "w10p0_l0p70")])  # fmt: skip
+                                             ("nfet_05v0", "w10p0_l0p70"),
+                                             ("pfet_05v0", "w10p0_l0p50")])  # fmt: skip
 def test_every_cell_is_most_sensitive_to_the_reach(device, gid):
     """The page's reading of each cell's doping changes: of the three properties, the reach under
     the gate moves the depletion crossing most, by half or double, and the reach moves follow the
@@ -601,6 +648,73 @@ def test_every_cell_is_most_sensitive_to_the_reach(device, gid):
         abs(move[n]) for n in others
     )
     assert move["reach-half"] > 0 > move["reach-double"]
+
+
+# The names the bar figures' alt texts give the doping changes, and their record names.
+_BAR_WORDS = {"peak ×0.5": "peak-half", "peak ×2": "peak-double",
+              "junction depth ×0.75": "depth-shallow", "junction depth ×1.25": "depth-deep",
+              "half the reach": "reach-half", "twice the reach": "reach-double",
+              "no source and drain": "nosd+nobias"}  # fmt: skip
+
+
+def _bars_listed(alt, side, words):
+    """The runs (record names) an alt text lists as its bars on ``side`` ("Bars to the right show
+    A, B and C."), each named once and nothing else in that list."""
+    import re
+
+    text = re.search(rf"Bars to the {side} show (.+?)\.(?:\s|$)", alt).group(1)
+    found = {w for w in words if w in text}
+    assert all(text.count(w) == 1 for w in found), (side, text)
+    rest = text
+    for w in found:
+        rest = rest.replace(w, "")
+    assert re.fullmatch(r"[ ,]*(?:and[ ,]*)*", rest.replace(", and", ",")), (side, text)
+    return {words[w] for w in found}
+
+
+def _alt(page, figure, pal):
+    """The alt text of ``figure``'s ``pal`` SVG on ``page``."""
+    block = page[page.index(f"/_generated/limitations/{figure}-{pal}.svg") :]
+    return block[block.index(":alt: ") :].split("\n", 1)[0]
+
+
+@pytest.mark.parametrize("pal", ["light", "dark"])
+def test_pfet05_doping_bar_alt_text_sides_hold(pal):
+    """The pfet W10/L0.5 doping figure's alt text lists every change once, on the side its move
+    from the cell at the drawn poly length has on the record, and names twice the reach as the
+    longest bar."""
+    page = (REPO_ROOT / "docs/limitations/moscap2d.md").read_text("utf-8")
+    alt = _alt(page, "depletion-doping-pfet05", pal)
+    rec = _record("pfet_05v0", "w10p0_l0p50")["variants"]
+    move = {n: rec[n]["u_dep_v"] - rec["nobias"]["u_dep_v"] for n in _BAR_WORDS.values()}
+    right, left = _bars_listed(alt, "right", _BAR_WORDS), _bars_listed(alt, "left", _BAR_WORDS)
+    assert right | left == set(move) and not right & left, alt
+    assert right == {n for n, d in move.items() if d > 0}, alt
+    assert "twice the reach is the longest" in alt
+    assert max(move, key=lambda n: abs(move[n])) == "reach-double"
+
+
+@pytest.mark.parametrize("pal", ["light", "dark"])
+def test_pfet05_reach_alt_text_holds(pal):
+    """The pfet W10/L0.5 reach figure's alt text on the record: half the reach dips deeper than
+    the reach as committed, its least Cgg between that one's and the cell's without a source and
+    drain; twice the reach has its least Cgg and its crossing at the u values the text states."""
+    import re
+
+    page = (REPO_ROOT / "docs/limitations/moscap2d.md").read_text("utf-8")
+    alt = _alt(page, "depletion-reach-pfet05", pal)
+    rec = _record("pfet_05v0", "w10p0_l0p50")["variants"]
+    assert rec["nobias"]["vg"][0] == 5.0  # pfet: u = -Vg, so index 0 is u = -5 V
+    c = {n: rec[n]["cgg_total_ff"] for n in ("nobias", "reach-half", "reach-double", "nosd+nobias")}
+    assert "Half the reach dips deeper than the committed reach, towards the curve without" in alt
+    assert c["reach-half"][0] - min(c["reach-half"]) > c["nobias"][0] - min(c["nobias"])
+    assert min(c["nosd+nobias"]) < min(c["reach-half"]) < min(c["nobias"])
+    m = re.search(r"least Cgg near u = (−?[0-9.]+) V and crosses near u = (−?[0-9.]+) V", alt)
+    at, cross = (float(g.replace("−", "-")) for g in m.groups())
+    vg = rec["reach-double"]["vg"]
+    k = c["reach-double"].index(min(c["reach-double"]))
+    assert round(-vg[k], 1) == at
+    assert round(rec["reach-double"]["u_dep_v"], 1) == cross
 
 
 def test_doping_changes_say_what_the_page_says():
@@ -661,23 +775,11 @@ def test_finer_mesh_bar_alt_text_sides_hold(figure, device, gid):
     """Each finer-mesh bar figure's alt text names which bars point right and which left; the
     two lists hold every run exactly once, each on the side its change, finer less selected,
     has on the record."""
-    import re
-
     page = (REPO_ROOT / "docs/limitations/moscap2d.md").read_text("utf-8")
-    words = {"the unchanged cell's crossing": "nobias", "peak ×0.5": "peak-half",
-             "peak ×2": "peak-double", "junction depth ×0.75": "depth-shallow",
-             "junction depth ×1.25": "depth-deep", "half the reach": "reach-half",
-             "twice the reach": "reach-double", "no source and drain": "nosd+nobias"}  # fmt: skip
+    words = {"the unchanged cell's crossing": "nobias", **_BAR_WORDS}
 
     def listed(alt, side):
-        """The runs an alt text lists as its bars on ``side``, and nothing else in that list."""
-        text = re.search(rf"Bars to the {side} show (.+?)\.(?:\s|$)", alt).group(1)
-        found = {w for w in words if w in text}
-        rest = text
-        for w in found:
-            rest = rest.replace(w, "")
-        assert re.fullmatch(r"[ ,]*(?:and[ ,]*)*", rest.replace(", and", ",")), (side, text)
-        return {words[w] for w in found}
+        return _bars_listed(alt, side, words)
 
     for pal in ("light", "dark"):
         block = page[page.index(f"/_generated/limitations/{figure}-{pal}.svg") :]
