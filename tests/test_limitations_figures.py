@@ -1176,9 +1176,9 @@ def _depletion_mesh(fig, cell):
             pal[colour]
         )
         text = words[i]
-        shown = round(change, 1)
-        assert text.get_text() == f"{(shown or abs(shown)):+.1f} mV", (label, text.get_text())
-        assert not text.get_text().startswith("-0.0"), label
+        # a change that rounds to zero is written unsigned; any other carries its sign
+        want = f"{abs(change):.1f} mV" if round(change, 1) == 0 else f"{change:+.1f} mV"
+        assert text.get_text() == want, (label, text.get_text())
         assert (text.get_position()[0] - change) * (1 if change >= 0 else -1) > 0, label
         assert matplotlib.colors.to_hex(text.get_color()) == matplotlib.colors.to_hex(pal["text"])
     assert [t.get_text() for t in ax.get_yticklabels()] == [label for _n, label, _c in rows]

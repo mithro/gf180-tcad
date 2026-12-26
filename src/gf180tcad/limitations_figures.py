@@ -18,6 +18,7 @@ its source), so a figure's data come only from the committed files (tested).
 
 from __future__ import annotations
 
+import decimal
 import json
 import math
 import re
@@ -2041,6 +2042,13 @@ def _finer_changes(rec: dict) -> dict:
     return {k: move(n, FINER_SUFFIX) - move(n) for k, n in DSHIFT_FINER.items()}
 
 
+def _at_most(x: float, digits: int) -> str:
+    """``x`` rounded up to ``digits`` decimals, so a bound stated as "at most" this is never
+    below the value it bounds."""
+    step = decimal.Decimal(1).scaleb(-digits)
+    return str(decimal.Decimal(repr(x)).quantize(step, rounding=decimal.ROUND_CEILING))
+
+
 def _finer_rel(rec: dict, name: str) -> list[float]:
     """The record variant ``name``'s relative Cgg difference at each gate bias between the
     selected mesh and the finer one, measured as the mesh-convergence study measures a level
@@ -2148,12 +2156,14 @@ def _dshift_substitutions(roots: Roots) -> dict[str, str]:
     # every finer run
     changes = _finer_changes(rec)
     fd = STYLE["dshift_finer_digits"]
-    out["lim_dshift_finer_max_mv"] = f"{max(abs(d) for d in changes.values()) * mv:.{fd}f}"
+    out["lim_dshift_finer_max_mv"] = _at_most(max(abs(d) for d in changes.values()) * mv, fd)
     out["lim_dshift_finer_nobias_mv"] = (
         f"{(rec['nobias' + FINER_SUFFIX]['u_dep_v'] - rec['nobias']['u_dep_v']) * mv:+.{digits}f}"
     )
     rel = [max(_finer_rel(rec, name)) for name in ("nobias", *DSHIFT_FINER.values())]
-    out["lim_dshift_finer_c_pct"] = f"{max(rel) * UNITS['percent']:.{STYLE['dshift_pct_digits']}f}"
+    out["lim_dshift_finer_c_pct"] = _at_most(
+        max(rel) * UNITS["percent"], STYLE["dshift_pct_digits"]
+    )
     out["lim_dshift_finer_criterion_pct"] = f"{meshconv.CRITERION * UNITS['percent']:g}"
     # the pfet cell
     prec = depletion_shift(roots, DSHIFT_PFET_CELL)["variants"]
@@ -2181,15 +2191,15 @@ def _dshift_substitutions(roots: Roots) -> dict[str, str]:
         )
     # the pfet cell's finer-mesh check, as the nfet W10/L0.6 cell's
     pchanges = _finer_changes(prec)
-    out["lim_dshift_pfet_finer_max_mv"] = (
-        f"{max(abs(d) for d in pchanges.values()) * mv:.{STYLE['dshift_finer_digits']}f}"
+    out["lim_dshift_pfet_finer_max_mv"] = _at_most(
+        max(abs(d) for d in pchanges.values()) * mv, STYLE["dshift_finer_digits"]
     )
     out["lim_dshift_pfet_finer_nobias_mv"] = (
         f"{(prec['nobias' + FINER_SUFFIX]['u_dep_v'] - prec['nobias']['u_dep_v']) * mv:+.{digits}f}"
     )
     prel = [max(_finer_rel(prec, name)) for name in ("nobias", *DSHIFT_FINER.values())]
-    out["lim_dshift_pfet_finer_c_pct"] = (
-        f"{max(prel) * UNITS['percent']:.{STYLE['dshift_pct_digits']}f}"
+    out["lim_dshift_pfet_finer_c_pct"] = _at_most(
+        max(prel) * UNITS["percent"], STYLE["dshift_pct_digits"]
     )
     out["lim_dshift_pfet_doping_bare_move_mv"] = (
         f"{(pdep['bare'] - pdep['nobias']) * mv:+.{digits}f}"
@@ -2220,15 +2230,15 @@ def _dshift_substitutions(roots: Roots) -> dict[str, str]:
         )
     # its finer-mesh check, as the other two cells'
     nchanges = _finer_changes(nrec)
-    out["lim_dshift_nfet07_finer_max_mv"] = (
-        f"{max(abs(d) for d in nchanges.values()) * mv:.{STYLE['dshift_finer_digits']}f}"
+    out["lim_dshift_nfet07_finer_max_mv"] = _at_most(
+        max(abs(d) for d in nchanges.values()) * mv, STYLE["dshift_finer_digits"]
     )
     out["lim_dshift_nfet07_finer_nobias_mv"] = (
         f"{(nrec['nobias' + FINER_SUFFIX]['u_dep_v'] - nrec['nobias']['u_dep_v']) * mv:+.{digits}f}"
     )
     nrel = [max(_finer_rel(nrec, name)) for name in ("nobias", *DSHIFT_FINER.values())]
-    out["lim_dshift_nfet07_finer_c_pct"] = (
-        f"{max(nrel) * UNITS['percent']:.{STYLE['dshift_pct_digits']}f}"
+    out["lim_dshift_nfet07_finer_c_pct"] = _at_most(
+        max(nrel) * UNITS["percent"], STYLE["dshift_pct_digits"]
     )
     out["lim_dshift_nfet07_doping_bare_move_mv"] = (
         f"{(ndep['bare'] - ndep['nobias']) * mv:+.{digits}f}"
@@ -2394,9 +2404,10 @@ def depletion_mesh_figure(palette: str, roots: Roots = DEFAULT_ROOTS,
         for i, (label, d, colour) in enumerate(rows):
             ax.barh(i, d, color=pal[colour], gid=label)
             gap = span * STYLE["label_lift"] * (1 if d >= 0 else -1)
-            shown = round(d, STYLE["dshift_digits"])
-            shown = shown or abs(shown)  # a change that rounds to zero is +0.0, not -0.0
-            ax.text(d + gap, i, f"{shown:+.{STYLE['dshift_digits']}f} mV", va="center",
+            # a change that rounds to zero is written unsigned: its sign is the bar's side
+            sign = "+" if round(d, STYLE["dshift_digits"]) else ""
+            ax.text(d + gap, i, f"{abs(d) if not sign else d:{sign}.{STYLE['dshift_digits']}f} mV",
+                    va="center",
                     ha="left" if d >= 0 else "right", color=pal["text"])  # fmt: skip
         ax.axvline(0, color=pal["text"], lw=ef.STYLE["edge_width"], gid="zero")
         ax.set_yticks(range(len(rows)), [label for label, _, _ in rows])
