@@ -67,6 +67,8 @@ FIGURES = [
     "depletion-mesh",
     "depletion-doping-pfet",
     "depletion-doping-nfet07",
+    "depletion-pfet05",
+    "depletion-doping-pfet05",
     "depletion-mesh-cgg",
     "depletion-mesh-pfet",
     "depletion-mesh-cgg-pfet",
@@ -1054,6 +1056,20 @@ def check_depletion_pfet(fig):
         "committed": ("committed cell", "-"), "nobias": ("no poly bias", "--"),
         "float": ("no bias, doping only", ":"), "bare": ("no bias, no source/drain", "--"),
     }, lf.DSHIFT_PFET_CELL)  # fmt: skip
+
+
+def check_depletion_pfet05(fig):
+    """Solid: the committed pfet W10/L0.5 cell; dashed: at the drawn poly length; muted: no
+    source/drain."""
+    _check_dshift(fig, lf.DSHIFT_PFET05, {
+        "committed": ("committed cell", "-"), "nobias": ("no poly bias", "--"),
+        "bare": ("no bias, no source/drain", "--"),
+    }, lf.DSHIFT_PFET05_CELL)  # fmt: skip
+
+
+def check_depletion_doping_pfet05(fig):
+    """As check_depletion_doping, for the pfet W10/L0.5 cell."""
+    _check_depletion_doping(fig, ("pfet_05v0", "w10p0_l0p50"))
 
 
 def check_depletion_nfet07(fig):
@@ -2165,6 +2181,8 @@ CHECKS = {
     "depletion-mesh": (lf.depletion_mesh_figure, check_depletion_mesh),
     "depletion-doping-pfet": (lf.depletion_doping_pfet_figure, check_depletion_doping_pfet),
     "depletion-doping-nfet07": (lf.depletion_doping_nfet07_figure, check_depletion_doping_nfet07),
+    "depletion-pfet05": (lf.depletion_pfet05_figure, check_depletion_pfet05),
+    "depletion-doping-pfet05": (lf.depletion_doping_pfet05_figure, check_depletion_doping_pfet05),
     "depletion-mesh-cgg": (lf.depletion_mesh_cgg_figure, check_depletion_mesh_cgg),
     "depletion-mesh-pfet": (lf.depletion_mesh_pfet_figure, check_depletion_mesh_pfet),
     "depletion-mesh-cgg-pfet": (lf.depletion_mesh_cgg_pfet_figure, check_depletion_mesh_cgg_pfet),

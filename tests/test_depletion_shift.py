@@ -22,9 +22,21 @@ from gf180tcad.tcad.__main__ import geometry_of
 
 HERE = REPO_ROOT / "experiments" / "depletion-shift"
 ROOT = REPO_ROOT / "results" / "depletion-shift"
-CELLS = [("nfet_05v0", "w10p0_l0p60"), ("pfet_05v0", "w10p0_l0p70"), ("nfet_05v0", "w10p0_l0p70")]
+CELLS = [("nfet_05v0", "w10p0_l0p60"), ("pfet_05v0", "w10p0_l0p70"), ("nfet_05v0", "w10p0_l0p70"),
+         ("pfet_05v0", "w10p0_l0p50")]  # fmt: skip
 #: The variants each cell's record holds.
 CELL_VARIANTS = {
+    ("pfet_05v0", "w10p0_l0p50"): [
+        "committed",
+        "nobias",
+        "nosd+nobias",
+        "peak-half",
+        "peak-double",
+        "depth-shallow",
+        "depth-deep",
+        "reach-half",
+        "reach-double",
+    ],  # fmt: skip
     ("nfet_05v0", "w10p0_l0p60"): [
         "committed",
         "nobias",
@@ -562,6 +574,32 @@ def test_page_numbers_are_the_records():
     target = calcv.load_target(device, geometry_of(device, gid))
     want["lim_dshift_nfet07_spice_c_min"] = f"{min(target.tt.cgg_ff):.{c_digits}f}"
     want["lim_dshift_nfet07_bias_nm"] = f"{nrec['committed']['poly_bias_nm']:g}"
+    # the pfet cell at L = 0.5 um
+    device, gid = lf.DSHIFT_PFET05_CELL
+    qrec = _record(device, gid)["variants"]
+    for key, name in {"committed": "committed", "nobias": "nobias", "bare": "nosd+nobias"}.items():
+        v = qrec[name]
+        want[f"lim_dshift_pfet05_{key}_dep_mv"] = f"{v['dv_dep_v'] * 1e3:+.{digits}f}"
+        want[f"lim_dshift_pfet05_{key}_inv_mv"] = f"{v['dv_inv_v'] * 1e3:+.{digits}f}"
+        want[f"lim_dshift_pfet05_{key}_c_min"] = f"{min(v['cgg_total_ff']):.{c_digits}f}"
+    qdep = {n: v["u_dep_v"] * 1e3 for n, v in qrec.items()}
+    want["lim_dshift_pfet05_sd_nobias_mv"] = f"{qdep['nobias'] - qdep['nosd+nobias']:+.{digits}f}"
+    want["lim_dshift_pfet05_bias_mv"] = f"{qdep['committed'] - qdep['nobias']:+.{digits}f}"
+    for key, name in {"peak_half": "peak-half", "peak_double": "peak-double",
+                      "depth_shallow": "depth-shallow", "depth_deep": "depth-deep",
+                      "reach_half": "reach-half", "reach_double": "reach-double"}.items():  # fmt: skip
+        want[f"lim_dshift_pfet05_doping_{key}_dep_mv"] = (
+            f"{qrec[name]['dv_dep_v'] * 1e3:+.{digits}f}"
+        )
+        want[f"lim_dshift_pfet05_doping_{key}_move_mv"] = (
+            f"{qdep[name] - qdep['nobias']:+.{digits}f}"
+        )
+    want["lim_dshift_pfet05_doping_bare_move_mv"] = (
+        f"{qdep['nosd+nobias'] - qdep['nobias']:+.{digits}f}"
+    )
+    target = calcv.load_target(device, geometry_of(device, gid))
+    want["lim_dshift_pfet05_spice_c_min"] = f"{min(target.tt.cgg_ff):.{c_digits}f}"
+    want["lim_dshift_pfet05_bias_nm"] = f"{qrec['committed']['poly_bias_nm']:g}"
     assert subs == want
 
 
@@ -569,7 +607,9 @@ def test_page_numbers_are_the_records():
                                                ("tab-moscap2d-pfet-doping-shifts",
                                                 "lim_dshift_pfet_doping"),
                                                ("tab-moscap2d-nfet07-doping-shifts",
-                                                "lim_dshift_nfet07_doping")])  # fmt: skip
+                                                "lim_dshift_nfet07_doping"),
+                                               ("tab-moscap2d-pfet05-doping-shifts",
+                                                "lim_dshift_pfet05_doping")])  # fmt: skip
 def test_doping_tables_put_each_change_in_its_row(table, prefix):
     """Each row of the page's doping tables names its change and factor, and holds that
     change's own depletion shift and move, in that order."""
@@ -588,7 +628,8 @@ def test_doping_tables_put_each_change_in_its_row(table, prefix):
 
 @pytest.mark.parametrize(("device", "gid"), [("nfet_05v0", "w10p0_l0p60"),
                                              ("pfet_05v0", "w10p0_l0p70"),
-                                             ("nfet_05v0", "w10p0_l0p70")])  # fmt: skip
+                                             ("nfet_05v0", "w10p0_l0p70"),
+                                             ("pfet_05v0", "w10p0_l0p50")])  # fmt: skip
 def test_every_cell_is_most_sensitive_to_the_reach(device, gid):
     """The page's reading of each cell's doping changes: of the three properties, the reach under
     the gate moves the depletion crossing most, by half or double, and the reach moves follow the
@@ -673,6 +714,8 @@ def test_finer_mesh_bar_alt_text_sides_hold(figure, device, gid):
         """The runs an alt text lists as its bars on ``side``, and nothing else in that list."""
         text = re.search(rf"Bars to the {side} show (.+?)\.(?:\s|$)", alt).group(1)
         found = {w for w in words if w in text}
+        # each run named once in the list
+        assert all(text.count(w) == 1 for w in found), (side, text)
         rest = text
         for w in found:
             rest = rest.replace(w, "")
