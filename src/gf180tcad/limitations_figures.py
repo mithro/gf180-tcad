@@ -160,6 +160,8 @@ STYLE = {
     # The digits of the largest change of a move on the finer mesh: two, so the bound the page
     # states is not rounded below the largest change.
     "dshift_finer_digits": 2,
+    # Decimal places of a u on the 0.05 V gate-bias grid (the dips' positions).
+    "dshift_u_digits": 2,
     # The decimals a bound is rounded to before it is rounded up, so float noise (0.30000000000000004)
     # does not lift it a step.
     "bound_noise_digits": 9,
@@ -2289,7 +2291,7 @@ def _dshift_substitutions(roots: Roots) -> dict[str, str]:
         c, vg = qrec[name]["cgg_total_ff"], qrec[name]["vg"]
         k = c.index(min(c))
         out[f"lim_dshift_pfet05_dip_{key}_ff"] = f"{c[0] - c[k]:.{c_digits}f}"
-        out[f"lim_dshift_pfet05_dip_{key}_u_v"] = f"{pol * vg[k]:+.{digits}f}"
+        out[f"lim_dshift_pfet05_dip_{key}_u_v"] = f"{pol * vg[k]:+.{STYLE['dshift_u_digits']}f}"
     return out
 
 
