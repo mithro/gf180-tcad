@@ -152,6 +152,9 @@ STYLE = {
     # The depletion-doping figure's x range past its longest bar, as a fraction of it: room for
     # that bar's value written at its end.
     "doping_pad": 1.0,
+    # The margin, as a fraction of the x range, kept between a value label and the plot's edge
+    # when the longest bar's label needs more room than doping_pad gives.
+    "doping_text_margin": 0.05,
     # The percentage digits of the largest Cgg difference between the two mesh levels.
     "dshift_pct_digits": 2,
     # The digits of the largest change of a move on the finer mesh: two, so the bound the page
@@ -2411,6 +2414,14 @@ def depletion_doping_figure(palette: str, roots: Roots = DEFAULT_ROOTS,
         ax.set_yticks(range(len(rows)), [label for label, _, _ in rows])
         ax.invert_yaxis()
         pad = span * (1 + STYLE["doping_pad"])
+        ax.set_xlim(-pad, pad)
+        # widen the range until every value label fits: a label's width in pixels is fixed, so
+        # a label ending at x needs a half-range of x / (1 - 2 * its share of the axes' width)
+        fig.canvas.draw()
+        width = ax.get_window_extent().width
+        need = max(abs(t.get_position()[0]) / (1 - 2 * t.get_window_extent().width / width)
+                   for t in ax.texts)  # fmt: skip
+        pad = max(pad, need * (1 + STYLE["doping_text_margin"]))
         ax.set_xlim(-pad, pad)
         ax.set_xlabel("move of the depletion crossing (mV)")
         ax.grid(True, axis="x")

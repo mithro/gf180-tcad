@@ -1031,7 +1031,8 @@ def _check_dshift(fig, variants, looks, cell=None, window=None):
         u, c = by_u(v["vg"], v["cgg_total_ff"])
         d.line(f"cgg {key}", *shown(u, c), ax, label=label, color=colour, ls=ls)
         d.vline(f"crossing {key}", v["u_dep_v"], ax, color=colour, ls=ls)
-        d.points(f"midpoint {key}", [v["u_dep_v"]], [calcv.regions(u, c).c_mid], ax, color=colour)
+        # the midpoint level as the figure defines it: (least Cgg + Cgg at u = -5 V) / 2
+        d.points(f"midpoint {key}", [v["u_dep_v"]], [(min(c) + c[0]) / 2], ax, color=colour)
     d.done()
 
 
