@@ -152,6 +152,11 @@ STYLE = {
     # The depletion-doping figure's x range past its longest bar, as a fraction of it: room for
     # that bar's value written at its end.
     "doping_pad": 1.0,
+    # A doping bar narrower than this fraction of the axes width is "too short to see" in its
+    # figure's alt text: 1.9 to 2.0 px on the 382 to 398 px wide axes of the doping figures. It
+    # is a convention, about 2 px, not a perceptual boundary; it draws the line between the peak
+    # bars and the junction-depth bars that the alt texts drew before it was set.
+    "doping_visible_frac": 0.005,
     # The margin, as a fraction of the x range, kept between a value label and the plot's edge
     # when the longest bar's label needs more room than doping_pad gives.
     "doping_text_margin": 0.05,

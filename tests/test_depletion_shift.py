@@ -659,10 +659,12 @@ _BAR_WORDS = {"peak ×0.5": "peak-half", "peak ×2": "peak-double",
 
 def _bars_listed(alt, side, words):
     """The runs (record names) an alt text lists as its bars on ``side`` ("Bars to the right show
-    A, B and C."), each named once and nothing else in that list."""
+    A, B and C."; a ``side`` starting "too " reads "Bars too short to see ... show"), each named
+    once and nothing else in that list."""
     import re
 
-    text = re.search(rf"Bars to the {side} show (.+?)\.(?:\s|$)", alt).group(1)
+    where = side if side.startswith("too ") else f"to the {side}"
+    text = re.search(rf"Bars {where} show (.+?)\.(?:\s|$)", alt).group(1)
     found = {w for w in words if w in text}
     assert all(text.count(w) == 1 for w in found), (side, text)
     rest = text
@@ -679,19 +681,54 @@ def _alt(page, figure, pal):
 
 
 @pytest.mark.parametrize("pal", ["light", "dark"])
-def test_pfet05_doping_bar_alt_text_sides_hold(pal):
-    """The pfet W10/L0.5 doping figure's alt text lists every change once, on the side its move
-    from the cell at the drawn poly length has on the record, and names twice the reach as the
-    longest bar."""
+@pytest.mark.parametrize(("figure", "draw", "device", "gid"), [
+    ("depletion-doping", "depletion_doping_figure", "nfet_05v0", "w10p0_l0p60"),
+    ("depletion-doping-pfet", "depletion_doping_pfet_figure", "pfet_05v0", "w10p0_l0p70"),
+    ("depletion-doping-nfet07", "depletion_doping_nfet07_figure", "nfet_05v0", "w10p0_l0p70"),
+    ("depletion-doping-pfet05", "depletion_doping_pfet05_figure", "pfet_05v0", "w10p0_l0p50"),
+])  # fmt: skip
+def test_doping_bar_alt_text_holds(figure, draw, device, gid, pal):
+    """Each doping figure's alt text lists every change once, on the side its move from the cell
+    at the drawn poly length has on the record; lists as too short to see exactly the bars
+    narrower than STYLE doping_visible_frac of the drawn axes' width; and names the longest bar."""
+    import re
+
+    from gf180tcad import limitations_figures as lf
+
     page = (REPO_ROOT / "docs/limitations/moscap2d.md").read_text("utf-8")
-    alt = _alt(page, "depletion-doping-pfet05", pal)
-    rec = _record("pfet_05v0", "w10p0_l0p50")["variants"]
+    alt = _alt(page, figure, pal)
+    rec = _record(device, gid)["variants"]
     move = {n: rec[n]["u_dep_v"] - rec["nobias"]["u_dep_v"] for n in _BAR_WORDS.values()}
     right, left = _bars_listed(alt, "right", _BAR_WORDS), _bars_listed(alt, "left", _BAR_WORDS)
     assert right | left == set(move) and not right & left, alt
     assert right == {n for n, d in move.items() if d > 0}, alt
-    assert "twice the reach is the longest" in alt
-    assert max(move, key=lambda n: abs(move[n])) == "reach-double"
+    lo, hi = getattr(lf, draw)(pal).axes[0].get_xlim()
+    mv = lf.UNITS["mv_per_v"]
+    short = {
+        n for n, d in move.items() if abs(d) * mv / (hi - lo) < lf.STYLE["doping_visible_frac"]
+    }
+    said = re.search(r"Bars too short to see at this scale show (.+?)\.(?:\s|$)", alt)
+    assert (
+        set() if said is None else _bars_listed(alt, "too short to see at this scale", _BAR_WORDS)
+    ) == short, alt
+    longest = max(move, key=lambda n: abs(move[n]))
+    name = next(w for w, n in _BAR_WORDS.items() if n == longest)
+    assert f"{name[0].upper()}{name[1:]} is the longest" in alt, alt
+    # the bar count, and the one muted bar is the no source and drain bar
+    import matplotlib.colors as mc
+
+    from gf180tcad.explain import figures as ef
+
+    assert alt.startswith(":alt: " + {len(_BAR_WORDS): "Seven"}[len(move)] + " horizontal bars "), (
+        alt
+    )
+    assert "and the no source and drain bar is muted." in alt, alt
+    bars = [b for b in getattr(lf, draw)(pal).axes[0].patches if b.get_width()]
+    muted = [
+        b for b in bars if mc.to_hex(b.get_facecolor()) == mc.to_hex(ef.PALETTES[pal]["muted"])
+    ]
+    assert len(muted) == 1, [mc.to_hex(b.get_facecolor()) for b in bars]
+    assert math.isclose(muted[0].get_width(), move["nosd+nobias"] * mv)
 
 
 @pytest.mark.parametrize("pal", ["light", "dark"])
