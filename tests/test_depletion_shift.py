@@ -600,6 +600,12 @@ def test_page_numbers_are_the_records():
     target = calcv.load_target(device, geometry_of(device, gid))
     want["lim_dshift_pfet05_spice_c_min"] = f"{min(target.tt.cgg_ff):.{c_digits}f}"
     want["lim_dshift_pfet05_bias_nm"] = f"{qrec['committed']['poly_bias_nm']:g}"
+    for key, name in (("nobias", "nobias"), ("reach_half", "reach-half"),
+                      ("reach_double", "reach-double")):  # fmt: skip
+        c, vg = qrec[name]["cgg_total_ff"], qrec[name]["vg"]
+        k = min(range(len(c)), key=c.__getitem__)
+        want[f"lim_dshift_pfet05_dip_{key}_ff"] = f"{c[0] - c[k]:.{c_digits}f}"
+        want[f"lim_dshift_pfet05_dip_{key}_u_v"] = f"{-vg[k]:+.{digits}f}"  # pfet: u = -Vg
     assert subs == want
 
 
