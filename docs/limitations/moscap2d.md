@@ -1063,14 +1063,14 @@ straggle. The peak and depth changes hold that lateral straggle, in µm, at the 
 ```{figure} /_generated/limitations/depletion-doping-light.svg
 :name: fig-moscap2d-ddoping
 :figclass: only-light
-:alt: Seven horizontal bars of how far the depletion crossing moves: peak bars too short to see at this scale, shown by their values, short bars for the junction depth changes, a bar to the right for half the reach under the gate, a long bar to the left for twice the reach, and a muted bar to the right for no source and drain.
+:alt: Seven horizontal bars of how far the depletion crossing moves. Bars to the right show peak ×0.5, junction depth ×0.75, half the reach and no source and drain. Bars to the left show peak ×2, junction depth ×1.25 and twice the reach. Bars too short to see at this scale show peak ×0.5 and peak ×2. Twice the reach is the longest, and the no source and drain bar is muted.
 
 How far each change of the {term}`nfet_05v0` W10/L0.6 cell's source/drain doping moves its depletion crossing, at the drawn poly length. Coloured by the property changed: the peak, the junction depth, and the reach under the gate. Muted: the move of removing the source and drain.
 ```
 
 ```{figure} /_generated/limitations/depletion-doping-dark.svg
 :figclass: only-dark
-:alt: Seven horizontal bars of how far the depletion crossing moves: peak bars too short to see at this scale, shown by their values, short bars for the junction depth changes, a bar to the right for half the reach under the gate, a long bar to the left for twice the reach, and a muted bar to the right for no source and drain.
+:alt: Seven horizontal bars of how far the depletion crossing moves. Bars to the right show peak ×0.5, junction depth ×0.75, half the reach and no source and drain. Bars to the left show peak ×2, junction depth ×1.25 and twice the reach. Bars too short to see at this scale show peak ×0.5 and peak ×2. Twice the reach is the longest, and the no source and drain bar is muted.
 
 How far each change of the {term}`nfet_05v0` W10/L0.6 cell's source/drain doping moves its depletion crossing, at the drawn poly length. Coloured by the property changed: the peak, the junction depth, and the reach under the gate. Muted: the move of removing the source and drain.
 ```
@@ -1212,14 +1212,14 @@ moves the crossing, and {numref}`tab-moscap2d-pfet-doping-shifts` gives their sh
 ```{figure} /_generated/limitations/depletion-doping-pfet-light.svg
 :name: fig-moscap2d-ddoping-pfet
 :figclass: only-light
-:alt: Seven horizontal bars of how far the pfet cell's depletion crossing moves: peak bars too short to see at this scale, shown by their values, short bars for the junction depth changes, a bar to the right for half the reach under the gate, a long bar to the left for twice the reach, and a muted bar to the right for no source and drain.
+:alt: Seven horizontal bars of how far the pfet cell's depletion crossing moves. Bars to the right show peak ×0.5, junction depth ×0.75, half the reach and no source and drain. Bars to the left show peak ×2, junction depth ×1.25 and twice the reach. Bars too short to see at this scale show peak ×0.5 and peak ×2. Twice the reach is the longest, and the no source and drain bar is muted.
 
 How far each change of the {term}`pfet_05v0` W10/L0.7 cell's source/drain doping moves its depletion crossing, at the drawn poly length. Coloured as in {numref}`fig-moscap2d-ddoping`. Muted: the move of removing the source and drain.
 ```
 
 ```{figure} /_generated/limitations/depletion-doping-pfet-dark.svg
 :figclass: only-dark
-:alt: Seven horizontal bars of how far the pfet cell's depletion crossing moves: peak bars too short to see at this scale, shown by their values, short bars for the junction depth changes, a bar to the right for half the reach under the gate, a long bar to the left for twice the reach, and a muted bar to the right for no source and drain.
+:alt: Seven horizontal bars of how far the pfet cell's depletion crossing moves. Bars to the right show peak ×0.5, junction depth ×0.75, half the reach and no source and drain. Bars to the left show peak ×2, junction depth ×1.25 and twice the reach. Bars too short to see at this scale show peak ×0.5 and peak ×2. Twice the reach is the longest, and the no source and drain bar is muted.
 
 How far each change of the {term}`pfet_05v0` W10/L0.7 cell's source/drain doping moves its depletion crossing, at the drawn poly length. Coloured as in {numref}`fig-moscap2d-ddoping`. Muted: the move of removing the source and drain.
 ```
@@ -1339,14 +1339,14 @@ each moves the crossing, and {numref}`tab-moscap2d-nfet07-doping-shifts` gives t
 ```{figure} /_generated/limitations/depletion-doping-nfet07-light.svg
 :name: fig-moscap2d-ddoping-nfet07
 :figclass: only-light
-:alt: Seven horizontal bars of how far the nfet W10/L0.7 cell's depletion crossing moves: peak bars too short to see at this scale, shown by their values, short bars for the junction depth changes, a bar to the right for half the reach under the gate, a long bar to the left for twice the reach, and a muted bar to the right for no source and drain.
+:alt: Seven horizontal bars of how far the nfet W10/L0.7 cell's depletion crossing moves. Bars to the right show peak ×0.5, junction depth ×0.75, half the reach and no source and drain. Bars to the left show peak ×2, junction depth ×1.25 and twice the reach. Bars too short to see at this scale show peak ×0.5 and peak ×2. Twice the reach is the longest, and the no source and drain bar is muted.
 
 How far each change of the {term}`nfet_05v0` W10/L0.7 cell's source/drain doping moves its depletion crossing, at the drawn poly length. Coloured as in {numref}`fig-moscap2d-ddoping`. Muted: the move of removing the source and drain.
 ```
 
 ```{figure} /_generated/limitations/depletion-doping-nfet07-dark.svg
 :figclass: only-dark
-:alt: Seven horizontal bars of how far the nfet W10/L0.7 cell's depletion crossing moves: peak bars too short to see at this scale, shown by their values, short bars for the junction depth changes, a bar to the right for half the reach under the gate, a long bar to the left for twice the reach, and a muted bar to the right for no source and drain.
+:alt: Seven horizontal bars of how far the nfet W10/L0.7 cell's depletion crossing moves. Bars to the right show peak ×0.5, junction depth ×0.75, half the reach and no source and drain. Bars to the left show peak ×2, junction depth ×1.25 and twice the reach. Bars too short to see at this scale show peak ×0.5 and peak ×2. Twice the reach is the longest, and the no source and drain bar is muted.
 
 How far each change of the {term}`nfet_05v0` W10/L0.7 cell's source/drain doping moves its depletion crossing, at the drawn poly length. Coloured as in {numref}`fig-moscap2d-ddoping`. Muted: the move of removing the source and drain.
 ```
@@ -1450,14 +1450,14 @@ The cell is swept with the same six doping changes as the other cells.
 ```{figure} /_generated/limitations/depletion-doping-pfet05-light.svg
 :name: fig-moscap2d-ddoping-pfet05
 :figclass: only-light
-:alt: Seven horizontal bars of how far the pfet W10/L0.5 cell's depletion crossing moves. Bars to the right show peak ×0.5, junction depth ×0.75, half the reach and no source and drain. Bars to the left show peak ×2, junction depth ×1.25 and twice the reach. Only the reach and source/drain bars are long enough to see, and twice the reach is the longest.
+:alt: Seven horizontal bars of how far the pfet W10/L0.5 cell's depletion crossing moves. Bars to the right show peak ×0.5, junction depth ×0.75, half the reach and no source and drain. Bars to the left show peak ×2, junction depth ×1.25 and twice the reach. Bars too short to see at this scale show peak ×0.5, peak ×2, junction depth ×0.75 and junction depth ×1.25. Twice the reach is the longest, and the no source and drain bar is muted.
 
 How far each change of the {term}`pfet_05v0` W10/L0.5 cell's source/drain doping moves its depletion crossing, at the drawn poly length. Coloured as in {numref}`fig-moscap2d-ddoping`. Muted: the move of removing the source and drain.
 ```
 
 ```{figure} /_generated/limitations/depletion-doping-pfet05-dark.svg
 :figclass: only-dark
-:alt: Seven horizontal bars of how far the pfet W10/L0.5 cell's depletion crossing moves. Bars to the right show peak ×0.5, junction depth ×0.75, half the reach and no source and drain. Bars to the left show peak ×2, junction depth ×1.25 and twice the reach. Only the reach and source/drain bars are long enough to see, and twice the reach is the longest.
+:alt: Seven horizontal bars of how far the pfet W10/L0.5 cell's depletion crossing moves. Bars to the right show peak ×0.5, junction depth ×0.75, half the reach and no source and drain. Bars to the left show peak ×2, junction depth ×1.25 and twice the reach. Bars too short to see at this scale show peak ×0.5, peak ×2, junction depth ×0.75 and junction depth ×1.25. Twice the reach is the longest, and the no source and drain bar is muted.
 
 How far each change of the {term}`pfet_05v0` W10/L0.5 cell's source/drain doping moves its depletion crossing, at the drawn poly length. Coloured as in {numref}`fig-moscap2d-ddoping`. Muted: the move of removing the source and drain.
 ```
