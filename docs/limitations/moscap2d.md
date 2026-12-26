@@ -1413,9 +1413,75 @@ criterion of {{ lim_dshift_finer_criterion_pct }} %.
 |C_selected / C_finer − 1| of the {term}`nfet_05v0` W10/L0.7 cell against u, one curve per run, coloured as its bar in {numref}`fig-moscap2d-dmesh-nfet07`. C_selected and C_finer are Cgg (fF) on the selected and the finer mesh. Dashed curves: factors below 1. Dashed line: the mesh-convergence study's criterion.
 ```
 
+The {term}`pfet_05v0` W10/L0.5 cell is a {{ lim_v2d_pfet_w10p0_l0p50_dv_dep_verdict }} cell on
+its depletion crossing, which lies {{ lim_dshift_pfet05_committed_dep_mv }} mV from SPICE TT. It is
+swept in three variants: the committed cell, the cell at the drawn poly length with both
+source/drain parts, and the cell with neither. {numref}`fig-moscap2d-dpfet05` shows them.
+
+```{figure} /_generated/limitations/depletion-pfet05-light.svg
+:name: fig-moscap2d-dpfet05
+:figclass: only-light
+:alt: Four capacitance curves of the pfet W10/L0.5 cell against u: SPICE TT dotted, the committed cell solid, the cell at the drawn poly length dashed, and the cell without a source and drain muted dashed. Each has a vertical line at its depletion crossing.
+
+Cgg of the {term}`pfet_05v0` W10/L0.5 cell against u in three variants, and of SPICE TT (dotted). Solid: the committed cell; dashed: at the drawn poly length; grey: no source and drain. Each vertical line marks that curve's depletion crossing, and each dot its midpoint level.
+```
+
+```{figure} /_generated/limitations/depletion-pfet05-dark.svg
+:figclass: only-dark
+:alt: Four capacitance curves of the pfet W10/L0.5 cell against u: SPICE TT dotted, the committed cell solid, the cell at the drawn poly length dashed, and the cell without a source and drain muted dashed. Each has a vertical line at its depletion crossing.
+
+Cgg of the {term}`pfet_05v0` W10/L0.5 cell against u in three variants, and of SPICE TT (dotted). Solid: the committed cell; dashed: at the drawn poly length; grey: no source and drain. Each vertical line marks that curve's depletion crossing, and each dot its midpoint level.
+```
+
+At the drawn poly length the source and drain move this cell's crossing by
+{{ lim_dshift_pfet05_sd_nobias_mv }} mV, and with the source and drain the bias moves it by
+{{ lim_dshift_pfet05_bias_mv }} mV. Without the source, the drain and the bias, the cell crosses
+{{ lim_dshift_pfet05_bare_dep_mv }} mV from SPICE.
+
+The inversion shifts of these variants are {{ lim_dshift_pfet05_committed_inv_mv }},
+{{ lim_dshift_pfet05_nobias_inv_mv }} and {{ lim_dshift_pfet05_bare_inv_mv }} mV, in the order
+committed, drawn poly length and neither. Their least Cgg is {{ lim_dshift_pfet05_committed_c_min }},
+{{ lim_dshift_pfet05_nobias_c_min }} and {{ lim_dshift_pfet05_bare_c_min }} fF. SPICE's is
+{{ lim_dshift_pfet05_spice_c_min }} fF, and the fitted poly bias is {{ lim_dshift_pfet05_bias_nm }} nm.
+
+The cell is swept with the same six doping changes as the other cells.
+{numref}`fig-moscap2d-ddoping-pfet05` shows how far each moves the crossing, and
+{numref}`tab-moscap2d-pfet05-doping-shifts` gives their shifts.
+
+```{figure} /_generated/limitations/depletion-doping-pfet05-light.svg
+:name: fig-moscap2d-ddoping-pfet05
+:figclass: only-light
+:alt: DOPING-ALT
+
+How far each change of the {term}`pfet_05v0` W10/L0.5 cell's source/drain doping moves its depletion crossing, at the drawn poly length. Coloured as in {numref}`fig-moscap2d-ddoping`. Muted: the move of removing the source and drain.
+```
+
+```{figure} /_generated/limitations/depletion-doping-pfet05-dark.svg
+:figclass: only-dark
+:alt: DOPING-ALT
+
+How far each change of the {term}`pfet_05v0` W10/L0.5 cell's source/drain doping moves its depletion crossing, at the drawn poly length. Coloured as in {numref}`fig-moscap2d-ddoping`. Muted: the move of removing the source and drain.
+```
+
+~~~{table} The pfet W10/L0.5 cell's depletion shift with each source/drain doping change, and the change's move.
+:name: tab-moscap2d-pfet05-doping-shifts
+
+| Change | Depletion (mV) | Move (mV) |
+|---|---|---|
+| Peak ×0.5 | {{ lim_dshift_pfet05_doping_peak_half_dep_mv }} | {{ lim_dshift_pfet05_doping_peak_half_move_mv }} |
+| Peak ×2 | {{ lim_dshift_pfet05_doping_peak_double_dep_mv }} | {{ lim_dshift_pfet05_doping_peak_double_move_mv }} |
+| Depth ×0.75 | {{ lim_dshift_pfet05_doping_depth_shallow_dep_mv }} | {{ lim_dshift_pfet05_doping_depth_shallow_move_mv }} |
+| Depth ×1.25 | {{ lim_dshift_pfet05_doping_depth_deep_dep_mv }} | {{ lim_dshift_pfet05_doping_depth_deep_move_mv }} |
+| Reach ×0.5 | {{ lim_dshift_pfet05_doping_reach_half_dep_mv }} | {{ lim_dshift_pfet05_doping_reach_half_move_mv }} |
+| Reach ×2 | {{ lim_dshift_pfet05_doping_reach_double_dep_mv }} | {{ lim_dshift_pfet05_doping_reach_double_move_mv }} |
+~~~
+
+CLAIMS-PARAGRAPH
+
+These runs use the pfet's selected mesh. No run on a finer mesh checks this cell's changes.
+
 The other calibrated 2D cells are not swept (issue #108). For the nfet they are at L = 1 µm,
-L = 2 µm and W = 1.6 µm. For the pfet they are at L = 0.5 µm, L = 1 µm, L = 2 µm and
-W = 1.6 µm.
+L = 2 µm and W = 1.6 µm. For the pfet they are at L = 1 µm, L = 2 µm and W = 1.6 µm.
 
 (moscap2d-l10)=
 
