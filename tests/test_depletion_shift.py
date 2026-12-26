@@ -703,8 +703,9 @@ def test_doping_bar_alt_text_holds(figure, draw, device, gid, pal):
     assert right | left == set(move) and not right & left, alt
     assert right == {n for n, d in move.items() if d > 0}, alt
     lo, hi = getattr(lf, draw)(pal).axes[0].get_xlim()
+    mv = lf.UNITS["mv_per_v"]
     short = {
-        n for n, d in move.items() if abs(d) * 1e3 / (hi - lo) < lf.STYLE["doping_visible_frac"]
+        n for n, d in move.items() if abs(d) * mv / (hi - lo) < lf.STYLE["doping_visible_frac"]
     }
     said = re.search(r"Bars too short to see at this scale show (.+?)\.(?:\s|$)", alt)
     assert (
@@ -713,6 +714,21 @@ def test_doping_bar_alt_text_holds(figure, draw, device, gid, pal):
     longest = max(move, key=lambda n: abs(move[n]))
     name = next(w for w, n in _BAR_WORDS.items() if n == longest)
     assert f"{name[0].upper()}{name[1:]} is the longest" in alt, alt
+    # the bar count, and the one muted bar is the no source and drain bar
+    import matplotlib.colors as mc
+
+    from gf180tcad.explain import figures as ef
+
+    assert alt.startswith(":alt: " + {len(_BAR_WORDS): "Seven"}[len(move)] + " horizontal bars "), (
+        alt
+    )
+    assert "and the no source and drain bar is muted." in alt, alt
+    bars = [b for b in getattr(lf, draw)(pal).axes[0].patches if b.get_width()]
+    muted = [
+        b for b in bars if mc.to_hex(b.get_facecolor()) == mc.to_hex(ef.PALETTES[pal]["muted"])
+    ]
+    assert len(muted) == 1, [mc.to_hex(b.get_facecolor()) for b in bars]
+    assert math.isclose(muted[0].get_width(), move["nosd+nobias"] * mv)
 
 
 @pytest.mark.parametrize("pal", ["light", "dark"])
