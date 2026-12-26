@@ -159,9 +159,9 @@ STYLE = {
     "dshift_mesh_ticks": 5,
     "dshift_mesh_steps": (1, 2, 2.5, 5, 10),
     # The floor (%) of the finer-mesh Cgg difference's log axis: below the least value of every
-    # curve whose difference keeps its sign. A curve whose difference changes sign passes
-    # through zero there, and drops below the floor.
-    "dshift_rel_floor_pct": 0.005,
+    # curve whose difference keeps its sign (the nfet W10/L0.7 peak x2 curve's least is 0.0007 %).
+    # A curve whose difference changes sign passes through zero there, and drops below the floor.
+    "dshift_rel_floor_pct": 0.0005,
     # Where the finer-mesh Cgg figure's legend's top centre sits: centred below the axes (axes
     # fraction), clear of the criterion line.
     "dshift_rel_legend_at": (0.5, -0.18),
@@ -2394,7 +2394,9 @@ def depletion_mesh_figure(palette: str, roots: Roots = DEFAULT_ROOTS,
         for i, (label, d, colour) in enumerate(rows):
             ax.barh(i, d, color=pal[colour], gid=label)
             gap = span * STYLE["label_lift"] * (1 if d >= 0 else -1)
-            ax.text(d + gap, i, f"{d:+.{STYLE['dshift_digits']}f} mV", va="center",
+            shown = round(d, STYLE["dshift_digits"])
+            shown = shown or abs(shown)  # a change that rounds to zero is +0.0, not -0.0
+            ax.text(d + gap, i, f"{shown:+.{STYLE['dshift_digits']}f} mV", va="center",
                     ha="left" if d >= 0 else "right", color=pal["text"])  # fmt: skip
         ax.axvline(0, color=pal["text"], lw=ef.STYLE["edge_width"], gid="zero")
         ax.set_yticks(range(len(rows)), [label for label, _, _ in rows])

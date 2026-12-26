@@ -1373,7 +1373,45 @@ The depth changes, by the smaller factors 0.75 and 1.25, move it by
 {{ lim_dshift_nfet07_doping_depth_deep_move_mv }} mV. Removing the source and drain moves it by
 {{ lim_dshift_nfet07_doping_bare_move_mv }} mV.
 
-These runs use the nfet's selected mesh. No run on a finer mesh checks this cell's changes.
+These runs use the nfet's selected mesh. Each ran again on the next finer level of the
+mesh-convergence study, as the other two cells' did. {numref}`fig-moscap2d-dmesh-nfet07` shows
+each change, finer less selected. The unchanged cell's own crossing moves by
+{{ lim_dshift_nfet07_finer_nobias_mv }} mV. Each move changes by at most
+{{ lim_dshift_nfet07_finer_max_mv }} mV.
+
+```{figure} /_generated/limitations/depletion-mesh-nfet07-light.svg
+:name: fig-moscap2d-dmesh-nfet07
+:figclass: only-light
+:alt: Eight horizontal bars around a zero line, each under one millivolt. Bars to the right for the unchanged cell's crossing, half and twice the reach and no source and drain, the longest for twice the reach, and short or hairline bars, shown by their values, for the peak and depth changes.
+
+Each run's change on the next finer level of the mesh-convergence study, the finer value less the selected one. Top: the unchanged {term}`nfet_05v0` W10/L0.7 cell's depletion crossing. Below: each change's move of the crossing from it. Coloured as in {numref}`fig-moscap2d-ddoping`.
+```
+
+```{figure} /_generated/limitations/depletion-mesh-nfet07-dark.svg
+:figclass: only-dark
+:alt: Eight horizontal bars around a zero line, each under one millivolt. Bars to the right for the unchanged cell's crossing, half and twice the reach and no source and drain, the longest for twice the reach, and short or hairline bars, shown by their values, for the peak and depth changes.
+
+Each run's change on the next finer level of the mesh-convergence study, the finer value less the selected one. Top: the unchanged {term}`nfet_05v0` W10/L0.7 cell's depletion crossing. Below: each change's move of the crossing from it. Coloured as in {numref}`fig-moscap2d-ddoping`.
+```
+
+{numref}`fig-moscap2d-dmesh-cgg-nfet07` shows this cell's Cgg difference between the two
+meshes at each gate bias. It is at most {{ lim_dshift_nfet07_finer_c_pct }} %, under the study's
+criterion of {{ lim_dshift_finer_criterion_pct }} %.
+
+```{figure} /_generated/limitations/depletion-mesh-cgg-nfet07-light.svg
+:name: fig-moscap2d-dmesh-cgg-nfet07
+:figclass: only-light
+:alt: Eight curves on a log axis of the capacitance difference between the two meshes against u, polarity times gate bias, all below 0.18 percent, under a dashed line at the 1 percent criterion. Most curves dip sharply between u = +0.55 V and +0.85 V. The curve for twice the reach stays above 0.042 percent.
+
+|C_selected / C_finer − 1| of the {term}`nfet_05v0` W10/L0.7 cell against u, one curve per run, coloured as its bar in {numref}`fig-moscap2d-dmesh-nfet07`. C_selected and C_finer are Cgg (fF) on the selected and the finer mesh. Dashed curves: factors below 1. Dashed line: the mesh-convergence study's criterion.
+```
+
+```{figure} /_generated/limitations/depletion-mesh-cgg-nfet07-dark.svg
+:figclass: only-dark
+:alt: Eight curves on a log axis of the capacitance difference between the two meshes against u, polarity times gate bias, all below 0.18 percent, under a dashed line at the 1 percent criterion. Most curves dip sharply between u = +0.55 V and +0.85 V. The curve for twice the reach stays above 0.042 percent.
+
+|C_selected / C_finer − 1| of the {term}`nfet_05v0` W10/L0.7 cell against u, one curve per run, coloured as its bar in {numref}`fig-moscap2d-dmesh-nfet07`. C_selected and C_finer are Cgg (fF) on the selected and the finer mesh. Dashed curves: factors below 1. Dashed line: the mesh-convergence study's criterion.
+```
 
 The other calibrated 2D cells are not swept (issue #108). For the nfet they are at L = 1 µm,
 L = 2 µm and W = 1.6 µm. For the pfet they are at L = 0.5 µm, L = 1 µm, L = 2 µm and
