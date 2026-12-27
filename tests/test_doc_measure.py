@@ -160,15 +160,19 @@ def test_positive_control_filled_in_growth(tmp_path):
     (tmp_path / "out").mkdir()
     long = " ".join(["word"] * 30)
     grown = _filled_in_growth([page], {"long": long}, tmp_path / "out")
-    assert grown["p.md"]["docs_lint FAIL sentence of N words"] == (0, 1)
+    # the helper names the page by its repository path when tmp_path lies inside the checkout
+    # (pytest --basetemp=tmp/...), else by its file name: take the one name it reports
+    (key,) = grown
+    assert key.endswith("p.md"), key
+    assert grown[key]["docs_lint FAIL sentence of N words"] == (0, 1)
     assert _filled_in_growth([page], {"long": "short"}, tmp_path / "out") == {}
     many = "One. Two. Three. Four. Five. Six"
     assert (
         "docs_lint warn paragraph of N sentences (N to N wanted)"
-        in _filled_in_growth([page], {"long": many}, tmp_path / "out")["p.md"]
+        in _filled_in_growth([page], {"long": many}, tmp_path / "out")[key]
     )
     para = " ".join(["word"] * 100)
     assert "measure_docs paragraph" in _filled_in_growth([page], {"long": f"{para}."},
-                                                         tmp_path / "out")["p.md"]  # fmt: skip
+                                                         tmp_path / "out")[key]  # fmt: skip
     with pytest.raises(KeyError):
         _filled_in_growth([page], {}, tmp_path / "out")
