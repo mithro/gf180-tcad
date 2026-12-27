@@ -17,6 +17,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from gf180tcad import sandbox
 from gf180tcad.sandbox import REPO_ROOT
 from gf180tcad.tcad import image_ref
 from gf180tcad.tcad.__main__ import JOB_CPUS, JOB_MEM_2D, job_image
@@ -59,6 +60,11 @@ def main(workdir: Path, gid: str, peaks: list[str]) -> int:
     image = image_ref(job_image(2, None))
     for peak in peaks:
         work = workdir / gid / peak
+        try:  # tools/sandbox-run's rules, checked before anything is written there
+            sandbox.check_workdir(work.resolve())
+        except ValueError as e:
+            print(f"{peak}: {e}", file=sys.stderr)
+            return 2
         if (work / "result.json").exists():
             print(f"{peak}: done already", flush=True)
             continue

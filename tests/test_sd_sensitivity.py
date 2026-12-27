@@ -87,9 +87,13 @@ def test_sandbox_call_pins_and_resume(tmp_path, monkeypatch):
     WORKDIR/GID/PEAK, with its pins written; a finished peak is skipped; a peak begun under
     other pins is not resumed."""
     run = _load("run")
-    calls = []
+    calls, checked = [], []
     _fake_git(run, monkeypatch, calls=calls)
+    # tmp_path may lie inside the checkout (pytest --basetemp=tmp/...), which the real check
+    # refuses; here it records what it was asked, and the next test runs the real one
+    monkeypatch.setattr(run.sandbox, "check_workdir", checked.append)
     assert run.main(tmp_path, "w10p0_l2p00", ["5e+19", "2e+20"]) == 0
+    assert checked == [(tmp_path / "w10p0_l2p00" / p).resolve() for p in ("5e+19", "2e+20")]
     image = image_ref(job_image(2, None))
     for argv, peak in zip(calls, ("5e+19", "2e+20"), strict=True):
         work = tmp_path / "w10p0_l2p00" / peak
@@ -106,6 +110,20 @@ def test_sandbox_call_pins_and_resume(tmp_path, monkeypatch):
     pins = tmp_path / "w10p0_l2p00" / "2e+20" / "pins.json"
     pins.write_text(json.dumps({"commit": "other"}), "utf-8")
     assert run.main(tmp_path, "w10p0_l2p00", ["2e+20"]) == 2 and calls == []
+    same = {"commit": "c0ffee", "image": "other-image", "gid": "w10p0_l2p00", "peak": "2e+20"}
+    pins.write_text(json.dumps(same), "utf-8")  # only the image differs
+    assert run.main(tmp_path, "w10p0_l2p00", ["2e+20"]) == 2 and calls == []
+
+
+def test_workdir_inside_the_checkout_is_refused_first(monkeypatch, capsys):
+    """A work directory tools/sandbox-run would refuse is refused before pins.json is written."""
+    run = _load("run")
+    calls = []
+    _fake_git(run, monkeypatch, calls=calls)
+    work = REPO_ROOT / "tmp" / "sd-sensitivity-test-inside"
+    assert run.main(work, "w10p0_l0p50", ["1e+20"]) == 2
+    assert calls == [] and not work.exists()
+    assert "1e+20" in capsys.readouterr().err
 
 
 def _result(gid, peak, w=10.0):
@@ -114,13 +132,13 @@ def _result(gid, peak, w=10.0):
             "calibration_sha256": "cal", "edge_fit": {"delta_nm": 61.0}}  # fmt: skip
 
 
-def _workdir(tmp_path, gid, commits):
-    for peak, commit in zip((5e19, 1e20), commits, strict=True):
+def _workdir(tmp_path, gid, commits, images=("img",) * 3):
+    for peak, commit, image in zip((5e19, 1e20, 2e20), commits, images, strict=True):
         d = tmp_path / gid / repr(peak)
         d.mkdir(parents=True)
         (d / "result.json").write_text(json.dumps(_result(gid, peak)), "utf-8")
         (d / "pins.json").write_text(json.dumps(
-            {"commit": commit, "image": "img", "gid": gid, "peak": repr(peak)}), "utf-8")  # fmt: skip
+            {"commit": commit, "image": image, "gid": gid, "peak": repr(peak)}), "utf-8")  # fmt: skip
 
 
 def _head() -> str:
@@ -132,14 +150,14 @@ def test_record(tmp_path):
     """The record holds each peak's curve as total Cgg (fF), its straggle and its parameters, and
     pins the commit's plugin, scripts, process file and selected mesh by sha256."""
     rec_mod, head = _load("record"), _head()
-    _workdir(tmp_path, "w10p0_l0p50", (head, head))
+    _workdir(tmp_path, "w10p0_l0p50", (head,) * 3)
     out = tmp_path / "rec.json"
     assert rec_mod.main(tmp_path, "w10p0_l0p50", out) == 0
     rec = json.loads(out.read_text("utf-8"))
     assert set(rec) == {"device", "gid", "params", "commit", "image", "pins", "peaks"}
     assert (rec["device"], rec["gid"], rec["commit"], rec["image"]) == (
         "pfet_05v0", "w10p0_l0p50", head, "img")  # fmt: skip
-    assert set(rec["peaks"]) == {"5e+19", "1e+20"}
+    assert set(rec["peaks"]) == {"5e+19", "1e+20", "2e+20"}
     p = rec["peaks"]["5e+19"]
     assert p["cgg_total_ff"] == [10.0, 5.0, 15.0] and p["vg"] == [5.0, 0.0, -5.0]
     assert (p["sd_straggle_um"], p["poly_bias_nm"], p["calibration_sha256"]) == (0.04, 61.0, "cal")
@@ -148,20 +166,92 @@ def test_record(tmp_path):
             check=True, capture_output=True).stdout).hexdigest()
             for path in (*rec_mod.SCRIPTS, *rec_mod.INPUTS)}  # fmt: skip
     assert rec["pins"]["sha256"] == want
-    assert "data/process/pfet_05v0.toml" in want
+    assert set(want) == {"experiments/sd-sensitivity/variant.py", "experiments/sd-sensitivity/run.py",
+                         "data/process/pfet_05v0.toml",
+                         "results/tcad/meshconv/moscap2d/pfet_05v0/selected.json"}  # fmt: skip
     prov = json.loads((REPO_ROOT / "results/tcad/moscap2d/provenance.json").read_text("utf-8"))
     assert rec["pins"]["generator_sha256"] == prov["generator_sha256"]
     assert len(rec["pins"]["gplugins_commit"]) == 40
 
 
-def test_record_refuses_mixed_or_misplaced_runs(tmp_path, capsys):
-    rec_mod, head = _load("record"), _head()
-    _workdir(tmp_path / "a", "w10p0_l0p50", (head, "0" * 40))
-    assert rec_mod.main(tmp_path / "a", "w10p0_l0p50", tmp_path / "a.json") == 1
-    assert "different commits" in capsys.readouterr().err
-    _workdir(tmp_path / "b", "w10p0_l0p50", (head, head))
-    moved = tmp_path / "b" / "w10p0_l0p50" / "5e+19" / "result.json"
-    moved.write_text(json.dumps(_result("w10p0_l0p50", 2e20)), "utf-8")
-    assert rec_mod.main(tmp_path / "b", "w10p0_l0p50", tmp_path / "b.json") == 1
-    assert "another run" in capsys.readouterr().err
-    assert not (tmp_path / "a.json").exists() and not (tmp_path / "b.json").exists()
+def _refused(rec_mod, tmp_path, name, why, capsys):
+    out = tmp_path / f"{name}.json"
+    assert rec_mod.main(tmp_path / name, "w10p0_l0p50", out) == 1
+    assert why in capsys.readouterr().err
+    assert not out.exists()
+
+
+def test_record_refuses_mixed_misplaced_partial_or_unfitted_runs(tmp_path, capsys):
+    rec_mod, head, gid = _load("record"), _head(), "w10p0_l0p50"
+    _workdir(tmp_path / "commits", gid, (head, head, "0" * 40))
+    _refused(rec_mod, tmp_path, "commits", "different commits or images", capsys)
+    _workdir(tmp_path / "images", gid, (head,) * 3, images=("img", "img", "other"))
+    _refused(rec_mod, tmp_path, "images", "different commits or images", capsys)
+    _workdir(tmp_path / "result", gid, (head,) * 3)
+    (tmp_path / "result" / gid / "5e+19" / "result.json").write_text(
+        json.dumps(_result(gid, 2e20)), "utf-8")  # fmt: skip
+    _refused(rec_mod, tmp_path, "result", "another run", capsys)
+    _workdir(tmp_path / "pins", gid, (head,) * 3)
+    pins = tmp_path / "pins" / gid / "5e+19" / "pins.json"
+    pins.write_text(json.dumps({"commit": head, "image": "img", "gid": gid, "peak": "2e+20"}),
+                    "utf-8")  # fmt: skip
+    _refused(rec_mod, tmp_path, "pins", "another run", capsys)
+    _workdir(tmp_path / "partial", gid, (head,) * 3)
+    for f in (tmp_path / "partial" / gid / "2e+20").iterdir():
+        f.unlink()
+    _refused(rec_mod, tmp_path, "partial", "a record needs", capsys)
+    _workdir(tmp_path / "unfitted", gid, (head,) * 3)
+    r = _result(gid, 1e20) | {"edge_fit": None}
+    (tmp_path / "unfitted" / gid / "1e+20" / "result.json").write_text(json.dumps(r), "utf-8")
+    _refused(rec_mod, tmp_path, "unfitted", "without the fitted poly length bias", capsys)
+
+
+def test_variant_builds_the_committed_cell_at_one_peak(tmp_path, monkeypatch):
+    """variant.run asks for the calibrated values with the fitted bias, builds the cell of the
+    geometry with both source/drain parts at the given peak, and sweeps it QS with the source and
+    drain on the selected 2D mesh, over polarity times U_GRID, resuming from its state."""
+    from types import SimpleNamespace
+
+    from gf180tcad.tcad import meshconv
+
+    v = _load("variant")
+    seen = {}
+    proc = SimpleNamespace(polarity="p", values=lambda: {"poly_bias_nm": 61.0})
+    monkeypatch.setattr(v, "load_params_2d",
+                        lambda dev, params: seen.setdefault("params", (dev, params))
+                        and (proc, "cal", {"delta_nm": 61.0}))  # fmt: skip
+    monkeypatch.setattr(v, "geometry_of", lambda dev, gid: ("geom", dev, gid))
+    monkeypatch.setattr(v.st, "cell", lambda dev, g: ("cell", dev, g))
+
+    def build(p, cell, **kw):
+        seen["build"] = (p, cell, kw)
+        return SimpleNamespace(sd_straggle_um=0.04)
+
+    monkeypatch.setattr(v.st, "build", build)
+
+    def simulate(p, geometry, **kw):
+        seen["simulate"] = (p, geometry, kw)
+        return "cv"
+
+    monkeypatch.setattr(v.moscap2d, "simulate", simulate)
+    monkeypatch.setattr(v.moscap2d, "to_dict", lambda cv: {"cv": cv})
+    d = v.run("w10p0_l2p00", 2e20, tmp_path)
+    assert seen["params"] == ("pfet_05v0", "calibrated")
+    p, cell, kw = seen["build"]
+    assert p is proc and cell == ("cell", "pfet_05v0", ("geom", "pfet_05v0", "w10p0_l2p00"))
+    assert kw == {"with_sd": True, "sd_peak_cm3": 2e20}
+    p, geometry, kw = seen["simulate"]
+    assert p is proc and geometry is None
+    assert kw["vg"] == tuple(-u + 0.0 for u in v.U_GRID)  # the pfet: Vg = -u
+    assert (kw["with_sd"], kw["method"]) == (True, "qs")
+    assert kw["mesh"] == meshconv.selected_spec("pfet_05v0", 2)
+    assert kw["state_dir"] == tmp_path / "state_qs"
+    assert (d["gid"], d["sd_peak_cm3"], d["sd_straggle_um"], d["poly_bias_nm"]) == (
+        "w10p0_l2p00", 2e20, 0.04, 61.0)  # fmt: skip
+    assert (d["calibration_sha256"], d["edge_fit"]) == ("cal", {"delta_nm": 61.0})
+
+
+def test_grid_is_on_the_2d_jobs_grid():
+    """Every bias of U_GRID is a bias of the committed 2D cells' sweep (CV_VG), so the 1e20 run
+    can be compared with the committed cell at each of them."""
+    assert set(_load("variant").U_GRID) <= set(process.CV_VG)

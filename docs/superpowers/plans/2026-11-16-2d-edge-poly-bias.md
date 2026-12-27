@@ -135,6 +135,7 @@ E4 follows E3b.
     - As built: the grid is the 2D test driver's 21 biases (`U_GRID`), so `case_sd` can call `variant.run` and its sandbox rerun can equal the record.
   - [ ] The six runs (two cells, three peaks), one 16 GiB job at a time, queued after the #108 cells; then the records, in their own PR.
   - [ ] In that PR: `case_sd` calls `variant.run`; `test_pfet_sd_doping_insensitive` becomes the host test of the pages' numbers and the sandbox comparison with the record; the strict expected failures go; the pages' numbers come from the records.
+    - Also a host test that each record's 1e20 curve equals the committed cell's `cv.csv` at its 21 biases, all of which are on the committed sweep (`test_grid_is_on_the_2d_jobs_grid`).
   - [ ] The `pfet_05v0.toml` note, in the next restamp, with #294 and #296.
 
 ## Task E4: check the depletion crossing

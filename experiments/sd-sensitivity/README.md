@@ -18,6 +18,8 @@ length bias. Only its peak differs: 5e19, 1e20 or 2e20 cm⁻³. The cells are L 
 - A clean checkout: [`run.py`](run.py) returns 2 and runs nothing when `git status` lists a change.
 - The docker group and [`tools/sandbox-run`](../../tools/sandbox-run), as for any TCAD job.
 - No other 16 GiB sandbox job running: each run is one.
+  [Issue #203](https://github.com/mithro/gf180-tcad/issues/203) puts a run of the driver's two
+  cases, on the same 21 biases, at about 7.5 hours.
 - A work directory outside the repository, for example `~/.cache/gf180-tcad/sd-sensitivity`.
 
 ## Steps
@@ -53,4 +55,8 @@ directory. [`record.py`](record.py) returns 0 and refuses runs of different comm
 - **"began under other pins":** that peak started at another commit or image. Remove its work
   directory to start it again.
 - **A nonzero return code from a run:** the log file in its work directory holds the sandbox job's
-  output.
+  output. Running the same command again resumes the peak from its saved points, also after 137,
+  the code of a job stopped for memory.
+- **[`record.py`](record.py) refuses runs of different commits or images:** the peaks of one
+  record must run at one commit. Remove the work directories of the peaks from the older commit
+  and run them again.
