@@ -2450,7 +2450,8 @@ def depletion_doping_figure(palette: str, roots: Roots = DEFAULT_ROOTS,
         for i, (label, move, colour) in enumerate(rows):
             ax.barh(i, move, color=pal[colour], gid=label)
             gap = span * STYLE["label_lift"] * (1 if move >= 0 else -1)
-            ax.text(move + gap, i, f"{_signed_unless_zero(move, STYLE['dshift_digits'])} mV", va="center",
+            value = _signed_unless_zero(move, STYLE["dshift_digits"])
+            ax.text(move + gap, i, f"{value} mV", va="center",
                     ha="left" if move >= 0 else "right", color=pal["text"])  # fmt: skip
         ax.axvline(0, color=pal["text"], lw=ef.STYLE["edge_width"], gid="zero")
         ax.set_yticks(range(len(rows)), [label for label, _, _ in rows])

@@ -711,13 +711,13 @@ def test_swept_sentences_bind_their_keys(tag):
                 pos = sentence.index(f"{{{{ lim_dshift_{tag}_dip_{key}_{which} }}}}")
                 # the nearest reach phrase before the value names this value's reach
                 before = {p: sentence.rfind(p, 0, pos) for p in words.values()}
+                assert max(before.values()) >= 0, (tag, key, "no reach named", sentence)
                 assert max(before, key=before.get) == phrase, (tag, key, sentence)
     for kind in ("inv_mv", "c_min"):
         (sentence,) = [x for x in _sentences_with(page, f"lim_dshift_{tag}_committed_{kind}")]
         order = [sentence.index(f"{{{{ lim_dshift_{tag}_{v}_{kind} }}}}")
                  for v in ("committed", "nobias", "bare")]  # fmt: skip
         assert order == sorted(order), (tag, kind, sentence)
-    (sentence,) = _sentences_with(page, f"lim_dshift_{tag}_committed_inv_mv")
     assert "in the order committed, drawn poly length and neither" in " ".join(
         _sentences_with(page, f"lim_dshift_{tag}_bare_inv_mv")
     )
