@@ -748,7 +748,9 @@ def test_doping_bar_alt_text_holds(figure, device, gid, pal):
     assert alt.startswith(":alt: " + {len(_BAR_WORDS): "Seven"}[len(move)] + " horizontal bars "), (
         alt
     )
-    assert "and the no source and drain bar is muted." in alt, alt
+    muted = ("and that bar is muted." if longest == "nosd+nobias"
+             else "and the no source and drain bar is muted.")  # fmt: skip
+    assert muted in alt, alt
     bars = [
         b
         for b in lf.depletion_doping_figure(pal, lf.DEFAULT_ROOTS, (device, gid)).axes[0].patches
@@ -762,16 +764,19 @@ def test_doping_bar_alt_text_holds(figure, device, gid, pal):
 
 
 @pytest.mark.parametrize("pal", ["light", "dark"])
-def test_pfet05_reach_alt_text_holds(pal):
-    """The pfet W10/L0.5 reach figure's alt text on the record: half the reach dips deeper than
+@pytest.mark.parametrize("tag", list(SWEPT))
+def test_reach_alt_text_holds(tag, pal):
+    """Each swept cell's reach figure alt text on the record: half the reach dips deeper than
     the reach as committed, its least Cgg between that one's and the cell's without a source and
     drain; twice the reach has its least Cgg and its crossing at the u values the text states."""
     import re
 
     page = (REPO_ROOT / "docs/limitations/moscap2d.md").read_text("utf-8")
-    alt = _alt(page, "depletion-reach-pfet05", pal)
-    rec = _record("pfet_05v0", "w10p0_l0p50")["variants"]
-    assert rec["nobias"]["vg"][0] == 5.0  # pfet: u = -Vg, so index 0 is u = -5 V
+    alt = _alt(page, f"depletion-reach-{tag}", pal)
+    device, gid = SWEPT[tag]
+    rec = _record(device, gid)["variants"]
+    sign = 1 if device.startswith("nfet") else -1  # u = polarity * Vg
+    assert sign * rec["nobias"]["vg"][0] == -5.0  # index 0 is u = -5 V
     c = {n: rec[n]["cgg_total_ff"] for n in ("nobias", "reach-half", "reach-double", "nosd+nobias")}
     assert "Half the reach dips deeper than the committed reach, towards the curve without" in alt
     assert c["reach-half"][0] - min(c["reach-half"]) > c["nobias"][0] - min(c["nobias"])
@@ -780,7 +785,7 @@ def test_pfet05_reach_alt_text_holds(pal):
     at, cross = (float(g.replace("−", "-")) for g in m.groups())
     vg = rec["reach-double"]["vg"]
     k = c["reach-double"].index(min(c["reach-double"]))
-    assert round(-vg[k], 1) == at
+    assert round(sign * vg[k], 1) == at
     assert round(rec["reach-double"]["u_dep_v"], 1) == cross
 
 

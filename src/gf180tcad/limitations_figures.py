@@ -3890,7 +3890,11 @@ def _svg_of(draw: Callable) -> Callable[[str, Roots], bytes]:
         with matplotlib.rc_context(ef.palette_rc(palette)):
             return _stable_clip_ids(ef.svg_bytes(draw(palette, roots)))
 
-    svg.__doc__ = f":func:`{draw.__name__}` as SVG bytes, saved inside the palette's rc context."
+    # a functools.partial (a figure of DSHIFT_SWEPT) is named by its function and its arguments
+    func = getattr(draw, "func", draw)
+    args = ", ".join(f"{k}={v!r}" for k, v in getattr(draw, "keywords", {}).items())
+    name = f":func:`{func.__name__}`" + (f" with ``{args}``" if args else "")
+    svg.__doc__ = f"{name} as SVG bytes, saved inside the palette's rc context."
     return svg
 
 
