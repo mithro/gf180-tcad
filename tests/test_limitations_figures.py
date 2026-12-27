@@ -70,6 +70,12 @@ FIGURES = [
     "depletion-pfet05",
     "depletion-doping-pfet05",
     "depletion-reach-pfet05",
+    *(
+        f"depletion{kind}-{tag}"
+        for tag in lf.DSHIFT_SWEPT
+        if tag != "pfet05"
+        for kind in ("", "-doping", "-reach")
+    ),
     "depletion-mesh-cgg",
     "depletion-mesh-pfet",
     "depletion-mesh-cgg-pfet",
@@ -1112,7 +1118,9 @@ def _check_depletion_doping(fig, cell):
             pal[colour]
         )
         text = words[i]
-        assert text.get_text() == f"{move:+.1f} mV", (label, text.get_text())
+        # a move that rounds to zero is written unsigned; its bar's side carries the sign
+        want = f"{move:+.1f}" if round(move, 1) else f"{abs(move):.1f}"
+        assert text.get_text() == f"{want} mV", (label, text.get_text())
         # at the bar's end, on its outer side
         assert (text.get_position()[0] - move) * (1 if move >= 0 else -1) > 0, label
         assert matplotlib.colors.to_hex(text.get_color()) == matplotlib.colors.to_hex(pal["text"])
@@ -1306,6 +1314,36 @@ def check_depletion_reach_pfet05(fig):
         "nobias": ("reach as committed", "-"), "reach_half": ("reach ×0.5", "--"),
         "reach_double": ("reach ×2", ":"), "bare": ("no source/drain", "--"),
     }, lf.DSHIFT_PFET05_CELL, lf.STYLE["dshift_u_wide_v"])  # fmt: skip
+
+
+def _swept_draws() -> dict:
+    """The draw function and check of each figure of each cell of lf.DSHIFT_SWEPT but the pfet
+    W10/L0.5 cell, which has its own: the variants, the doping bars, the reach curves."""
+    import functools
+
+    out = {}
+    for tag, cell in lf.DSHIFT_SWEPT.items():
+        if tag == "pfet05":
+            continue
+        window = lf.DSHIFT_REACH_WINDOW.get(tag)
+        out[f"depletion-{tag}"] = (
+            functools.partial(lf.depletion_cell_figure, cell=cell),
+            functools.partial(_check_dshift, variants=lf.DSHIFT_CELL_VARIANTS, looks={
+                "committed": ("committed cell", "-"), "nobias": ("no poly bias", "--"),
+                "bare": ("no bias, no source/drain", "--")}, cell=cell),
+        )  # fmt: skip
+        out[f"depletion-doping-{tag}"] = (
+            functools.partial(lf.depletion_doping_figure, cell=cell),
+            functools.partial(_check_depletion_doping, cell=cell),
+        )
+        out[f"depletion-reach-{tag}"] = (
+            functools.partial(lf.depletion_reach_figure, cell=cell, window=window),
+            functools.partial(_check_dshift, variants=lf.DSHIFT_REACH, looks={
+                "nobias": ("reach as committed", "-"), "reach_half": ("reach ×0.5", "--"),
+                "reach_double": ("reach ×2", ":"), "bare": ("no source/drain", "--")},
+                cell=cell, window=window),
+        )  # fmt: skip
+    return out
 
 
 def check_depletion_reach(fig):
@@ -2194,6 +2232,7 @@ CHECKS = {
     "depletion-pfet05": (lf.depletion_pfet05_figure, check_depletion_pfet05),
     "depletion-doping-pfet05": (lf.depletion_doping_pfet05_figure, check_depletion_doping_pfet05),
     "depletion-reach-pfet05": (lf.depletion_reach_pfet05_figure, check_depletion_reach_pfet05),
+    **_swept_draws(),
     "depletion-mesh-cgg": (lf.depletion_mesh_cgg_figure, check_depletion_mesh_cgg),
     "depletion-mesh-pfet": (lf.depletion_mesh_pfet_figure, check_depletion_mesh_pfet),
     "depletion-mesh-cgg-pfet": (lf.depletion_mesh_cgg_pfet_figure, check_depletion_mesh_cgg_pfet),
@@ -2568,3 +2607,22 @@ def test_the_precision_timing_compares_the_same_points():
     base = recs[0]["c_per_area_ff_um2"]
     diff = max(abs(a - b) / abs(b) for r in recs for a, b in zip(r["c_per_area_ff_um2"], base))
     assert subs["lim_prec_diff"] == lf._sci(diff)
+
+
+def test_swept_figures_draw_their_cell():
+    """The docs build draws each swept cell's figures from lf.FIGURES: each registered variants,
+    doping and reach figure of a cell of lf.DSHIFT_SWEPT is bound to that cell (and the reach
+    figure to its window), so no figure falls back to the default cell."""
+    figures = lf._swept_figures()
+    for tag, cell in lf.DSHIFT_SWEPT.items():
+        if tag == "pfet05":
+            continue
+        for kind in ("", "-doping", "-reach"):
+            assert figures[f"depletion{kind}-{tag}"].keywords["cell"] == cell, (tag, kind)
+            # what the docs build draws: the registered SVG names the function and the cell
+            doc = lf.FIGURES[f"depletion{kind}-{tag}"].__doc__
+            want = {"": "depletion_cell_figure", "-doping": "depletion_doping_figure",
+                    "-reach": "depletion_reach_figure"}[kind]  # fmt: skip
+            assert f":func:`{want}` with ``cell={cell!r}" in doc, doc
+        reach = figures[f"depletion-reach-{tag}"]
+        assert reach.keywords["window"] == lf.DSHIFT_REACH_WINDOW.get(tag)

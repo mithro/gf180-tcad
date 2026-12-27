@@ -143,4 +143,8 @@ E4 follows E3b.
 - [ ] With δ fitted, recompute the 2D-only depletion shift of [issue #108](https://github.com/mithro/gf180-tcad/issues/108) at every cell, and record whether the edge correction moved it. Update #108 and the page.
   - [x] nfet W10/L0.6 (experiments/depletion-shift): the source/drain doping carries the shift, not their contacts; the fitted bias reduces it.
   - [x] pfet W10/L0.7: the same, with shifts of the same size; its bare cell lies beyond the tolerance on the positive side.
-  - [ ] The other cells.
+  - [x] The six doping changes (peak, junction depth, reach under the gate), on nfet W10/L0.6 (#356), pfet W10/L0.7 (#360) and nfet W10/L0.7 (#361): each cell's crossing is most sensitive to the reach. Each holds on the next finer mesh (#359, #362, #363).
+  - [x] pfet W10/L0.5 (#365): the same reading; twice the reach changes the curve's shape.
+  - [x] nfet W10/L1.0 (PR #370): the same reading. The cells swept since the first three come from one table (`DSHIFT_SWEPT`).
+  - [ ] The finer-mesh checks of pfet W10/L0.5 (running) and nfet W10/L1.0 (queued).
+  - [ ] The other cells: pfet W10/L1.0, nfet W10/L2.0, pfet W10/L2.0, nfet W1.6/L0.7 and pfet W1.6/L0.7 (queued, `tmp/six-cells-runs.log`).
