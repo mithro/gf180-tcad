@@ -2279,6 +2279,12 @@ def _dshift_substitutions(roots: Roots) -> dict[str, str]:
     return out
 
 
+def _signed(x: float, digits: int) -> str:
+    """``x`` to ``digits`` decimals with its sign, or unsigned when it rounds to zero (a bar's
+    side, or the words around it, carry the sign then): "+1.2", "-0.4", "0.0"."""
+    return f"{x:+.{digits}f}" if round(x, digits) else f"{abs(x):.{digits}f}"
+
+
 def _dshift_cell_substitutions(roots: Roots, tag: str, cell: tuple[str, str]) -> dict[str, str]:
     """The ``lim_dshift_<tag>_*`` substitutions of one cell of :data:`DSHIFT_SWEPT`: each variant
     of :data:`DSHIFT_CELL_VARIANTS` with its shifts and least Cgg, SPICE's least Cgg, the fitted
@@ -2295,21 +2301,21 @@ def _dshift_cell_substitutions(roots: Roots, tag: str, cell: tuple[str, str]) ->
     out[f"lim_dshift_{tag}_spice_c_min"] = f"{min(spice):.{c_digits}f}"
     for key, name in DSHIFT_CELL_VARIANTS.items():
         v = qrec[name]
-        out[f"lim_dshift_{tag}_{key}_dep_mv"] = f"{v['dv_dep_v'] * mv:+.{digits}f}"
-        out[f"lim_dshift_{tag}_{key}_inv_mv"] = f"{v['dv_inv_v'] * mv:+.{digits}f}"
+        out[f"lim_dshift_{tag}_{key}_dep_mv"] = _signed(v["dv_dep_v"] * mv, digits)
+        out[f"lim_dshift_{tag}_{key}_inv_mv"] = _signed(v["dv_inv_v"] * mv, digits)
         out[f"lim_dshift_{tag}_{key}_c_min"] = f"{min(v['cgg_total_ff']):.{c_digits}f}"
     qdep = {k: qrec[n]["u_dep_v"] for k, n in DSHIFT_CELL_VARIANTS.items()}
     out[f"lim_dshift_{tag}_bias_nm"] = f"{qrec['committed']['poly_bias_nm']:g}"
-    out[f"lim_dshift_{tag}_sd_nobias_mv"] = f"{(qdep['nobias'] - qdep['bare']) * mv:+.{digits}f}"
-    out[f"lim_dshift_{tag}_bias_mv"] = f"{(qdep['committed'] - qdep['nobias']) * mv:+.{digits}f}"
+    out[f"lim_dshift_{tag}_sd_nobias_mv"] = _signed((qdep["nobias"] - qdep["bare"]) * mv, digits)
+    out[f"lim_dshift_{tag}_bias_mv"] = _signed((qdep["committed"] - qdep["nobias"]) * mv, digits)
     for key, (name, _label, _colour) in DSHIFT_DOPING.items():
         v = qrec[name]
-        out[f"lim_dshift_{tag}_doping_{key}_dep_mv"] = f"{v['dv_dep_v'] * mv:+.{digits}f}"
-        out[f"lim_dshift_{tag}_doping_{key}_move_mv"] = (
-            f"{(v['u_dep_v'] - qdep['nobias']) * mv:+.{digits}f}"
+        out[f"lim_dshift_{tag}_doping_{key}_dep_mv"] = _signed(v["dv_dep_v"] * mv, digits)
+        out[f"lim_dshift_{tag}_doping_{key}_move_mv"] = _signed(
+            (v["u_dep_v"] - qdep["nobias"]) * mv, digits
         )
-    out[f"lim_dshift_{tag}_doping_bare_move_mv"] = (
-        f"{(qdep['bare'] - qdep['nobias']) * mv:+.{digits}f}"
+    out[f"lim_dshift_{tag}_doping_bare_move_mv"] = _signed(
+        (qdep["bare"] - qdep["nobias"]) * mv, digits
     )
     pol = DEVICES[device].polarity
     for key, name in (("nobias", "nobias"), ("reach_half", "reach-half"),
@@ -2317,7 +2323,7 @@ def _dshift_cell_substitutions(roots: Roots, tag: str, cell: tuple[str, str]) ->
         c, vg = qrec[name]["cgg_total_ff"], qrec[name]["vg"]
         k = c.index(min(c))
         out[f"lim_dshift_{tag}_dip_{key}_ff"] = f"{c[0] - c[k]:.{c_digits}f}"
-        out[f"lim_dshift_{tag}_dip_{key}_u_v"] = f"{pol * vg[k]:+.{STYLE['dshift_u_digits']}f}"
+        out[f"lim_dshift_{tag}_dip_{key}_u_v"] = _signed(pol * vg[k], STYLE["dshift_u_digits"])
     return out
 
 
@@ -2436,7 +2442,7 @@ def depletion_doping_figure(palette: str, roots: Roots = DEFAULT_ROOTS,
         for i, (label, move, colour) in enumerate(rows):
             ax.barh(i, move, color=pal[colour], gid=label)
             gap = span * STYLE["label_lift"] * (1 if move >= 0 else -1)
-            ax.text(move + gap, i, f"{move:+.{STYLE['dshift_digits']}f} mV", va="center",
+            ax.text(move + gap, i, f"{_signed(move, STYLE['dshift_digits'])} mV", va="center",
                     ha="left" if move >= 0 else "right", color=pal["text"])  # fmt: skip
         ax.axvline(0, color=pal["text"], lw=ef.STYLE["edge_width"], gid="zero")
         ax.set_yticks(range(len(rows)), [label for label, _, _ in rows])
@@ -2511,8 +2517,7 @@ def depletion_mesh_figure(palette: str, roots: Roots = DEFAULT_ROOTS,
             ax.barh(i, d, color=pal[colour], gid=label)
             gap = span * STYLE["label_lift"] * (1 if d >= 0 else -1)
             # a change that rounds to zero is written unsigned: its sign is the bar's side
-            sign = "+" if round(d, STYLE["dshift_digits"]) else ""
-            ax.text(d + gap, i, f"{abs(d) if not sign else d:{sign}.{STYLE['dshift_digits']}f} mV",
+            ax.text(d + gap, i, f"{_signed(d, STYLE['dshift_digits'])} mV",
                     va="center",
                     ha="left" if d >= 0 else "right", color=pal["text"])  # fmt: skip
         ax.axvline(0, color=pal["text"], lw=ef.STYLE["edge_width"], gid="zero")

@@ -594,25 +594,23 @@ def test_page_numbers_are_the_records():
         names = {"committed": "committed", "nobias": "nobias", "bare": "nosd+nobias"}
         for key, name in names.items():
             v = qrec[name]
-            want[f"lim_dshift_{tag}_{key}_dep_mv"] = f"{v['dv_dep_v'] * 1e3:+.{digits}f}"
-            want[f"lim_dshift_{tag}_{key}_inv_mv"] = f"{v['dv_inv_v'] * 1e3:+.{digits}f}"
+            want[f"lim_dshift_{tag}_{key}_dep_mv"] = _sgn(v["dv_dep_v"] * 1e3, digits)
+            want[f"lim_dshift_{tag}_{key}_inv_mv"] = _sgn(v["dv_inv_v"] * 1e3, digits)
             want[f"lim_dshift_{tag}_{key}_c_min"] = f"{min(v['cgg_total_ff']):.{c_digits}f}"
         qdep = {n: v["u_dep_v"] * 1e3 for n, v in qrec.items()}
-        want[f"lim_dshift_{tag}_sd_nobias_mv"] = (
-            f"{qdep['nobias'] - qdep['nosd+nobias']:+.{digits}f}"
-        )
-        want[f"lim_dshift_{tag}_bias_mv"] = f"{qdep['committed'] - qdep['nobias']:+.{digits}f}"
+        want[f"lim_dshift_{tag}_sd_nobias_mv"] = _sgn(qdep["nobias"] - qdep["nosd+nobias"], digits)
+        want[f"lim_dshift_{tag}_bias_mv"] = _sgn(qdep["committed"] - qdep["nobias"], digits)
         for key, name in {"peak_half": "peak-half", "peak_double": "peak-double",
                           "depth_shallow": "depth-shallow", "depth_deep": "depth-deep",
                           "reach_half": "reach-half", "reach_double": "reach-double"}.items():  # fmt: skip
-            want[f"lim_dshift_{tag}_doping_{key}_dep_mv"] = (
-                f"{qrec[name]['dv_dep_v'] * 1e3:+.{digits}f}"
+            want[f"lim_dshift_{tag}_doping_{key}_dep_mv"] = _sgn(
+                qrec[name]["dv_dep_v"] * 1e3, digits
             )
-            want[f"lim_dshift_{tag}_doping_{key}_move_mv"] = (
-                f"{qdep[name] - qdep['nobias']:+.{digits}f}"
+            want[f"lim_dshift_{tag}_doping_{key}_move_mv"] = _sgn(
+                qdep[name] - qdep["nobias"], digits
             )
-        want[f"lim_dshift_{tag}_doping_bare_move_mv"] = (
-            f"{qdep['nosd+nobias'] - qdep['nobias']:+.{digits}f}"
+        want[f"lim_dshift_{tag}_doping_bare_move_mv"] = _sgn(
+            qdep["nosd+nobias"] - qdep["nobias"], digits
         )
         target = calcv.load_target(device, geometry_of(device, gid))
         want[f"lim_dshift_{tag}_spice_c_min"] = f"{min(target.tt.cgg_ff):.{c_digits}f}"
@@ -623,8 +621,14 @@ def test_page_numbers_are_the_records():
             c, vg = qrec[name]["cgg_total_ff"], qrec[name]["vg"]
             k = min(range(len(c)), key=c.__getitem__)
             want[f"lim_dshift_{tag}_dip_{key}_ff"] = f"{c[0] - c[k]:.{c_digits}f}"
-            want[f"lim_dshift_{tag}_dip_{key}_u_v"] = f"{sign * vg[k]:+.2f}"  # 0.05 V grid
+            want[f"lim_dshift_{tag}_dip_{key}_u_v"] = _sgn(sign * vg[k], 2)  # 0.05 V grid
     assert subs == want
+
+
+def _sgn(x: float, digits: int) -> str:
+    """x with its sign to ``digits`` decimals, unsigned when it rounds to zero (the page's rule
+    since the review of #363)."""
+    return f"{x:+.{digits}f}" if round(x, digits) else f"{abs(x):.{digits}f}"
 
 
 def test_swept_cells_are_the_figure_modules():
@@ -674,6 +678,85 @@ def test_every_cell_is_most_sensitive_to_the_reach(device, gid):
         abs(move[n]) for n in others
     )
     assert move["reach-half"] > 0 > move["reach-double"]
+    tag = next((t for t, c in SWEPT.items() if c == (device, gid)), None)
+    if tag is not None:  # the swept cells' sections say it in one form, bound to their keys
+        import re
+
+        page = " ".join((REPO_ROOT / "docs/limitations/moscap2d.md").read_text("utf-8").split())
+        assert re.search(r"Of the three properties, the crossing is most sensitive to the reach under "
+                         r"the gate\. Halving the reach moves it by \{\{ lim_dshift_" + tag
+                         + r"_doping_reach_half_move_mv \}\} mV", page), tag  # fmt: skip
+
+
+def _sentences_with(page: str, key: str) -> list[str]:
+    """The sentences of ``page`` (whitespace joined) that hold the substitution ``key``."""
+    import re
+
+    text = " ".join(page.split())
+    return [x for x in re.split(r"(?<=\.) (?=[A-Z{])", text) if f"{{{{ {key} }}}}" in x]
+
+
+@pytest.mark.parametrize("tag", list(SWEPT))
+def test_swept_sentences_bind_their_keys(tag):
+    """In each swept cell's section, each dip value sits in the sentence naming its reach, and
+    the inversion shifts and least Cgg are listed in the order the sentence names."""
+    page = (REPO_ROOT / "docs/limitations/moscap2d.md").read_text("utf-8")
+    words = {"reach_half": "half the reach", "nobias": "reach as committed",
+             "reach_double": "twice the reach"}  # fmt: skip
+    for key, phrase in words.items():
+        for which in ("ff", "u_v"):
+            found = _sentences_with(page, f"lim_dshift_{tag}_dip_{key}_{which}")
+            assert found, (tag, key, which)
+            for sentence in found:
+                pos = sentence.index(f"{{{{ lim_dshift_{tag}_dip_{key}_{which} }}}}")
+                # the nearest reach phrase before the value names this value's reach
+                before = {p: sentence.rfind(p, 0, pos) for p in words.values()}
+                assert max(before, key=before.get) == phrase, (tag, key, sentence)
+    for kind in ("inv_mv", "c_min"):
+        (sentence,) = [x for x in _sentences_with(page, f"lim_dshift_{tag}_committed_{kind}")]
+        order = [sentence.index(f"{{{{ lim_dshift_{tag}_{v}_{kind} }}}}")
+                 for v in ("committed", "nobias", "bare")]  # fmt: skip
+        assert order == sorted(order), (tag, kind, sentence)
+    (sentence,) = _sentences_with(page, f"lim_dshift_{tag}_committed_inv_mv")
+    assert "in the order committed, drawn poly length and neither" in " ".join(
+        _sentences_with(page, f"lim_dshift_{tag}_bare_inv_mv")
+    )
+
+
+def test_unswept_list_is_the_cells_without_a_record():
+    """The page's list of the calibrated 2D cells not swept names exactly the cells with no
+    depletion-shift record, by device, in the order L then W."""
+    import re
+
+    page = " ".join((REPO_ROOT / "docs/limitations/moscap2d.md").read_text("utf-8").split())
+    para = page[page.index("The other calibrated 2D cells are not swept") :].split(
+        " (moscap2d-l10)"
+    )[0]
+    tree = REPO_ROOT / "results" / "tcad" / "moscap2d"
+    for device in ("nfet_05v0", "pfet_05v0"):
+        cells = sorted(p.name for p in (tree / device / "calibrated").iterdir())
+        left = [g for g in cells if not (ROOT / f"{device}-{g}.json").exists()]
+        geoms = [geometry_of(device, g) for g in left]
+        named = [f"W = {g.w_um:g} µm" if g.w_um != 10 else f"L = {g.l_um:g} µm"
+                 for g in sorted(geoms, key=lambda g: (g.w_um != 10, g.l_um))]  # fmt: skip
+        want = named[0] if len(named) == 1 else ", ".join(named[:-1]) + " and " + named[-1]
+        kind = device[:4]
+        found = re.search(rf"For the {kind} they are at (.+?)\.(?: |$)", para)
+        assert found and found.group(1) == want, (device, found and found.group(1), want)
+
+
+@pytest.mark.parametrize("tag", list(SWEPT))
+def test_swept_variants_alt_text_names_the_drawn_styles(tag):
+    """Each swept cell's variants figure alt text names the line styles the figure check pins
+    (tests/test_limitations_figures.py: committed solid, drawn length dashed, no source/drain
+    muted dashed; SPICE dotted)."""
+    page = (REPO_ROOT / "docs/limitations/moscap2d.md").read_text("utf-8")
+    for pal in ("light", "dark"):
+        alt = _alt(page, f"depletion-{tag}", pal)
+        assert (
+            "SPICE TT is dotted and the committed cell solid. The cell at the drawn poly length "
+            "is dashed, and the cell without a source and drain muted dashed."
+        ) in alt, alt
 
 
 # The names the bar figures' alt texts give the doping changes, and their record names.

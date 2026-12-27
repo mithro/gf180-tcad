@@ -1118,7 +1118,9 @@ def _check_depletion_doping(fig, cell):
             pal[colour]
         )
         text = words[i]
-        assert text.get_text() == f"{move:+.1f} mV", (label, text.get_text())
+        # a move that rounds to zero is written unsigned; its bar's side carries the sign
+        want = f"{move:+.1f}" if round(move, 1) else f"{abs(move):.1f}"
+        assert text.get_text() == f"{want} mV", (label, text.get_text())
         # at the bar's end, on its outer side
         assert (text.get_position()[0] - move) * (1 if move >= 0 else -1) > 0, label
         assert matplotlib.colors.to_hex(text.get_color()) == matplotlib.colors.to_hex(pal["text"])
@@ -2617,6 +2619,10 @@ def test_swept_figures_draw_their_cell():
             continue
         for kind in ("", "-doping", "-reach"):
             assert figures[f"depletion{kind}-{tag}"].keywords["cell"] == cell, (tag, kind)
-            assert f"depletion{kind}-{tag}" in lf.FIGURES
+            # what the docs build draws: the registered SVG names the function and the cell
+            doc = lf.FIGURES[f"depletion{kind}-{tag}"].__doc__
+            want = {"": "depletion_cell_figure", "-doping": "depletion_doping_figure",
+                    "-reach": "depletion_reach_figure"}[kind]  # fmt: skip
+            assert f":func:`{want}` with ``cell={cell!r}" in doc, doc
         reach = figures[f"depletion-reach-{tag}"]
         assert reach.keywords["window"] == lf.DSHIFT_REACH_WINDOW.get(tag)
