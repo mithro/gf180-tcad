@@ -58,5 +58,5 @@ directory. [`record.py`](record.py) returns 0 and refuses runs of different comm
   output. Running the same command again resumes the peak from its saved points, also after 137,
   the code of a job stopped for memory.
 - **[`record.py`](record.py) refuses runs of different commits or images:** the peaks of one
-  record must run at one commit. Remove the work directories of the peaks from the older commit
+  record must run at one commit and in one image. Remove the work directories of the peaks from the older commit
   and run them again.

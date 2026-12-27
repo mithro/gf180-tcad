@@ -117,13 +117,19 @@ def test_sandbox_call_pins_and_resume(tmp_path, monkeypatch):
 
 def test_workdir_inside_the_checkout_is_refused_first(monkeypatch, capsys):
     """A work directory tools/sandbox-run would refuse is refused before pins.json is written."""
+    import shutil
+
     run = _load("run")
     calls = []
     _fake_git(run, monkeypatch, calls=calls)
     work = REPO_ROOT / "tmp" / "sd-sensitivity-test-inside"
-    assert run.main(work, "w10p0_l0p50", ["1e+20"]) == 2
-    assert calls == [] and not work.exists()
-    assert "1e+20" in capsys.readouterr().err
+    shutil.rmtree(work, ignore_errors=True)
+    try:
+        assert run.main(work, "w10p0_l0p50", ["1e+20"]) == 2
+        assert calls == [] and not work.exists()
+        assert "1e+20" in capsys.readouterr().err
+    finally:  # a regressed check must not leave files that fail every later run
+        shutil.rmtree(work, ignore_errors=True)
 
 
 def _result(gid, peak, w=10.0):
@@ -223,9 +229,11 @@ def test_variant_builds_the_committed_cell_at_one_peak(tmp_path, monkeypatch):
     monkeypatch.setattr(v, "geometry_of", lambda dev, gid: ("geom", dev, gid))
     monkeypatch.setattr(v.st, "cell", lambda dev, g: ("cell", dev, g))
 
+    xs = SimpleNamespace(sd_straggle_um=0.04)
+
     def build(p, cell, **kw):
         seen["build"] = (p, cell, kw)
-        return SimpleNamespace(sd_straggle_um=0.04)
+        return xs
 
     monkeypatch.setattr(v.st, "build", build)
 
@@ -242,6 +250,7 @@ def test_variant_builds_the_committed_cell_at_one_peak(tmp_path, monkeypatch):
     assert kw == {"with_sd": True, "sd_peak_cm3": 2e20}
     p, geometry, kw = seen["simulate"]
     assert p is proc and geometry is None
+    assert kw["structure"] is xs  # the cross-section built at the peak, not one at 1e20
     assert kw["vg"] == tuple(-u + 0.0 for u in v.U_GRID)  # the pfet: Vg = -u
     assert (kw["with_sd"], kw["method"]) == (True, "qs")
     assert kw["mesh"] == meshconv.selected_spec("pfet_05v0", 2)
