@@ -220,34 +220,76 @@ def test_docs_build_offline(offline_html):
 
 _RACE_WORKER = textwrap.dedent(
     """
+    import itertools
+    import os
     import runpy
     import sys
+    import time
     from pathlib import Path
 
+    from gf180tcad import docgen
+
     conf = runpy.run_path(sys.argv[1])
-    release = conf.get("_release_lock", lambda app, exc=None: None)
-    generated = Path(sys.argv[1]).parent / "_generated"
-    for _ in range(2):
-        conf["_generate_results"](None)
+    generate, release = conf["_generate_results"], conf["_release_lock"]
+    docs = Path(sys.argv[2])
+    # docs/conf.py's own paths are one lock and one tree per checkout, not per process
+    here = Path(sys.argv[1]).parent
+    assert conf["_lock_path"] == here / ".generated.lock", conf["_lock_path"]
+    assert conf["_generated"] == here / "_generated", conf["_generated"]
+    # the real lock and swap of docs/conf.py, on a docs tree of the test's own
+    generate.__globals__["_generated"] = docs / "_generated"
+    generate.__globals__["_lock_path"] = docs / ".generated.lock"
+
+    builds = itertools.count()
+
+    def slow_generate(out):
+        # a stand-in for docgen.generate: a tree written file by file, slowly enough that a
+        # second build overlaps it; the figures themselves play no part in the race. Each
+        # build's names are its own, so a file a reader listed is gone once another build's
+        # tree is swapped in.
+        n = next(builds)
+        for k in range(int(sys.argv[3])):
+            f = out / f"d{k % 7}" / f"{os.getpid()}-{n}-{k}.txt"
+            f.parent.mkdir(exist_ok=True)
+            f.write_text(str(k), "utf-8")
+            time.sleep(float(sys.argv[4]))
+
+    docgen.generate = slow_generate
+    for _ in range(int(sys.argv[5])):
+        generate(None)
         # the read phase of a build: every file of the tree must stay put until the build ends
-        for f in sorted(p for p in generated.rglob("*") if p.is_file()):
+        # (slower than a build writes its tree, so the other build's swap lands mid-read)
+        for f in sorted(p for p in (docs / "_generated").rglob("*") if p.is_file()):
             f.read_bytes()
+            time.sleep(float(sys.argv[6]))
         release(None)
     """
 )
+# files per tree, seconds per file written, builds per worker, seconds per file read
+_RACE_FILES, _RACE_WRITE_S, _RACE_BUILDS, _RACE_READ_S = 60, 0.002, 4, 0.01
 
 
 def test_concurrent_docs_generation_does_not_race(tmp_path):
-    """Two builds of one checkout (issue #40) both finish and never see a missing file."""
+    """Two builds of one checkout (issue #40) both finish and never see a missing file.
+
+    Each worker runs docs/conf.py's own ``_generate_results`` and ``_release_lock`` on a docs
+    tree under ``tmp_path``, with ``docgen.generate`` replaced by a slow stand-in, so the test
+    exercises the lock and the swap in seconds rather than generating every figure four times
+    (issue #364). Without the lock, or with the lock released before the read phase, one
+    worker's swap or stale-tree cleanup removes files the other is reading, and that worker
+    fails."""
     script = tmp_path / "worker.py"
     script.write_text(_RACE_WORKER, encoding="utf-8")
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    args = [str(_RACE_FILES), str(_RACE_WRITE_S), str(_RACE_BUILDS), str(_RACE_READ_S)]
     procs = []
     for i in range(2):
         log = (tmp_path / f"w{i}.log").open("wb")
         procs.append(
             (
                 subprocess.Popen(
-                    [sys.executable, "-I", str(script), str(DOCS / "conf.py")],
+                    [sys.executable, "-I", str(script), str(DOCS / "conf.py"), str(docs), *args],
                     stdout=log,
                     stderr=subprocess.STDOUT,
                 ),
@@ -256,11 +298,46 @@ def test_concurrent_docs_generation_does_not_race(tmp_path):
         )
     codes = []
     for proc, log in procs:
-        codes.append(proc.wait(timeout=900))
+        codes.append(proc.wait(timeout=300))
         log.close()
     logs = [(tmp_path / f"w{i}.log").read_text(encoding="utf-8")[-2000:] for i in range(2)]
     assert codes == [0, 0], logs
-    assert not list(DOCS.glob("_generated.*")), "temporary directories left behind"
+    assert len(list((docs / "_generated").rglob("*.txt"))) == _RACE_FILES
+    assert not list(docs.glob("_generated.*")), "temporary directories left behind"
+
+
+def test_crashed_generation_keeps_the_previous_tree(tmp_path, monkeypatch):
+    """A build whose generation fails part way (issue #40) leaves the previous docs/_generated
+    as it was, no temporary tree behind, and the lock free for the next build."""
+    import runpy
+
+    conf = runpy.run_path(str(DOCS / "conf.py"))
+    generate, release = conf["_generate_results"], conf["_release_lock"]
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    monkeypatch.setitem(generate.__globals__, "_generated", docs / "_generated")
+    monkeypatch.setitem(generate.__globals__, "_lock_path", docs / ".generated.lock")
+
+    def good(out):
+        (out / "page.md").write_text("good", "utf-8")
+
+    def crash(out):
+        (out / "page.md").write_text("half", "utf-8")
+        raise RuntimeError("generation failed")
+
+    monkeypatch.setattr(docgen, "generate", good)
+    generate(None)
+    release(None)
+    monkeypatch.setattr(docgen, "generate", crash)
+    with pytest.raises(RuntimeError, match="generation failed"):
+        generate(None)
+    assert (docs / "_generated" / "page.md").read_text("utf-8") == "good"
+    assert not list(docs.glob("_generated.*")), "temporary directories left behind"
+    assert generate.__globals__["_lock_file"] is None, "the lock is still held"
+    import fcntl
+
+    with (docs / ".generated.lock").open("a+b") as probe:  # another build can take the lock
+        fcntl.flock(probe, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
 
 def test_unchanged_generated_files_keep_their_mtime(tmp_path):
