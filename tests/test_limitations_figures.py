@@ -70,6 +70,12 @@ FIGURES = [
     "depletion-pfet05",
     "depletion-doping-pfet05",
     "depletion-reach-pfet05",
+    *(
+        f"depletion{kind}-{tag}"
+        for tag in lf.DSHIFT_SWEPT
+        if tag != "pfet05"
+        for kind in ("", "-doping", "-reach")
+    ),
     "depletion-mesh-cgg",
     "depletion-mesh-pfet",
     "depletion-mesh-cgg-pfet",
@@ -1308,6 +1314,36 @@ def check_depletion_reach_pfet05(fig):
     }, lf.DSHIFT_PFET05_CELL, lf.STYLE["dshift_u_wide_v"])  # fmt: skip
 
 
+def _swept_draws() -> dict:
+    """The draw function and check of each figure of each cell of lf.DSHIFT_SWEPT but the pfet
+    W10/L0.5 cell, which has its own: the variants, the doping bars, the reach curves."""
+    import functools
+
+    out = {}
+    for tag, cell in lf.DSHIFT_SWEPT.items():
+        if tag == "pfet05":
+            continue
+        window = lf.DSHIFT_REACH_WINDOW.get(tag)
+        out[f"depletion-{tag}"] = (
+            functools.partial(lf.depletion_cell_figure, cell=cell),
+            functools.partial(_check_dshift, variants=lf.DSHIFT_CELL_VARIANTS, looks={
+                "committed": ("committed cell", "-"), "nobias": ("no poly bias", "--"),
+                "bare": ("no bias, no source/drain", "--")}, cell=cell),
+        )  # fmt: skip
+        out[f"depletion-doping-{tag}"] = (
+            functools.partial(lf.depletion_doping_figure, cell=cell),
+            functools.partial(_check_depletion_doping, cell=cell),
+        )
+        out[f"depletion-reach-{tag}"] = (
+            functools.partial(lf.depletion_reach_figure, cell=cell, window=window),
+            functools.partial(_check_dshift, variants=lf.DSHIFT_REACH, looks={
+                "nobias": ("reach as committed", "-"), "reach_half": ("reach ×0.5", "--"),
+                "reach_double": ("reach ×2", ":"), "bare": ("no source/drain", "--")},
+                cell=cell, window=window),
+        )  # fmt: skip
+    return out
+
+
 def check_depletion_reach(fig):
     """Solid: the reach as committed; dashed: half the reach; dotted: twice; muted dashed: no
     source/drain."""
@@ -2194,6 +2230,7 @@ CHECKS = {
     "depletion-pfet05": (lf.depletion_pfet05_figure, check_depletion_pfet05),
     "depletion-doping-pfet05": (lf.depletion_doping_pfet05_figure, check_depletion_doping_pfet05),
     "depletion-reach-pfet05": (lf.depletion_reach_pfet05_figure, check_depletion_reach_pfet05),
+    **_swept_draws(),
     "depletion-mesh-cgg": (lf.depletion_mesh_cgg_figure, check_depletion_mesh_cgg),
     "depletion-mesh-pfet": (lf.depletion_mesh_pfet_figure, check_depletion_mesh_pfet),
     "depletion-mesh-cgg-pfet": (lf.depletion_mesh_cgg_pfet_figure, check_depletion_mesh_cgg_pfet),
