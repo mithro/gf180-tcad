@@ -2605,3 +2605,18 @@ def test_the_precision_timing_compares_the_same_points():
     base = recs[0]["c_per_area_ff_um2"]
     diff = max(abs(a - b) / abs(b) for r in recs for a, b in zip(r["c_per_area_ff_um2"], base))
     assert subs["lim_prec_diff"] == lf._sci(diff)
+
+
+def test_swept_figures_draw_their_cell():
+    """The docs build draws each swept cell's figures from lf.FIGURES: each registered variants,
+    doping and reach figure of a cell of lf.DSHIFT_SWEPT is bound to that cell (and the reach
+    figure to its window), so no figure falls back to the default cell."""
+    figures = lf._swept_figures()
+    for tag, cell in lf.DSHIFT_SWEPT.items():
+        if tag == "pfet05":
+            continue
+        for kind in ("", "-doping", "-reach"):
+            assert figures[f"depletion{kind}-{tag}"].keywords["cell"] == cell, (tag, kind)
+            assert f"depletion{kind}-{tag}" in lf.FIGURES
+        reach = figures[f"depletion-reach-{tag}"]
+        assert reach.keywords["window"] == lf.DSHIFT_REACH_WINDOW.get(tag)
