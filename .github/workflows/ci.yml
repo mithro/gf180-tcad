@@ -58,8 +58,8 @@ jobs:
 
   # The tests that build the docs (tests/test_docgen.py, tests/test_doc_links.py) took 54 % of
   # the suite's time (issue #267), so they run here, in parallel with lint-test and with each
-  # other: the slowest docgen test (383 s on run 49885181815) in a job of its own, the rest of
-  # tests/test_docgen.py, and tests/test_doc_links.py. tests/test_workflows.py collects
+  # other: test_moscap_pages_deterministic (230 s on run 49885181815) in a job of its own, the
+  # rest of tests/test_docgen.py, and tests/test_doc_links.py. tests/test_workflows.py collects
   # each entry and lint-test's selection and checks they are the whole suite, once each.
   docs-tests:
     name: docs-tests (${{ matrix.tests }})

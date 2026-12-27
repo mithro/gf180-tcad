@@ -334,6 +334,10 @@ def test_crashed_generation_keeps_the_previous_tree(tmp_path, monkeypatch):
     assert (docs / "_generated" / "page.md").read_text("utf-8") == "good"
     assert not list(docs.glob("_generated.*")), "temporary directories left behind"
     assert generate.__globals__["_lock_file"] is None, "the lock is still held"
+    import fcntl
+
+    with (docs / ".generated.lock").open("a+b") as probe:  # another build can take the lock
+        fcntl.flock(probe, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
 
 def test_unchanged_generated_files_keep_their_mtime(tmp_path):
