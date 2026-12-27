@@ -130,6 +130,12 @@ E4 follows E3b.
   - [x] The tests that need the committed fit. The host test of the fit reads `git show <fit commit>:…/cv.csv`, checks each sha256, then calls `edge_split(tcad_root=…)`. `test_record_base_is_the_committed_cell` checks against the frozen δ = 0 cell instead of the live one.
   - [x] The registry: the `tcad/edgefit` tree row, and `tcad/edgefit` in the validation's input trees.
 - [ ] **E3c** (#203): the source/drain harness and records at the fitted δ; the measured-value tests replace the 0.1 % bound; the pages' numbers from the records.
+  - [x] The harness, [`experiments/sd-sensitivity`](../../../experiments/sd-sensitivity/README.md) (PR #369): `variant.py` builds the committed cell at one peak, `run.py` runs a cell's peaks, `record.py` writes `results/sd-sensitivity/pfet_05v0-<gid>.json`. Host tests: [`tests/test_sd_sensitivity.py`](../../../tests/test_sd_sensitivity.py).
+    - As built: no `variant` module shared with E1. The cell is the committed one; only `sd_peak_cm3` differs, given to `stack.build`, which keeps the junction depth.
+    - As built: the grid is the 2D test driver's 21 biases (`U_GRID`), so `case_sd` can call `variant.run` and its sandbox rerun can equal the record.
+  - [ ] The six runs (two cells, three peaks), one 16 GiB job at a time, queued after the #108 cells; then the records, in their own PR.
+  - [ ] In that PR: `case_sd` calls `variant.run`; `test_pfet_sd_doping_insensitive` becomes the host test of the pages' numbers and the sandbox comparison with the record; the strict expected failures go; the pages' numbers come from the records.
+  - [ ] The `pfet_05v0.toml` note, in the next restamp, with #294 and #296.
 
 ## Task E4: check the depletion crossing
 

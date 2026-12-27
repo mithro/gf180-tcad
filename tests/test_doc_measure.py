@@ -157,12 +157,13 @@ def test_positive_control_filled_in_growth(tmp_path):
     page = tmp_path / "src" / "p.md"
     page.parent.mkdir()
     page.write_text("# T\n\nThe value is {{ long }} and that is all.\n", "utf-8")
-    # the helper's name for the page: its repository path when tmp_path lies inside the
-    # checkout (pytest --basetemp=tmp/...), else its file name
-    key = str(page.relative_to(ROOT)) if page.is_relative_to(ROOT) else page.name
     (tmp_path / "out").mkdir()
     long = " ".join(["word"] * 30)
     grown = _filled_in_growth([page], {"long": long}, tmp_path / "out")
+    # the helper names the page by its repository path when tmp_path lies inside the checkout
+    # (pytest --basetemp=tmp/...), else by its file name: take the one name it reports
+    (key,) = grown
+    assert key.endswith("p.md"), key
     assert grown[key]["docs_lint FAIL sentence of N words"] == (0, 1)
     assert _filled_in_growth([page], {"long": "short"}, tmp_path / "out") == {}
     many = "One. Two. Three. Four. Five. Six"
