@@ -232,6 +232,10 @@ _RACE_WORKER = textwrap.dedent(
     conf = runpy.run_path(sys.argv[1])
     generate, release = conf["_generate_results"], conf["_release_lock"]
     docs = Path(sys.argv[2])
+    # docs/conf.py's own paths are one lock and one tree per checkout, not per process
+    here = Path(sys.argv[1]).parent
+    assert conf["_lock_path"] == here / ".generated.lock", conf["_lock_path"]
+    assert conf["_generated"] == here / "_generated", conf["_generated"]
     # the real lock and swap of docs/conf.py, on a docs tree of the test's own
     generate.__globals__["_generated"] = docs / "_generated"
     generate.__globals__["_lock_path"] = docs / ".generated.lock"
@@ -300,6 +304,36 @@ def test_concurrent_docs_generation_does_not_race(tmp_path):
     assert codes == [0, 0], logs
     assert len(list((docs / "_generated").rglob("*.txt"))) == _RACE_FILES
     assert not list(docs.glob("_generated.*")), "temporary directories left behind"
+
+
+def test_crashed_generation_keeps_the_previous_tree(tmp_path, monkeypatch):
+    """A build whose generation fails part way (issue #40) leaves the previous docs/_generated
+    as it was, no temporary tree behind, and the lock free for the next build."""
+    import runpy
+
+    conf = runpy.run_path(str(DOCS / "conf.py"))
+    generate, release = conf["_generate_results"], conf["_release_lock"]
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    monkeypatch.setitem(generate.__globals__, "_generated", docs / "_generated")
+    monkeypatch.setitem(generate.__globals__, "_lock_path", docs / ".generated.lock")
+
+    def good(out):
+        (out / "page.md").write_text("good", "utf-8")
+
+    def crash(out):
+        (out / "page.md").write_text("half", "utf-8")
+        raise RuntimeError("generation failed")
+
+    monkeypatch.setattr(docgen, "generate", good)
+    generate(None)
+    release(None)
+    monkeypatch.setattr(docgen, "generate", crash)
+    with pytest.raises(RuntimeError, match="generation failed"):
+        generate(None)
+    assert (docs / "_generated" / "page.md").read_text("utf-8") == "good"
+    assert not list(docs.glob("_generated.*")), "temporary directories left behind"
+    assert generate.__globals__["_lock_file"] is None, "the lock is still held"
 
 
 def test_unchanged_generated_files_keep_their_mtime(tmp_path):
