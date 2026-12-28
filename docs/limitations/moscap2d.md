@@ -1506,7 +1506,45 @@ Cgg of the {term}`pfet_05v0` W10/L0.5 cell at the drawn poly length against u, a
 Cgg of the {term}`pfet_05v0` W10/L0.5 cell at the drawn poly length against u, and of SPICE TT (dotted). Its source/drain reaches under the gate as committed, half as far and twice as far, or is left out. Solid: as committed; dashed: half; dotted coloured: twice; grey: no source and drain. Each vertical line marks that curve's depletion crossing, and each dot its midpoint level.
 ```
 
-These runs use the pfet's selected mesh. No run on a finer mesh checks this cell's changes.
+These runs use the pfet's selected mesh. Each ran again on the next finer level of the
+mesh-convergence study, as the first three cells' did. {numref}`fig-moscap2d-dmesh-pfet05` shows
+each change, finer less selected. The unchanged cell's own crossing moves by
+{{ lim_dshift_pfet05_finer_nobias_mv }} mV. Each move changes by at most
+{{ lim_dshift_pfet05_finer_max_mv }} mV.
+
+```{figure} /_generated/limitations/depletion-mesh-pfet05-light.svg
+:name: fig-moscap2d-dmesh-pfet05
+:figclass: only-light
+:alt: Eight horizontal bars around a zero line, each under two millivolts. Bars to the right show the unchanged cell's crossing, peak ×2 and twice the reach. Bars to the left show peak ×0.5, junction depth ×0.75, junction depth ×1.25, half the reach and no source and drain. Hairline bars are shown by their values.
+
+Each run's change on the next finer level of the mesh-convergence study, the finer value less the selected one. Top: the unchanged {term}`pfet_05v0` W10/L0.5 cell's depletion crossing. Below: each change's move of the crossing from it. Coloured as in {numref}`fig-moscap2d-ddoping`.
+```
+
+```{figure} /_generated/limitations/depletion-mesh-pfet05-dark.svg
+:figclass: only-dark
+:alt: Eight horizontal bars around a zero line, each under two millivolts. Bars to the right show the unchanged cell's crossing, peak ×2 and twice the reach. Bars to the left show peak ×0.5, junction depth ×0.75, junction depth ×1.25, half the reach and no source and drain. Hairline bars are shown by their values.
+
+Each run's change on the next finer level of the mesh-convergence study, the finer value less the selected one. Top: the unchanged {term}`pfet_05v0` W10/L0.5 cell's depletion crossing. Below: each change's move of the crossing from it. Coloured as in {numref}`fig-moscap2d-ddoping`.
+```
+
+{numref}`fig-moscap2d-dmesh-cgg-pfet05` shows this cell's Cgg difference between the two
+meshes at each gate bias. It is at most {{ lim_dshift_pfet05_finer_c_pct }} %, under the study's
+criterion of {{ lim_dshift_finer_criterion_pct }} %.
+
+```{figure} /_generated/limitations/depletion-mesh-cgg-pfet05-light.svg
+:name: fig-moscap2d-dmesh-cgg-pfet05
+:figclass: only-light
+:alt: Eight curves on a log axis of the capacitance difference between the two meshes against u, polarity times gate bias. All are below 0.37 percent, under a dashed line at the 1 percent criterion.
+
+|C_selected / C_finer − 1| of the {term}`pfet_05v0` W10/L0.5 cell against u, one curve per run, coloured as its bar in {numref}`fig-moscap2d-dmesh-pfet05`. C_selected and C_finer are Cgg (fF) on the selected and the finer mesh. Dashed curves: factors below 1. Dashed line: the mesh-convergence study's criterion.
+```
+
+```{figure} /_generated/limitations/depletion-mesh-cgg-pfet05-dark.svg
+:figclass: only-dark
+:alt: Eight curves on a log axis of the capacitance difference between the two meshes against u, polarity times gate bias. All are below 0.37 percent, under a dashed line at the 1 percent criterion.
+
+|C_selected / C_finer − 1| of the {term}`pfet_05v0` W10/L0.5 cell against u, one curve per run, coloured as its bar in {numref}`fig-moscap2d-dmesh-pfet05`. C_selected and C_finer are Cgg (fF) on the selected and the finer mesh. Dashed curves: factors below 1. Dashed line: the mesh-convergence study's criterion.
+```
 
 The {term}`nfet_05v0` W10/L1.0 cell's depletion crossing lies {{ lim_dshift_nfet10_committed_dep_mv }} mV
 from SPICE TT, and its verdict on it is {{ lim_v2d_nfet_w10p0_l1p00_dv_dep_verdict }}. It is swept in

@@ -972,6 +972,13 @@ def test_finer_mesh_bar_alt_text_sides_hold(figure, device, gid):
         right, left = listed(alt, "right"), listed(alt, "left")
         assert right | left == set(words.values()) and not right & left, alt
         assert right == {n for n, d in change.items() if d > 0}, (pal, alt)
+        # "each under N millivolt(s)": every bar, the unchanged cell's included, is under N mV
+        import re
+
+        bound = re.search(r"each under (one|two|three) millivolts?\.", alt)
+        assert bound, alt
+        n = {"one": 1, "two": 2, "three": 3}[bound.group(1)]
+        assert max(abs(d) for d in change.values()) * 1e3 < n, (pal, alt)
 
 
 @pytest.mark.parametrize(("device", "gid"), [("nfet_05v0", "w10p0_l0p60"),

@@ -146,5 +146,6 @@ E4 follows E3b.
   - [x] The six doping changes (peak, junction depth, reach under the gate), on nfet W10/L0.6 (#356), pfet W10/L0.7 (#360) and nfet W10/L0.7 (#361): each cell's crossing is most sensitive to the reach. Each holds on the next finer mesh (#359, #362, #363).
   - [x] pfet W10/L0.5 (#365): the same reading; twice the reach changes the curve's shape.
   - [x] nfet W10/L1.0 (PR #370): the same reading. The cells swept since the first three come from one table (`DSHIFT_SWEPT`).
-  - [ ] The finer-mesh checks of pfet W10/L0.5 (running) and nfet W10/L1.0 (queued).
+  - [x] The finer-mesh check of pfet W10/L0.5: each move changes by at most 1.12 mV, Cgg by at most 0.37 %.
+  - [ ] The finer-mesh check of nfet W10/L1.0 (queued).
   - [ ] The other cells: pfet W10/L1.0, nfet W10/L2.0, pfet W10/L2.0, nfet W1.6/L0.7 and pfet W1.6/L0.7 (queued, `tmp/six-cells-runs.log`).
