@@ -76,6 +76,7 @@ FIGURES = [
         if tag != "pfet05"
         for kind in ("", "-doping", "-reach")
     ),
+    *(f"depletion-mesh{kind}-{tag}" for tag in lf.DSHIFT_FINER_CHECKED for kind in ("", "-cgg")),
     "depletion-mesh-cgg",
     "depletion-mesh-pfet",
     "depletion-mesh-cgg-pfet",
@@ -1318,11 +1319,21 @@ def check_depletion_reach_pfet05(fig):
 
 def _swept_draws() -> dict:
     """The draw function and check of each figure of each cell of lf.DSHIFT_SWEPT but the pfet
-    W10/L0.5 cell, which has its own: the variants, the doping bars, the reach curves."""
+    W10/L0.5 cell, which has its own: the variants, the doping bars, the reach curves; and the
+    finer-mesh bars and Cgg differences of each cell of lf.DSHIFT_FINER_CHECKED."""
     import functools
 
     out = {}
     for tag, cell in lf.DSHIFT_SWEPT.items():
+        if tag in lf.DSHIFT_FINER_CHECKED:
+            out[f"depletion-mesh-{tag}"] = (
+                functools.partial(lf.depletion_mesh_figure, cell=cell),
+                functools.partial(_depletion_mesh, cell=cell),
+            )
+            out[f"depletion-mesh-cgg-{tag}"] = (
+                functools.partial(lf.depletion_mesh_cgg_figure, cell=cell),
+                functools.partial(_depletion_mesh_cgg, cell=cell),
+            )
         if tag == "pfet05":
             continue
         window = lf.DSHIFT_REACH_WINDOW.get(tag)
@@ -2626,3 +2637,8 @@ def test_swept_figures_draw_their_cell():
             assert f":func:`{want}` with ``cell={cell!r}" in doc, doc
         reach = figures[f"depletion-reach-{tag}"]
         assert reach.keywords["window"] == lf.DSHIFT_REACH_WINDOW.get(tag)
+    for tag in lf.DSHIFT_FINER_CHECKED:
+        cell = lf.DSHIFT_SWEPT[tag]
+        for kind, want in (("", "depletion_mesh_figure"), ("-cgg", "depletion_mesh_cgg_figure")):
+            doc = lf.FIGURES[f"depletion-mesh{kind}-{tag}"].__doc__
+            assert f":func:`{want}` with ``cell={cell!r}" in doc, doc

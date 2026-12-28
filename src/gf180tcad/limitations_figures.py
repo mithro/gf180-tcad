@@ -2036,6 +2036,9 @@ DSHIFT_NFET10_CELL = ("nfet_05v0", "w10p0_l1p00")
 #: The cells swept since the first three, by the tag of their substitutions
 #: (``lim_dshift_<tag>_*``); each has a variants, a doping and a reach figure.
 DSHIFT_SWEPT = {"pfet05": DSHIFT_PFET05_CELL, "nfet10": DSHIFT_NFET10_CELL}
+#: The tags of :data:`DSHIFT_SWEPT` whose record holds every run again on the next finer mesh level
+#: (``<run>@finer``): each has its finer-mesh substitutions and two figures, the bars and the Cgg.
+DSHIFT_FINER_CHECKED = ("pfet05",)
 #: A reach figure's u window, by tag, where the default (STYLE ``dshift_u_v``) misses a crossing.
 DSHIFT_REACH_WINDOW: dict[str, tuple[float, float]] = {}
 #: The doping changes of the depletion-shift study's nfet cell (:data:`DSHIFT_CELL`, made by
@@ -2331,6 +2334,18 @@ def _dshift_cell_substitutions(roots: Roots, tag: str, cell: tuple[str, str]) ->
         out[f"lim_dshift_{tag}_dip_{key}_ff"] = f"{c[0] - c[k]:.{c_digits}f}"
         out[f"lim_dshift_{tag}_dip_{key}_u_v"] = _signed_unless_zero(
             pol * vg[k], STYLE["dshift_u_digits"]
+        )
+    if tag in DSHIFT_FINER_CHECKED:  # its finer-mesh check, as the first three cells'
+        changes = _finer_changes(qrec)
+        out[f"lim_dshift_{tag}_finer_max_mv"] = _at_most(
+            max(abs(d) for d in changes.values()) * mv, STYLE["dshift_finer_digits"]
+        )
+        out[f"lim_dshift_{tag}_finer_nobias_mv"] = _signed_unless_zero(
+            (qrec["nobias" + FINER_SUFFIX]["u_dep_v"] - qrec["nobias"]["u_dep_v"]) * mv, digits
+        )
+        rel = [max(_finer_rel(qrec, name)) for name in ("nobias", *DSHIFT_FINER.values())]
+        out[f"lim_dshift_{tag}_finer_c_pct"] = _at_most(
+            max(rel) * UNITS["percent"], STYLE["dshift_pct_digits"]
         )
     return out
 
@@ -3884,11 +3899,17 @@ def _stable_clip_ids(svg: bytes) -> bytes:
 def _swept_figures() -> dict[str, Callable]:
     """The variants, doping and reach figures of each cell of :data:`DSHIFT_SWEPT` but the pfet
     cell at L = 0.5 um, which has named functions: ``depletion-<tag>``, ``depletion-doping-<tag>``
-    and ``depletion-reach-<tag>``, each taking (palette, roots)."""
+    and ``depletion-reach-<tag>``, each taking (palette, roots); and for each tag of
+    :data:`DSHIFT_FINER_CHECKED` its finer-mesh bars and Cgg differences, ``depletion-mesh-<tag>``
+    and ``depletion-mesh-cgg-<tag>``."""
     import functools
 
     out = {}
     for tag, cell in DSHIFT_SWEPT.items():
+        if tag in DSHIFT_FINER_CHECKED:
+            out[f"depletion-mesh-{tag}"] = functools.partial(depletion_mesh_figure, cell=cell)
+            out[f"depletion-mesh-cgg-{tag}"] = functools.partial(depletion_mesh_cgg_figure,
+                                                                 cell=cell)  # fmt: skip
         if cell == DSHIFT_PFET05_CELL:
             continue
         window = DSHIFT_REACH_WINDOW.get(tag)

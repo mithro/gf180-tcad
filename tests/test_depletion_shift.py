@@ -25,6 +25,8 @@ ROOT = REPO_ROOT / "results" / "depletion-shift"
 #: limitations_figures.DSHIFT_SWEPT, copied so the parametrizations below need no matplotlib at
 #: collection (test_swept_cells_are_the_figure_modules checks the copy).
 SWEPT = {"pfet05": ("pfet_05v0", "w10p0_l0p50"), "nfet10": ("nfet_05v0", "w10p0_l1p00")}
+#: limitations_figures.DSHIFT_FINER_CHECKED, copied as SWEPT is.
+FINER_CHECKED = ("pfet05",)
 CELLS = [("nfet_05v0", "w10p0_l0p60"), ("pfet_05v0", "w10p0_l0p70"), ("nfet_05v0", "w10p0_l0p70"),
          *SWEPT.values()]  # fmt: skip
 #: The variants each cell's record holds.
@@ -50,6 +52,14 @@ CELL_VARIANTS = {
         "depth-deep",
         "reach-half",
         "reach-double",
+        "nobias@finer",
+        "peak-half@finer",
+        "peak-double@finer",
+        "depth-shallow@finer",
+        "depth-deep@finer",
+        "reach-half@finer",
+        "reach-double@finer",
+        "nosd+nobias@finer",
     ],
     ("nfet_05v0", "w10p0_l0p60"): [
         "committed",
@@ -622,6 +632,17 @@ def test_page_numbers_are_the_records():
             k = min(range(len(c)), key=c.__getitem__)
             want[f"lim_dshift_{tag}_dip_{key}_ff"] = f"{c[0] - c[k]:.{c_digits}f}"
             want[f"lim_dshift_{tag}_dip_{key}_u_v"] = _sgn(sign * vg[k], 2)  # 0.05 V grid
+        if tag in FINER_CHECKED:  # its finer-mesh check, as the nfet W10/L0.7 cell's above
+            fin = [n for n in qrec if not n.endswith("@finer") and n + "@finer" in qrec]
+            change = [(qdep[n + "@finer"] - qdep["nobias@finer"]) - (qdep[n] - qdep["nobias"])
+                      for n in fin if n != "nobias"]  # fmt: skip
+            want[f"lim_dshift_{tag}_finer_max_mv"] = _ceil2(max(abs(d) for d in change))
+            want[f"lim_dshift_{tag}_finer_nobias_mv"] = _sgn(
+                qdep["nobias@finer"] - qdep["nobias"], digits
+            )
+            rel = max(abs(a / b - 1) for n in fin for a, b in
+                      zip(qrec[n]["cgg_total_ff"], qrec[n + "@finer"]["cgg_total_ff"]))  # fmt: skip
+            want[f"lim_dshift_{tag}_finer_c_pct"] = _ceil2(rel * 100)
     assert subs == want
 
 
@@ -636,6 +657,7 @@ def test_swept_cells_are_the_figure_modules():
     from gf180tcad import limitations_figures as lf
 
     assert lf.DSHIFT_SWEPT == SWEPT
+    assert lf.DSHIFT_FINER_CHECKED == FINER_CHECKED
 
 
 @pytest.mark.parametrize(("table", "prefix"), [("tab-moscap2d-doping-shifts", "lim_dshift_doping"),
@@ -721,6 +743,15 @@ def test_swept_sentences_bind_their_keys(tag):
     assert "in the order committed, drawn poly length and neither" in " ".join(
         _sentences_with(page, f"lim_dshift_{tag}_bare_inv_mv")
     )
+    if tag in FINER_CHECKED:  # the finer-mesh check: each value in the sentence that names it
+        phrases = {"finer_nobias_mv": "The unchanged cell's own crossing moves by",
+                   "finer_max_mv": "Each move changes by at most",
+                   "finer_c_pct": "It is at most"}  # fmt: skip
+        for key, phrase in phrases.items():
+            (sentence,) = _sentences_with(page, f"lim_dshift_{tag}_{key}")
+            assert sentence.startswith(phrase), (tag, key, sentence)
+        (sentence,) = _sentences_with(page, f"lim_dshift_{tag}_finer_c_pct")
+        assert "under the study's criterion of {{ lim_dshift_finer_criterion_pct }} %" in sentence
 
 
 def test_unswept_list_is_the_cells_without_a_record():
@@ -897,7 +928,8 @@ def test_doping_changes_say_what_the_page_says():
 @pytest.mark.parametrize(("figure", "device", "gid"), [
     ("depletion-mesh-cgg", "nfet_05v0", "w10p0_l0p60"),
     ("depletion-mesh-cgg-pfet", "pfet_05v0", "w10p0_l0p70"),
-    ("depletion-mesh-cgg-nfet07", "nfet_05v0", "w10p0_l0p70")])  # fmt: skip
+    ("depletion-mesh-cgg-nfet07", "nfet_05v0", "w10p0_l0p70"),
+    *((f"depletion-mesh-cgg-{t}", *SWEPT[t]) for t in FINER_CHECKED)])  # fmt: skip
 def test_finer_mesh_alt_text_numbers_hold(figure, device, gid):
     """The finer-mesh Cgg figures' alt texts state a bound on every curve ("All are below X
     percent") and, where given, a floor on the twice-the-reach curve ("stays above Y
@@ -917,6 +949,11 @@ def test_finer_mesh_alt_text_numbers_hold(figure, device, gid):
              "reach-double", "nosd+nobias"]  # fmt: skip
     below = float(re.search(r"All are below ([0-9.]+) percent", alt).group(1))
     assert max(max(rel(n)) for n in names) < below, alt
+    assert alt.startswith(f":alt: {({8: 'Eight'})[len(names)]} curves on a log axis"), alt
+    from gf180tcad import limitations_figures as lf
+
+    crit = lf.substitutions()["lim_dshift_finer_criterion_pct"]
+    assert f"under a dashed line at the {crit} percent criterion" in alt, alt
     above = re.search(r"twice the reach stays above ([0-9.]+) percent", alt)
     if above:
         assert min(rel("reach-double")) > float(above.group(1)), alt
@@ -925,7 +962,8 @@ def test_finer_mesh_alt_text_numbers_hold(figure, device, gid):
 @pytest.mark.parametrize(("figure", "device", "gid"), [
     ("depletion-mesh", "nfet_05v0", "w10p0_l0p60"),
     ("depletion-mesh-pfet", "pfet_05v0", "w10p0_l0p70"),
-    ("depletion-mesh-nfet07", "nfet_05v0", "w10p0_l0p70")])  # fmt: skip
+    ("depletion-mesh-nfet07", "nfet_05v0", "w10p0_l0p70"),
+    *((f"depletion-mesh-{t}", *SWEPT[t]) for t in FINER_CHECKED)])  # fmt: skip
 def test_finer_mesh_bar_alt_text_sides_hold(figure, device, gid):
     """Each finer-mesh bar figure's alt text names which bars point right and which left; the
     two lists hold every run exactly once, each on the side its change, finer less selected,
@@ -948,11 +986,31 @@ def test_finer_mesh_bar_alt_text_sides_hold(figure, device, gid):
         right, left = listed(alt, "right"), listed(alt, "left")
         assert right | left == set(words.values()) and not right & left, alt
         assert right == {n for n, d in change.items() if d > 0}, (pal, alt)
+        # "each under N millivolt(s)": every bar, the unchanged cell's included, is under N mV
+        import re
+
+        bound = re.search(r"^:alt: (\w+) horizontal bars around a zero line, each under "
+                          r"(one millivolt|two millivolts|three millivolts)\.", alt)  # fmt: skip
+        assert bound, alt
+        assert bound.group(1) == {8: "Eight"}[len(change)], alt  # one bar per run
+        n = {"one": 1, "two": 2, "three": 3}[bound.group(2).split()[0]]
+        top = max(abs(d) for d in change.values()) * 1e3
+        assert n == math.floor(top) + 1, (pal, alt, top)  # the smallest whole bound
+        # "Hairline bars are shown by their values": some bar is narrower than the doping
+        # figures' visible width, a fraction of the drawn x range
+        from gf180tcad import limitations_figures as lf
+
+        lo, hi = lf.depletion_mesh_figure(pal, lf.DEFAULT_ROOTS, (device, gid)).axes[0].get_xlim()
+        frac = lf.STYLE["doping_visible_frac"]
+        hairline = any(abs(d) * 1e3 / (hi - lo) < frac for d in change.values())
+        # the sentence is there exactly when such a bar is
+        assert ("Hairline bars are shown by their values." in alt) == hairline, (pal, alt)
 
 
 @pytest.mark.parametrize(("device", "gid"), [("nfet_05v0", "w10p0_l0p60"),
                                              ("pfet_05v0", "w10p0_l0p70"),
-                                             ("nfet_05v0", "w10p0_l0p70")])  # fmt: skip
+                                             ("nfet_05v0", "w10p0_l0p70"),
+                                             *(SWEPT[t] for t in FINER_CHECKED)])  # fmt: skip
 def test_finer_mesh_holds_for_the_changed_profiles(device, gid):
     """The page's reading of the finer runs: on the next finer level of the mesh-convergence
     study every C-V curve of the cell (the reference and each changed profile) changes by less
