@@ -1126,14 +1126,14 @@ changes by at most {{ lim_dshift_finer_max_mv }} mV.
 ```{figure} /_generated/limitations/depletion-mesh-light.svg
 :name: fig-moscap2d-dmesh
 :figclass: only-light
-:alt: Eight horizontal bars around a zero line, each under one millivolt. Bars to the right show the unchanged cell's crossing, peak ×0.5, junction depth ×0.75 and junction depth ×1.25. Bars to the left show peak ×2, half the reach, twice the reach and no source and drain. Hairline bars are shown by their values.
+:alt: Eight horizontal bars around a zero line, each under one millivolt. Bars to the right show the unchanged cell's crossing, peak ×0.5, junction depth ×0.75 and junction depth ×1.25. Bars to the left show peak ×2, half the reach, twice the reach and no source and drain.
 
 Each run's change on the next finer level of the mesh-convergence study, the finer value less the selected one. Top: the unchanged {term}`nfet_05v0` W10/L0.6 cell's depletion crossing. Below: each change's move of the crossing from it. Coloured as in {numref}`fig-moscap2d-ddoping`.
 ```
 
 ```{figure} /_generated/limitations/depletion-mesh-dark.svg
 :figclass: only-dark
-:alt: Eight horizontal bars around a zero line, each under one millivolt. Bars to the right show the unchanged cell's crossing, peak ×0.5, junction depth ×0.75 and junction depth ×1.25. Bars to the left show peak ×2, half the reach, twice the reach and no source and drain. Hairline bars are shown by their values.
+:alt: Eight horizontal bars around a zero line, each under one millivolt. Bars to the right show the unchanged cell's crossing, peak ×0.5, junction depth ×0.75 and junction depth ×1.25. Bars to the left show peak ×2, half the reach, twice the reach and no source and drain.
 
 Each run's change on the next finer level of the mesh-convergence study, the finer value less the selected one. Top: the unchanged {term}`nfet_05v0` W10/L0.6 cell's depletion crossing. Below: each change's move of the crossing from it. Coloured as in {numref}`fig-moscap2d-ddoping`.
 ```
