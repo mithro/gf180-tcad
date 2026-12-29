@@ -727,7 +727,9 @@ def _sentences_with(page: str, key: str) -> list[str]:
     import re
 
     text = " ".join(page.split())
-    return [x for x in re.split(r"(?<=\.) (?=[A-Z{])", text) if f"{{{{ {key} }}}}" in x]
+    # a sentence ends at a full stop before a capital or a role, or at a figure or table fence
+    parts = re.split(r"(?<=\.) (?=[A-Z{])|\s*(?:```|~~~)\S*\s*", text)
+    return [x for x in parts if f"{{{{ {key} }}}}" in x]
 
 
 @pytest.mark.parametrize("tag", list(SWEPT))
@@ -755,6 +757,17 @@ def test_swept_sentences_bind_their_keys(tag):
     assert "in the order committed, drawn poly length and neither" in " ".join(
         _sentences_with(page, f"lim_dshift_{tag}_bare_inv_mv")
     )
+    # the opening, the drawn-length and the bias sentences, the depth moves in order
+    starts = {"committed_dep_mv": "The {term}", "nobias_dep_mv": "At the drawn poly length the cell",
+              "bias_mv": "With the source and drain, the bias moves it by"}  # fmt: skip
+    for key, start in starts.items():
+        (sentence,) = _sentences_with(page, f"lim_dshift_{tag}_{key}")
+        assert sentence.startswith(start), (tag, key, sentence)
+    # the reading's sentence (the table row holds the key too)
+    (sentence,) = [x for x in _sentences_with(page, f"lim_dshift_{tag}_doping_depth_shallow_move_mv")
+                   if x.startswith("The depth changes")]  # fmt: skip
+    assert sentence.index(f"lim_dshift_{tag}_doping_depth_shallow_move_mv") < sentence.index(
+        f"lim_dshift_{tag}_doping_depth_deep_move_mv"), (tag, sentence)  # fmt: skip
     if tag in FINER_CHECKED:  # the finer-mesh check: each value in the sentence that names it
         phrases = {"finer_nobias_mv": "The unchanged cell's own crossing moves by",
                    "finer_max_mv": "Each move changes by at most",
@@ -764,6 +777,31 @@ def test_swept_sentences_bind_their_keys(tag):
             assert sentence.startswith(phrase), (tag, key, sentence)
         (sentence,) = _sentences_with(page, f"lim_dshift_{tag}_finer_c_pct")
         assert "under the study's criterion of {{ lim_dshift_finer_criterion_pct }} %" in sentence
+
+
+@pytest.mark.parametrize("tag", list(SWEPT))
+def test_swept_section_names_its_cell(tag):
+    """Each swept cell's section names its own cell: the opening sentence's device and geometry
+    and its verdict key, the alt texts' cell, and the device of the mesh statement."""
+    page = (REPO_ROOT / "docs/limitations/moscap2d.md").read_text("utf-8")
+    device, gid = SWEPT[tag]
+    g = geometry_of(device, gid)
+    name, kind = f"W{g.w_um:g}/L{g.l_um:.1f}", device[:4]
+    (opening,) = _sentences_with(page, f"lim_dshift_{tag}_committed_dep_mv")
+    assert opening.startswith(f"The {{term}}`{device}` {name} cell's depletion crossing lies"), (
+        opening
+    )
+    verdict = _sentences_with(page, f"lim_v2d_{kind}_{gid}_dv_dep_verdict")
+    assert any(f"lim_dshift_{tag}_committed_dep_mv" in x for x in verdict), (tag, verdict)
+    for figure in (f"depletion-{tag}", f"depletion-doping-{tag}"):
+        for pal in ("light", "dark"):
+            assert f" the {kind} {name} cell" in _alt(page, figure, pal), (tag, figure, pal)
+    # the mesh statement after the section's reach figure names the device
+    text = " ".join(page.split())
+    after = text[text.index(f"/_generated/limitations/depletion-reach-{tag}-dark.svg") :]
+    assert (
+        after.split("```", 1)[1].strip().startswith(f"These runs use the {kind}'s selected mesh.")
+    ), tag
 
 
 def test_unswept_list_is_the_cells_without_a_record():
@@ -907,11 +945,12 @@ def test_reach_alt_text_holds(tag, pal):
     assert "Half the reach dips deeper than the committed reach, towards the curve without" in alt
     assert c["reach-half"][0] - min(c["reach-half"]) > c["nobias"][0] - min(c["nobias"])
     assert min(c["nosd+nobias"]) < min(c["reach-half"]) < min(c["nobias"])
-    m = re.search(r"least Cgg near u = (−?[0-9.]+) V and crosses near u = (−?[0-9.]+) V", alt)
-    at, cross = (float(g.replace("−", "-")) for g in m.groups())
+    m = re.search(r"least Cgg near u = ([+−]?[0-9.]+) V and crosses near u = (−?[0-9.]+) V", alt)
+    at_text, cross = m.group(1), float(m.group(2).replace("−", "-"))
     vg = rec["reach-double"]["vg"]
     k = c["reach-double"].index(min(c["reach-double"]))
-    assert round(sign * vg[k], 1) == at
+    # the least Cgg's u as the page's dip values write it: two decimals, the 0.05 V grid's step
+    assert at_text.replace("−", "-") == _sgn(sign * vg[k], 2), (at_text, sign * vg[k])
     assert round(rec["reach-double"]["u_dep_v"], 1) == cross
 
 

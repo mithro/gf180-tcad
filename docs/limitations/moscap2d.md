@@ -1494,14 +1494,14 @@ u = {{ lim_dshift_pfet05_dip_reach_double_u_v }} V.
 ```{figure} /_generated/limitations/depletion-reach-pfet05-light.svg
 :name: fig-moscap2d-dreach-pfet05
 :figclass: only-light
-:alt: Four capacitance curves against u, polarity times gate bias, and a dotted SPICE curve. Half the reach dips deeper than the committed reach, towards the curve without a source and drain. Twice the reach has its least Cgg near u = −2.2 V and crosses near u = −2.7 V.
+:alt: Four capacitance curves against u, polarity times gate bias, and a dotted SPICE curve. Half the reach dips deeper than the committed reach, towards the curve without a source and drain. Twice the reach has its least Cgg near u = −2.20 V and crosses near u = −2.7 V.
 
 Cgg of the {term}`pfet_05v0` W10/L0.5 cell at the drawn poly length against u, and of SPICE TT (dotted). Its source/drain reaches under the gate as committed, half as far and twice as far, or is left out. Solid: as committed; dashed: half; dotted coloured: twice; grey: no source and drain. Each vertical line marks that curve's depletion crossing, and each dot its midpoint level.
 ```
 
 ```{figure} /_generated/limitations/depletion-reach-pfet05-dark.svg
 :figclass: only-dark
-:alt: Four capacitance curves against u, polarity times gate bias, and a dotted SPICE curve. Half the reach dips deeper than the committed reach, towards the curve without a source and drain. Twice the reach has its least Cgg near u = −2.2 V and crosses near u = −2.7 V.
+:alt: Four capacitance curves against u, polarity times gate bias, and a dotted SPICE curve. Half the reach dips deeper than the committed reach, towards the curve without a source and drain. Twice the reach has its least Cgg near u = −2.20 V and crosses near u = −2.7 V.
 
 Cgg of the {term}`pfet_05v0` W10/L0.5 cell at the drawn poly length against u, and of SPICE TT (dotted). Its source/drain reaches under the gate as committed, half as far and twice as far, or is left out. Solid: as committed; dashed: half; dotted coloured: twice; grey: no source and drain. Each vertical line marks that curve's depletion crossing, and each dot its midpoint level.
 ```
@@ -1625,14 +1625,14 @@ u = {{ lim_dshift_nfet10_dip_nobias_u_v }} V. With twice the reach it is
 ```{figure} /_generated/limitations/depletion-reach-nfet10-light.svg
 :name: fig-moscap2d-dreach-nfet10
 :figclass: only-light
-:alt: Four capacitance curves against u, polarity times gate bias, and a dotted SPICE curve. Half the reach dips deeper than the committed reach, towards the curve without a source and drain. Twice the reach has its least Cgg near u = 0.0 V and crosses near u = −1.0 V.
+:alt: Four capacitance curves against u, polarity times gate bias, and a dotted SPICE curve. Half the reach dips deeper than the committed reach, towards the curve without a source and drain. Twice the reach has its least Cgg near u = 0.00 V and crosses near u = −1.0 V.
 
 Cgg of the {term}`nfet_05v0` W10/L1.0 cell at the drawn poly length against u, and of SPICE TT (dotted). Its source/drain reaches under the gate as committed, half as far and twice as far, or is left out. Solid: as committed; dashed: half; dotted coloured: twice; grey: no source and drain. Each vertical line marks that curve's depletion crossing, and each dot its midpoint level.
 ```
 
 ```{figure} /_generated/limitations/depletion-reach-nfet10-dark.svg
 :figclass: only-dark
-:alt: Four capacitance curves against u, polarity times gate bias, and a dotted SPICE curve. Half the reach dips deeper than the committed reach, towards the curve without a source and drain. Twice the reach has its least Cgg near u = 0.0 V and crosses near u = −1.0 V.
+:alt: Four capacitance curves against u, polarity times gate bias, and a dotted SPICE curve. Half the reach dips deeper than the committed reach, towards the curve without a source and drain. Twice the reach has its least Cgg near u = 0.00 V and crosses near u = −1.0 V.
 
 Cgg of the {term}`nfet_05v0` W10/L1.0 cell at the drawn poly length against u, and of SPICE TT (dotted). Its source/drain reaches under the gate as committed, half as far and twice as far, or is left out. Solid: as committed; dashed: half; dotted coloured: twice; grey: no source and drain. Each vertical line marks that curve's depletion crossing, and each dot its midpoint level.
 ```
@@ -1718,14 +1718,14 @@ u = {{ lim_dshift_pfet10_dip_nobias_u_v }} V. With twice the reach it is
 ```{figure} /_generated/limitations/depletion-reach-pfet10-light.svg
 :name: fig-moscap2d-dreach-pfet10
 :figclass: only-light
-:alt: Four capacitance curves against u, polarity times gate bias, and a dotted SPICE curve. Half the reach dips deeper than the committed reach, towards the curve without a source and drain. Twice the reach has its least Cgg near u = 0.1 V and crosses near u = −1.1 V.
+:alt: Four capacitance curves against u, polarity times gate bias, and a dotted SPICE curve. Half the reach dips deeper than the committed reach, towards the curve without a source and drain. Twice the reach has its least Cgg near u = +0.15 V and crosses near u = −1.1 V.
 
 Cgg of the {term}`pfet_05v0` W10/L1.0 cell at the drawn poly length against u, and of SPICE TT (dotted). Its source/drain reaches under the gate as committed, half as far and twice as far, or is left out. Solid: as committed; dashed: half; dotted coloured: twice; grey: no source and drain. Each vertical line marks that curve's depletion crossing, and each dot its midpoint level.
 ```
 
 ```{figure} /_generated/limitations/depletion-reach-pfet10-dark.svg
 :figclass: only-dark
-:alt: Four capacitance curves against u, polarity times gate bias, and a dotted SPICE curve. Half the reach dips deeper than the committed reach, towards the curve without a source and drain. Twice the reach has its least Cgg near u = 0.1 V and crosses near u = −1.1 V.
+:alt: Four capacitance curves against u, polarity times gate bias, and a dotted SPICE curve. Half the reach dips deeper than the committed reach, towards the curve without a source and drain. Twice the reach has its least Cgg near u = +0.15 V and crosses near u = −1.1 V.
 
 Cgg of the {term}`pfet_05v0` W10/L1.0 cell at the drawn poly length against u, and of SPICE TT (dotted). Its source/drain reaches under the gate as committed, half as far and twice as far, or is left out. Solid: as committed; dashed: half; dotted coloured: twice; grey: no source and drain. Each vertical line marks that curve's depletion crossing, and each dot its midpoint level.
 ```

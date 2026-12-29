@@ -148,4 +148,6 @@ E4 follows E3b.
   - [x] nfet W10/L1.0 (PR #370): the same reading. The cells swept since the first three come from one table (`DSHIFT_SWEPT`).
   - [x] The finer-mesh check of pfet W10/L0.5 (#371): each move changes by at most 1.12 mV, Cgg by at most 0.37 %.
   - [ ] The finer-mesh check of nfet W10/L1.0 (queued).
-  - [ ] The other cells: pfet W10/L1.0, nfet W10/L2.0, pfet W10/L2.0, nfet W1.6/L0.7 and pfet W1.6/L0.7 (queued, `tmp/six-cells-runs.log`).
+  - [x] pfet W10/L1.0 (#372): the same reading.
+  - [ ] The finer-mesh check of pfet W10/L1.0 (queued, `tmp/pfet10-finer-runs.log`).
+  - [ ] The other cells: nfet W10/L2.0 (running), pfet W10/L2.0, nfet W1.6/L0.7 and pfet W1.6/L0.7 (queued, `tmp/six-cells-runs.log`).
