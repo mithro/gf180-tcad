@@ -759,10 +759,18 @@ def test_swept_sentences_bind_their_keys(tag):
     )
     # the opening, the drawn-length and the bias sentences, the depth moves in order
     starts = {"committed_dep_mv": "The {term}", "nobias_dep_mv": "At the drawn poly length the cell",
-              "bias_mv": "With the source and drain, the bias moves it by"}  # fmt: skip
+              "bias_mv": "With the source and drain, the bias moves it by",
+              "sd_nobias_mv": "There the source and drain move its crossing by",
+              "bare_dep_mv": "Without the source, the drain and the bias",
+              "doping_bare_move_mv": "Removing the source and drain moves it by"}  # fmt: skip
     for key, start in starts.items():
         (sentence,) = _sentences_with(page, f"lim_dshift_{tag}_{key}")
         assert sentence.startswith(start), (tag, key, sentence)
+    # the peak moves in order, half then double
+    (sentence,) = [x for x in _sentences_with(page, f"lim_dshift_{tag}_doping_peak_half_move_mv")
+                   if x.startswith("The peak changes")]  # fmt: skip
+    assert sentence.index(f"lim_dshift_{tag}_doping_peak_half_move_mv") < sentence.index(
+        f"lim_dshift_{tag}_doping_peak_double_move_mv"), (tag, sentence)  # fmt: skip
     # the reading's sentence (the table row holds the key too)
     (sentence,) = [x for x in _sentences_with(page, f"lim_dshift_{tag}_doping_depth_shallow_move_mv")
                    if x.startswith("The depth changes")]  # fmt: skip
@@ -802,6 +810,10 @@ def test_swept_section_names_its_cell(tag):
     assert (
         after.split("```", 1)[1].strip().startswith(f"These runs use the {kind}'s selected mesh.")
     ), tag
+    # "No run on a finer mesh checks this cell's changes." exactly when it has no finer-mesh check
+    statement = after.split("```", 1)[1].strip().split(". ", 2)[1]
+    no_finer = statement.startswith("No run on a finer mesh checks this cell's changes")
+    assert no_finer == (tag not in FINER_CHECKED), (tag, statement)
 
 
 def test_unswept_list_is_the_cells_without_a_record():
