@@ -25,13 +25,24 @@ ROOT = REPO_ROOT / "results" / "depletion-shift"
 #: limitations_figures.DSHIFT_SWEPT, copied so the parametrizations below need no matplotlib at
 #: collection (test_swept_cells_are_the_figure_modules checks the copy).
 SWEPT = {"pfet05": ("pfet_05v0", "w10p0_l0p50"), "nfet10": ("nfet_05v0", "w10p0_l1p00"),
-         "pfet10": ("pfet_05v0", "w10p0_l1p00")}  # fmt: skip
+         "pfet10": ("pfet_05v0", "w10p0_l1p00"), "nfet20": ("nfet_05v0", "w10p0_l2p00")}  # fmt: skip
 #: limitations_figures.DSHIFT_FINER_CHECKED, copied as SWEPT is.
 FINER_CHECKED = ("pfet05",)
 CELLS = [("nfet_05v0", "w10p0_l0p60"), ("pfet_05v0", "w10p0_l0p70"), ("nfet_05v0", "w10p0_l0p70"),
          *SWEPT.values()]  # fmt: skip
 #: The variants each cell's record holds.
 CELL_VARIANTS = {
+    ("nfet_05v0", "w10p0_l2p00"): [
+        "committed",
+        "nobias",
+        "nosd+nobias",
+        "peak-half",
+        "peak-double",
+        "depth-shallow",
+        "depth-deep",
+        "reach-half",
+        "reach-double",
+    ],
     ("pfet_05v0", "w10p0_l1p00"): [
         "committed",
         "nobias",
@@ -763,6 +774,13 @@ def test_swept_sentences_bind_their_keys(tag):
               "sd_nobias_mv": "There the source and drain move its crossing by",
               "bare_dep_mv": "Without the source, the drain and the bias",
               "doping_bare_move_mv": "Removing the source and drain moves it by"}  # fmt: skip
+    # SPICE's least Cgg and the fitted bias, each after the words that name it
+    (sentence,) = _sentences_with(page, f"lim_dshift_{tag}_spice_c_min")
+    assert f"SPICE's is {{{{ lim_dshift_{tag}_spice_c_min }}}} fF" in sentence, (tag, sentence)
+    assert f"the fitted poly bias is {{{{ lim_dshift_{tag}_bias_nm }}}} nm" in sentence, (
+        tag,
+        sentence,
+    )
     for key, start in starts.items():
         (sentence,) = _sentences_with(page, f"lim_dshift_{tag}_{key}")
         assert sentence.startswith(start), (tag, key, sentence)

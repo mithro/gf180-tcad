@@ -150,4 +150,6 @@ E4 follows E3b.
   - [ ] The finer-mesh check of nfet W10/L1.0 (queued).
   - [x] pfet W10/L1.0 (#372): the same reading.
   - [ ] The finer-mesh check of pfet W10/L1.0 (queued, `tmp/pfet10-finer-runs.log`).
-  - [ ] The other cells: nfet W10/L2.0 (running), pfet W10/L2.0, nfet W1.6/L0.7 and pfet W1.6/L0.7 (queued, `tmp/six-cells-runs.log`).
+  - [x] nfet W10/L2.0 (PR #373): the same reading; its reach, depth, removal and bias moves are each smaller than in every shorter cell.
+  - [ ] The finer-mesh check of nfet W10/L2.0 (queued after the unit, `tmp/nfet20-finer-runs.log`).
+  - [ ] The other cells: pfet W10/L2.0 (running), nfet W1.6/L0.7 and pfet W1.6/L0.7 (queued, `tmp/six-cells-runs.log`, run by the `gf180-tcad-queue` user unit).
