@@ -774,6 +774,13 @@ def test_swept_sentences_bind_their_keys(tag):
               "sd_nobias_mv": "There the source and drain move its crossing by",
               "bare_dep_mv": "Without the source, the drain and the bias",
               "doping_bare_move_mv": "Removing the source and drain moves it by"}  # fmt: skip
+    # SPICE's least Cgg and the fitted bias, each after the words that name it
+    (sentence,) = _sentences_with(page, f"lim_dshift_{tag}_spice_c_min")
+    assert f"SPICE's is {{{{ lim_dshift_{tag}_spice_c_min }}}} fF" in sentence, (tag, sentence)
+    assert f"the fitted poly bias is {{{{ lim_dshift_{tag}_bias_nm }}}} nm" in sentence, (
+        tag,
+        sentence,
+    )
     for key, start in starts.items():
         (sentence,) = _sentences_with(page, f"lim_dshift_{tag}_{key}")
         assert sentence.startswith(start), (tag, key, sentence)
