@@ -912,6 +912,56 @@ def _alt(page, figure, pal):
     return block[block.index(":alt: ") :].split("\n", 1)[0]
 
 
+def _caption(page, figure, pal):
+    """The caption of ``figure``'s ``pal`` SVG on ``page``, on one line: the text after the
+    directive's options, up to its closing fence. The blank line that ends the options must come
+    before that fence, so a figure without a caption fails rather than reading past it."""
+    block = page[page.index(f"/_generated/limitations/{figure}-{pal}.svg") :]
+    assert block.index("\n\n") < block.index("```"), (figure, pal)
+    return " ".join(block.split("\n\n", 1)[1].split("```", 1)[0].split())
+
+
+#: The cell each depletion-shift figure on the page shows, by the figure's SVG stem: the three
+#: cells studied before the swept-cells table by hand, the swept cells from SWEPT and FINER_CHECKED.
+FIGURE_CELLS = {
+    **dict.fromkeys(["depletion-shift", "depletion-split", "depletion-doping", "depletion-reach",
+                     "depletion-mesh", "depletion-mesh-cgg"], ("nfet_05v0", "w10p0_l0p60")),
+    **dict.fromkeys(["depletion-pfet", "depletion-doping-pfet", "depletion-mesh-pfet",
+                     "depletion-mesh-cgg-pfet"], ("pfet_05v0", "w10p0_l0p70")),
+    **dict.fromkeys(["depletion-nfet07", "depletion-doping-nfet07", "depletion-mesh-nfet07",
+                     "depletion-mesh-cgg-nfet07"], ("nfet_05v0", "w10p0_l0p70")),
+    **{f"depletion{kind}-{tag}": cell for tag, cell in SWEPT.items()
+       for kind in ("", "-doping", "-reach")},
+    **{f"depletion{kind}-{tag}": SWEPT[tag] for tag in FINER_CHECKED
+       for kind in ("-mesh", "-mesh-cgg")},
+}  # fmt: skip
+
+
+def test_figure_cells_are_the_depletion_figures_on_the_page():
+    """FIGURE_CELLS holds exactly the depletion-shift figures the page shows, so a new figure
+    without an entry, or an entry without a figure, fails."""
+    import re
+
+    page = (REPO_ROOT / "docs/limitations/moscap2d.md").read_text("utf-8")
+    shown = set(re.findall(r"/_generated/limitations/(depletion[a-z0-9-]*)-light\.svg", page))
+    assert shown == set(FIGURE_CELLS), shown ^ set(FIGURE_CELLS)
+
+
+@pytest.mark.parametrize("pal", ["light", "dark"])
+@pytest.mark.parametrize(("figure", "device", "gid"),
+                         [(f, *c) for f, c in FIGURE_CELLS.items()])  # fmt: skip
+def test_depletion_caption_names_its_cell(figure, device, gid, pal):
+    """Each depletion-shift figure's caption names its own cell, as "the {term}`<device>` <W/L>
+    cell", and no other (#375)."""
+    import re
+
+    page = (REPO_ROOT / "docs/limitations/moscap2d.md").read_text("utf-8")
+    g = geometry_of(device, gid)
+    caption = _caption(page, figure, pal)
+    named = re.findall(r"\{term\}`([a-z0-9_]+)` (W[0-9.]+/L[0-9.]+) cell", caption)
+    assert named and set(named) == {(device, f"W{g.w_um:g}/L{g.l_um:.1f}")}, (figure, named)
+
+
 @pytest.mark.parametrize("pal", ["light", "dark"])
 @pytest.mark.parametrize(("figure", "device", "gid"), [
     ("depletion-doping", "nfet_05v0", "w10p0_l0p60"),
