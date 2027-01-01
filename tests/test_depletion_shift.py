@@ -820,7 +820,8 @@ def test_swept_sentences_bind_their_keys(tag):
 @pytest.mark.parametrize("tag", list(SWEPT))
 def test_swept_section_names_its_cell(tag):
     """Each swept cell's section names its own cell: the opening sentence's device and geometry
-    and its verdict key, the alt texts' cell, and the device of the mesh statement."""
+    and its verdict key, the alt texts' cell, the figure captions' device and geometry, and the
+    device of the mesh statement."""
     page = (REPO_ROOT / "docs/limitations/moscap2d.md").read_text("utf-8")
     device, gid = SWEPT[tag]
     g = geometry_of(device, gid)
@@ -834,6 +835,14 @@ def test_swept_section_names_its_cell(tag):
     for figure in (f"depletion-{tag}", f"depletion-doping-{tag}"):
         for pal in ("light", "dark"):
             assert f" the {kind} {name} cell" in _alt(page, figure, pal), (tag, figure, pal)
+    # each caption that names a cell names this one (#375)
+    captions = [f"depletion-{tag}", f"depletion-doping-{tag}", f"depletion-reach-{tag}"]
+    if tag in FINER_CHECKED:
+        captions.append(f"depletion-mesh-cgg-{tag}")
+    for figure in captions:
+        for pal in ("light", "dark"):
+            caption = _caption(page, figure, pal)
+            assert f"the {{term}}`{device}` {name} cell" in caption, (tag, figure, pal, caption)
     # the mesh statement after the section's reach figure names the device
     text = " ".join(page.split())
     after = text[text.index(f"/_generated/limitations/depletion-reach-{tag}-dark.svg") :]
@@ -910,6 +919,13 @@ def _alt(page, figure, pal):
     """The alt text of ``figure``'s ``pal`` SVG on ``page``."""
     block = page[page.index(f"/_generated/limitations/{figure}-{pal}.svg") :]
     return block[block.index(":alt: ") :].split("\n", 1)[0]
+
+
+def _caption(page, figure, pal):
+    """The caption of ``figure``'s ``pal`` SVG on ``page``, on one line: the text after the
+    directive's options, up to its closing fence."""
+    block = page[page.index(f"/_generated/limitations/{figure}-{pal}.svg") :]
+    return " ".join(block.split("\n\n", 1)[1].split("```", 1)[0].split())
 
 
 @pytest.mark.parametrize("pal", ["light", "dark"])
