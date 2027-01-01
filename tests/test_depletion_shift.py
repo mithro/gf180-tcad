@@ -26,13 +26,25 @@ ROOT = REPO_ROOT / "results" / "depletion-shift"
 #: collection (test_swept_cells_are_the_figure_modules checks the copy).
 SWEPT = {"pfet05": ("pfet_05v0", "w10p0_l0p50"), "nfet10": ("nfet_05v0", "w10p0_l1p00"),
          "pfet10": ("pfet_05v0", "w10p0_l1p00"), "nfet20": ("nfet_05v0", "w10p0_l2p00"),
-         "pfet20": ("pfet_05v0", "w10p0_l2p00")}  # fmt: skip
+         "pfet20": ("pfet_05v0", "w10p0_l2p00"),
+         "nfet16": ("nfet_05v0", "w1p6_l0p70")}  # fmt: skip
 #: limitations_figures.DSHIFT_FINER_CHECKED, copied as SWEPT is.
 FINER_CHECKED = ("pfet05",)
 CELLS = [("nfet_05v0", "w10p0_l0p60"), ("pfet_05v0", "w10p0_l0p70"), ("nfet_05v0", "w10p0_l0p70"),
          *SWEPT.values()]  # fmt: skip
 #: The variants each cell's record holds.
 CELL_VARIANTS = {
+    ("nfet_05v0", "w1p6_l0p70"): [
+        "committed",
+        "nobias",
+        "nosd+nobias",
+        "peak-half",
+        "peak-double",
+        "depth-shallow",
+        "depth-deep",
+        "reach-half",
+        "reach-double",
+    ],
     ("pfet_05v0", "w10p0_l2p00"): [
         "committed",
         "nobias",
