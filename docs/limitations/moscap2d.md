@@ -1918,8 +1918,106 @@ Cgg of the {term}`pfet_05v0` W10/L2.0 cell at the drawn poly length against u, a
 
 These runs use the pfet's selected mesh. No run on a finer mesh checks this cell's changes.
 
-The other calibrated 2D cells are not swept (issue #108). For the nfet they are at W = 1.6 µm.
-For the pfet they are at W = 1.6 µm.
+The {term}`nfet_05v0` W1.6/L0.7 cell's depletion crossing lies {{ lim_dshift_nfet16_committed_dep_mv }} mV
+from SPICE TT, and its verdict on it is {{ lim_v2d_nfet_w1p6_l0p70_dv_dep_verdict }}. It is swept in
+the same three variants. {numref}`fig-moscap2d-dnfet16` shows them.
+
+Its 2D solve is the W10/L0.7 cell's, scaled by width ({ref}`moscap2d-calibrated`). Each of its
+runs crosses where that cell's run does, and each doping change moves it as far as
+{numref}`fig-moscap2d-ddoping-nfet07` shows. Only the SPICE target differs.
+
+```{figure} /_generated/limitations/depletion-nfet16-light.svg
+:name: fig-moscap2d-dnfet16
+:figclass: only-light
+:alt: Four capacitance curves of the nfet W1.6/L0.7 cell against u, each with a vertical line at its depletion crossing. SPICE TT is dotted and the committed cell solid. The cell at the drawn poly length is dashed, and the cell without a source and drain muted dashed.
+
+Cgg of the {term}`nfet_05v0` W1.6/L0.7 cell against u in three variants, and of SPICE TT (dotted). Solid: the committed cell; dashed: at the drawn poly length; grey: no source and drain. Each vertical line marks that curve's depletion crossing, and each dot its midpoint level.
+```
+
+```{figure} /_generated/limitations/depletion-nfet16-dark.svg
+:figclass: only-dark
+:alt: Four capacitance curves of the nfet W1.6/L0.7 cell against u, each with a vertical line at its depletion crossing. SPICE TT is dotted and the committed cell solid. The cell at the drawn poly length is dashed, and the cell without a source and drain muted dashed.
+
+Cgg of the {term}`nfet_05v0` W1.6/L0.7 cell against u in three variants, and of SPICE TT (dotted). Solid: the committed cell; dashed: at the drawn poly length; grey: no source and drain. Each vertical line marks that curve's depletion crossing, and each dot its midpoint level.
+```
+
+At the drawn poly length the cell crosses {{ lim_dshift_nfet16_nobias_dep_mv }} mV from SPICE.
+There the source and drain move its crossing by {{ lim_dshift_nfet16_sd_nobias_mv }} mV. With the
+source and drain, the bias moves it by {{ lim_dshift_nfet16_bias_mv }} mV. Without the source, the
+drain and the bias, the cell crosses {{ lim_dshift_nfet16_bare_dep_mv }} mV from SPICE.
+
+The inversion shifts of these variants are {{ lim_dshift_nfet16_committed_inv_mv }},
+{{ lim_dshift_nfet16_nobias_inv_mv }} and {{ lim_dshift_nfet16_bare_inv_mv }} mV, in the order
+committed, drawn poly length and neither. Their least Cgg is {{ lim_dshift_nfet16_committed_c_min }},
+{{ lim_dshift_nfet16_nobias_c_min }} and {{ lim_dshift_nfet16_bare_c_min }} fF. SPICE's is
+{{ lim_dshift_nfet16_spice_c_min }} fF, and the fitted poly bias is {{ lim_dshift_nfet16_bias_nm }} nm.
+
+The six doping changes move the crossing as {numref}`fig-moscap2d-ddoping-nfet16` shows, and
+{numref}`tab-moscap2d-nfet16-doping-shifts` gives their shifts.
+
+```{figure} /_generated/limitations/depletion-doping-nfet16-light.svg
+:name: fig-moscap2d-ddoping-nfet16
+:figclass: only-light
+:alt: Seven horizontal bars of how far the nfet W1.6/L0.7 cell's depletion crossing moves. Bars to the right show peak ×0.5, junction depth ×0.75, half the reach and no source and drain. Bars to the left show peak ×2, junction depth ×1.25 and twice the reach. Bars too short to see at this scale show peak ×0.5 and peak ×2. Twice the reach is the longest, and the no source and drain bar is muted.
+
+How far each change of the {term}`nfet_05v0` W1.6/L0.7 cell's source/drain doping moves its depletion crossing, at the drawn poly length. Coloured as in {numref}`fig-moscap2d-ddoping`. Muted: the move of removing the source and drain.
+```
+
+```{figure} /_generated/limitations/depletion-doping-nfet16-dark.svg
+:figclass: only-dark
+:alt: Seven horizontal bars of how far the nfet W1.6/L0.7 cell's depletion crossing moves. Bars to the right show peak ×0.5, junction depth ×0.75, half the reach and no source and drain. Bars to the left show peak ×2, junction depth ×1.25 and twice the reach. Bars too short to see at this scale show peak ×0.5 and peak ×2. Twice the reach is the longest, and the no source and drain bar is muted.
+
+How far each change of the {term}`nfet_05v0` W1.6/L0.7 cell's source/drain doping moves its depletion crossing, at the drawn poly length. Coloured as in {numref}`fig-moscap2d-ddoping`. Muted: the move of removing the source and drain.
+```
+
+~~~{table} The nfet W1.6/L0.7 cell's depletion shift with each source/drain doping change, and the change's move.
+:name: tab-moscap2d-nfet16-doping-shifts
+
+| Change | Depletion (mV) | Move (mV) |
+|---|---|---|
+| Peak ×0.5 | {{ lim_dshift_nfet16_doping_peak_half_dep_mv }} | {{ lim_dshift_nfet16_doping_peak_half_move_mv }} |
+| Peak ×2 | {{ lim_dshift_nfet16_doping_peak_double_dep_mv }} | {{ lim_dshift_nfet16_doping_peak_double_move_mv }} |
+| Depth ×0.75 | {{ lim_dshift_nfet16_doping_depth_shallow_dep_mv }} | {{ lim_dshift_nfet16_doping_depth_shallow_move_mv }} |
+| Depth ×1.25 | {{ lim_dshift_nfet16_doping_depth_deep_dep_mv }} | {{ lim_dshift_nfet16_doping_depth_deep_move_mv }} |
+| Reach ×0.5 | {{ lim_dshift_nfet16_doping_reach_half_dep_mv }} | {{ lim_dshift_nfet16_doping_reach_half_move_mv }} |
+| Reach ×2 | {{ lim_dshift_nfet16_doping_reach_double_dep_mv }} | {{ lim_dshift_nfet16_doping_reach_double_move_mv }} |
+~~~
+
+Of the three properties, the crossing is most sensitive to the reach under the gate. Halving
+the reach moves it by {{ lim_dshift_nfet16_doping_reach_half_move_mv }} mV, and doubling it by
+{{ lim_dshift_nfet16_doping_reach_double_move_mv }} mV. The peak changes move it by
+{{ lim_dshift_nfet16_doping_peak_half_move_mv }} and {{ lim_dshift_nfet16_doping_peak_double_move_mv }} mV.
+The depth changes, by the smaller factors 0.75 and 1.25, move it by
+{{ lim_dshift_nfet16_doping_depth_shallow_move_mv }} and
+{{ lim_dshift_nfet16_doping_depth_deep_move_mv }} mV. Removing the source and drain moves it by
+{{ lim_dshift_nfet16_doping_bare_move_mv }} mV.
+
+{numref}`fig-moscap2d-dreach-nfet16` shows the curves of the reach changes. The dip is Cgg at
+u = −5 V less the least Cgg. With half the reach the dip is {{ lim_dshift_nfet16_dip_reach_half_ff }} fF deep, at u = {{ lim_dshift_nfet16_dip_reach_half_u_v }} V.
+With the reach as committed it is {{ lim_dshift_nfet16_dip_nobias_ff }} fF, at
+u = {{ lim_dshift_nfet16_dip_nobias_u_v }} V. With twice the reach it is
+{{ lim_dshift_nfet16_dip_reach_double_ff }} fF, at u = {{ lim_dshift_nfet16_dip_reach_double_u_v }} V.
+
+```{figure} /_generated/limitations/depletion-reach-nfet16-light.svg
+:name: fig-moscap2d-dreach-nfet16
+:figclass: only-light
+:alt: Four capacitance curves against u, polarity times gate bias, and a dotted SPICE curve. Half the reach dips deeper than the committed reach, towards the curve without a source and drain. Twice the reach has its least Cgg near u = −0.40 V and crosses near u = −1.3 V.
+
+Cgg of the {term}`nfet_05v0` W1.6/L0.7 cell at the drawn poly length against u, and of SPICE TT (dotted). Its source/drain reaches under the gate as committed, half as far and twice as far, or is left out. Solid: as committed; dashed: half; dotted coloured: twice; grey: no source and drain. Each vertical line marks that curve's depletion crossing, and each dot its midpoint level.
+```
+
+```{figure} /_generated/limitations/depletion-reach-nfet16-dark.svg
+:figclass: only-dark
+:alt: Four capacitance curves against u, polarity times gate bias, and a dotted SPICE curve. Half the reach dips deeper than the committed reach, towards the curve without a source and drain. Twice the reach has its least Cgg near u = −0.40 V and crosses near u = −1.3 V.
+
+Cgg of the {term}`nfet_05v0` W1.6/L0.7 cell at the drawn poly length against u, and of SPICE TT (dotted). Its source/drain reaches under the gate as committed, half as far and twice as far, or is left out. Solid: as committed; dashed: half; dotted coloured: twice; grey: no source and drain. Each vertical line marks that curve's depletion crossing, and each dot its midpoint level.
+```
+
+These runs use the nfet's selected mesh. It is the W10/L0.7 mesh, and the nfet W10/L0.7 cell's
+finer-mesh check covers every run but the committed one ({numref}`fig-moscap2d-dmesh-nfet07`).
+
+The {term}`pfet_05v0` W1.6/L0.7 cell has no sweep of its own. Its 2D solve is the pfet W10/L0.7
+cell's, scaled by width ({ref}`moscap2d-calibrated`), so that cell's sweep covers it.
 
 (moscap2d-l10)=
 

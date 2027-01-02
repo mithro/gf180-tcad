@@ -2039,6 +2039,8 @@ DSHIFT_PFET10_CELL = ("pfet_05v0", "w10p0_l1p00")
 DSHIFT_NFET20_CELL = ("nfet_05v0", "w10p0_l2p00")
 #: The pfet cell at L = 2 um.
 DSHIFT_PFET20_CELL = ("pfet_05v0", "w10p0_l2p00")
+#: The narrow nfet cell, W = 1.6 um at L = 0.7 um.
+DSHIFT_NFET16_CELL = ("nfet_05v0", "w1p6_l0p70")
 #: The cells swept since the first three, by the tag of their substitutions
 #: (``lim_dshift_<tag>_*``); each has a variants, a doping and a reach figure.
 DSHIFT_SWEPT = {
@@ -2047,6 +2049,7 @@ DSHIFT_SWEPT = {
     "pfet10": DSHIFT_PFET10_CELL,
     "nfet20": DSHIFT_NFET20_CELL,
     "pfet20": DSHIFT_PFET20_CELL,
+    "nfet16": DSHIFT_NFET16_CELL,
 }
 #: The tags of :data:`DSHIFT_SWEPT` whose record holds every run again on the next finer mesh level
 #: (``<run>@finer``): each has its finer-mesh substitutions and two figures, the bars and the Cgg.
