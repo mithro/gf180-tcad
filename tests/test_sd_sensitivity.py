@@ -329,17 +329,37 @@ def test_sd_numbers_are_the_records():
 
     assert "A factor of two in the peak moves the pfet Cgg most in depletion." in section
     assert "The changes are smaller at L = 2 µm." in section
-    holds("At the calibrated values it is",
-          ["lim_sd_straggle_lo_nm", "lim_sd_straggle_ref_nm", "lim_sd_straggle_hi_nm"])  # fmt: skip
-    holds(
-        "At {term}`Lmin` (0.5 µm) the peaks",
-        ["lim_sd_lmin_lo_worst_pct", "lim_sd_lmin_hi_worst_pct"],
-    )
-    holds("In accumulation they move it by", ["lim_sd_lmin_lo_acc_pct", "lim_sd_lmin_hi_acc_pct",
-                                              "lim_sd_lmin_lo_inv_pct", "lim_sd_lmin_hi_inv_pct"])  # fmt: skip
-    holds("At L = 2 µm the same three changes are",
-          [f"lim_sd_l2_{p}_{part}_pct" for part in ("worst", "acc", "inv") for p in ("lo", "hi")])  # fmt: skip
-    holds("There the 5e19 change is", ["lim_sd_ratio_acc", "lim_sd_ratio_worst"])
+    # each sentence as written: its keys, their order, the peaks and regimes they are named by
+    # and the records it names
+    for sentence in (
+        (
+            "At the calibrated values it is {{ lim_sd_straggle_lo_nm }}, {{ lim_sd_straggle_ref_nm }} "
+            "and {{ lim_sd_straggle_hi_nm }} nm for 5e19, 1e20 and 2e20 cm⁻³."
+        ),
+        (
+            "At {term}`Lmin` (0.5 µm) the peaks 5e19 and 2e20 cm⁻³ against 1e20 cm⁻³ move it by "
+            "{{ lim_sd_lmin_lo_worst_pct }} % / {{ lim_sd_lmin_hi_worst_pct }} % at worst."
+        ),
+        (
+            "In accumulation they move it by {{ lim_sd_lmin_lo_acc_pct }} % / "
+            "{{ lim_sd_lmin_hi_acc_pct }} %, and in inversion by {{ lim_sd_lmin_lo_inv_pct }} % / "
+            "{{ lim_sd_lmin_hi_inv_pct }} %."
+        ),
+        (
+            "At L = 2 µm the same three changes are {{ lim_sd_l2_lo_worst_pct }} % / "
+            "{{ lim_sd_l2_hi_worst_pct }} %, {{ lim_sd_l2_lo_acc_pct }} % / {{ lim_sd_l2_hi_acc_pct }} % "
+            "and {{ lim_sd_l2_lo_inv_pct }} % / {{ lim_sd_l2_hi_inv_pct }} %"
+        ),
+        (
+            "There the 5e19 change is {{ lim_sd_ratio_acc }} times the Lmin change in accumulation and "
+            "{{ lim_sd_ratio_worst }} times the Lmin change at worst."
+        ),
+        "The peak and the straggle together set how far the p⁺ edge reaches under the gate.",
+        "Fixing XJ is a modelling choice that couples the peak and the straggle.",
+    ):
+        assert sentence in section, sentence
+    for gid in lf.SD_CELLS.values():
+        assert f"{{repo}}`results/sd-sensitivity/pfet_05v0-{gid}.json`" in section, gid
     holds("The length ratio, 0.5 / 2, is", ["lim_sd_ratio_length"])
     holds("The 2D Lmin depletion Cgg therefore carries up to",
           ["lim_sd_lmin_lo_worst_pct", "lim_sd_lmin_hi_worst_pct"])  # fmt: skip
@@ -373,10 +393,13 @@ def test_sd_numbers_are_the_records():
     for tag, gid in lf.SD_CELLS.items():
         peaks = lf.sd_record(gid)["peaks"]
         ref = peaks[lf.sd_peaks()[0]]
-        ends = min(ref["cgg_total_ff"][0], ref["cgg_total_ff"][-1])
+        # depletion: the dip of the 1e20 curve, below the midpoint between its least value and
+        # the lower end of the sweep (the plateaus of accumulation and inversion)
+        least = min(ref["cgg_total_ff"])
+        half = least + (min(ref["cgg_total_ff"][0], ref["cgg_total_ff"][-1]) - least) / 2
         for key, c in changes[tag].items():
             k = ref["vg"].index(c["worst_vg"])
-            assert ref["cgg_total_ff"][k] < ends, (tag, key)  # in depletion
+            assert ref["cgg_total_ff"][k] < half, (tag, key, c["worst_vg"])
             assert abs(c["worst"]) >= max(abs(c["acc"]), abs(c["inv"])), (tag, key)
             for part in ("worst", "acc", "inv"):
                 want = (
@@ -392,6 +415,9 @@ def test_sd_numbers_are_the_records():
         for part in ("worst", "acc", "inv"):
             assert abs(changes["l2"][key][part]) < abs(changes["lmin"][key][part]), (key, part)
     assert subs["lim_sd_ratio_length"] == "0.25"
+    lo, l2 = changes["lmin"]["lo"], changes["l2"]["lo"]
+    assert subs["lim_sd_ratio_worst"] == f"{abs(l2['worst'] / lo['worst']):.2f}"
+    assert subs["lim_sd_ratio_acc"] == f"{abs(l2['acc'] / lo['acc']):.2f}"
     assert math.isclose(float(subs["lim_sd_ratio_acc"]),
                         abs(changes["l2"]["lo"]["acc"] / changes["lmin"]["lo"]["acc"]), abs_tol=0.005)  # fmt: skip
     # the figure draws the records' profiles: its straggles are the records'
@@ -400,3 +426,19 @@ def test_sd_numbers_are_the_records():
         for peak, run in lf.sd_record(gid)["peaks"].items():
             (s,) = [v for k, v in profiles if math.isclose(k, float(peak))]
             assert math.isclose(s, run["sd_straggle_um"], rel_tol=1e-12), (gid, peak)
+
+
+@pytest.mark.parametrize("tree", ["sd-sensitivity", "depletion-shift"])
+def test_records_are_the_manifests(tree):
+    """Each record of ``tree`` under results/ has the sha256 results/MANIFEST.sha256 lists for it,
+    and every record there is listed, so an edit to a record that keeps the pages' claims true
+    still fails here."""
+    listed = {}
+    for line in (REPO_ROOT / "results" / "MANIFEST.sha256").read_text().splitlines():
+        digest, path = line.split(maxsplit=1)
+        if path.startswith(f"{tree}/"):
+            listed[path] = digest
+    files = sorted((REPO_ROOT / "results" / tree).glob("*.json"))
+    assert files and {f"{tree}/{f.name}" for f in files} == set(listed)
+    for f in files:
+        assert hashlib.sha256(f.read_bytes()).hexdigest() == listed[f"{tree}/{f.name}"], f.name

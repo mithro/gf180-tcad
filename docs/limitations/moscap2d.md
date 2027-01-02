@@ -324,13 +324,13 @@ Solid: the first run of each precision; dashed: the second.
 
 (moscap2d-sd)=
 
-## The source/drain peak matters at the gate edges
+## The source/drain peak moves the 2D Cgg
 
 The pfet source/drain peak, `sd_peak_cm3` = 1e20 cm⁻³, is a `literature` value, not a card value.
 With the junction depth {term}`XJ` fixed, the peak also sets the straggle. At the calibrated
 values it is {{ lim_sd_straggle_lo_nm }}, {{ lim_sd_straggle_ref_nm }} and {{ lim_sd_straggle_hi_nm }} nm
-for 5e19, 1e20 and 2e20 cm⁻³. The straggle sets how far the p⁺ edge reaches under the gate. Fixing XJ
-is a modelling choice that couples the two.
+for 5e19, 1e20 and 2e20 cm⁻³. The peak and the straggle together set how far the p⁺ edge reaches
+under the gate. Fixing XJ is a modelling choice that couples the peak and the straggle.
 
 The three profiles are in {numref}`fig-moscap2d-sd`.
 

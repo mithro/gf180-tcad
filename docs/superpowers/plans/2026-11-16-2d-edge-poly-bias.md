@@ -137,7 +137,7 @@ E4 follows E3b.
   - [x] In that PR: `case_sd` calls `variant.run`; `test_pfet_sd_doping_insensitive` becomes the host test of the pages' numbers and the sandbox comparison with the record; the strict expected failures go; the pages' numbers come from the records.
     - Also a host test that each record's 1e20 curve equals the committed cell's `cv.csv` at its 21 biases, all of which are on the committed sweep (`test_grid_is_on_the_2d_jobs_grid`).
     - As built: `test_record_reference_is_the_committed_cell` (within 1e-8 relative; the records differ by 6.4e-10 at most), `test_sd_numbers_are_the_records` and the sandbox `test_pfet_sd_rerun_matches_the_record`. The section's profile figure is drawn at the calibrated values, the records' values.
-  - [ ] The `pfet_05v0.toml` note, in the next restamp, with #294 and #296.
+  - [x] The `pfet_05v0.toml` note: done in 57ead1d (2026-11-26), which calls the value load-bearing for the 2D C-V and points to the moscap2d-sd section. Nothing is left for the next restamp from E3c.
 
 ## Task E4: check the depletion crossing
 
