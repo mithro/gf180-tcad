@@ -30,6 +30,12 @@ SWEPT = {"pfet05": ("pfet_05v0", "w10p0_l0p50"), "nfet10": ("nfet_05v0", "w10p0_
          "nfet16": ("nfet_05v0", "w1p6_l0p70")}  # fmt: skip
 #: limitations_figures.DSHIFT_FINER_CHECKED, copied as SWEPT is.
 FINER_CHECKED = ("pfet05",)
+#: The swept cells whose 2D solve is a W10 cell's scaled by width (docs/limitations/moscap2d.md,
+#: "W1.6/L0.7 adds no 2D information"): the W10 cell's gid and the tag of its section's figures.
+WIDTH_SCALED = {"nfet16": ("w10p0_l0p70", "nfet07")}
+#: The calibrated cells with no sweep of their own because their 2D solve is a swept W10 cell's
+#: scaled by width: the W10 cell's gid.
+COVERED = {("pfet_05v0", "w1p6_l0p70"): "w10p0_l0p70"}
 CELLS = [("nfet_05v0", "w10p0_l0p60"), ("pfet_05v0", "w10p0_l0p70"), ("nfet_05v0", "w10p0_l0p70"),
          *SWEPT.values()]  # fmt: skip
 #: The variants each cell's record holds.
@@ -767,6 +773,16 @@ def _sentences_with(page: str, key: str) -> list[str]:
     return [x for x in parts if f"{{{{ {key} }}}}" in x]
 
 
+def _sentences_holding(page: str, phrase: str) -> list[str]:
+    """The sentences of ``page`` (whitespace joined, split as ``_sentences_with`` does) that
+    hold the plain text ``phrase``."""
+    import re
+
+    text = " ".join(page.split())
+    parts = re.split(r"(?<=\.) (?=[A-Z{])|\s*(?:```|~~~)\S*\s*", text)
+    return [x for x in parts if phrase in x]
+
+
 @pytest.mark.parametrize("tag", list(SWEPT))
 def test_swept_sentences_bind_their_keys(tag):
     """In each swept cell's section, each dip value sits in the sentence naming its reach, and
@@ -852,22 +868,103 @@ def test_swept_section_names_its_cell(tag):
     assert (
         after.split("```", 1)[1].strip().startswith(f"These runs use the {kind}'s selected mesh.")
     ), tag
-    # "No run on a finer mesh checks this cell's changes." exactly when it has no finer-mesh check
+    # "No run on a finer mesh checks this cell's changes." exactly when it has no finer-mesh check;
+    # a width-scaled cell's statement names its W10 cell's check instead
     statement = after.split("```", 1)[1].strip().split(". ", 2)[1]
     no_finer = statement.startswith("No run on a finer mesh checks this cell's changes")
-    assert no_finer == (tag not in FINER_CHECKED), (tag, statement)
+    assert no_finer == (tag not in FINER_CHECKED and tag not in WIDTH_SCALED), (tag, statement)
+    if tag in WIDTH_SCALED:
+        base_gid, base_tag = WIDTH_SCALED[tag]
+        b = geometry_of(device, base_gid)
+        base = f"W{b.w_um:g}/L{b.l_um:.1f}"
+        want = (
+            f"It is the {base} mesh, and the {kind} {base} cell's finer-mesh check covers them "
+            f"({{numref}}`fig-moscap2d-dmesh-{base_tag}`)"
+        )
+        assert statement.startswith(want), (tag, statement)
+
+
+@pytest.mark.parametrize("tag", list(WIDTH_SCALED))
+def test_width_scaled_cell_is_its_w10_cell_scaled(tag):
+    """A width-scaled cell's record is its W10 cell's scaled by width: every run crosses where the
+    W10 cell's run does and has its Cgg per width, from the same calibration and bias; and the
+    section's opening says so and points at the W10 cell's doping figure."""
+    device, gid = SWEPT[tag]
+    base_gid, base_tag = WIDTH_SCALED[tag]
+    narrow = json.loads((ROOT / f"{device}-{gid}.json").read_text())["variants"]
+    wide = json.loads((ROOT / f"{device}-{base_gid}.json").read_text())["variants"]
+    w, w0 = geometry_of(device, gid).w_um, geometry_of(device, base_gid).w_um
+    assert set(narrow) <= set(wide), set(narrow) - set(wide)
+    for name, run in narrow.items():
+        ref = wide[name]
+        assert abs(run["u_dep_v"] - ref["u_dep_v"]) < 1e-9, name
+        assert run["calibration_sha256"] == ref["calibration_sha256"], name
+        assert run["poly_bias_nm"] == ref["poly_bias_nm"], name
+        assert len(run["cgg_total_ff"]) == len(ref["cgg_total_ff"]), name
+        for c, c0 in zip(run["cgg_total_ff"], ref["cgg_total_ff"]):
+            assert abs(c / w - c0 / w0) <= 1e-12 * abs(c0 / w0), name
+    page = (REPO_ROOT / "docs/limitations/moscap2d.md").read_text("utf-8")
+    b = geometry_of(device, base_gid)
+    base = f"W{b.w_um:g}/L{b.l_um:.1f}"
+    (solve,) = _sentences_holding(page, f"Its 2D solve is the {base} cell's, scaled by width")
+    assert "{ref}`moscap2d-calibrated`" in solve, solve
+    (moves,) = _sentences_holding(
+        page,
+        f"each doping change moves it as far as {{numref}}`fig-moscap2d-ddoping-{base_tag}` shows",
+    )
+    assert moves.startswith("Each of its runs crosses where that cell's run does"), moves
+    opening = _sentences_with(page, f"lim_dshift_{tag}_committed_dep_mv")[0]
+    i = " ".join(page.split()).index(" ".join(opening.split()))
+    assert " ".join(page.split()).index(" ".join(solve.split())) > i, tag
+
+
+def test_depth_changes_are_the_smaller_factors():
+    """Every record's depth changes scale xj by 0.75 and 1.25, closer to 1 than the peak and
+    reach changes' 0.5 and 2; and each section's sentence on them names those factors."""
+    import math
+
+    factors = {}
+    for path in sorted(ROOT.glob("*.json")):
+        for name, run in json.loads(path.read_text())["variants"].items():
+            change = run.get("doping_change")
+            if change:
+                factors.setdefault(path.stem, {})[name] = (change["property"], change["factor"])
+    assert factors
+    for stem, runs in factors.items():
+        assert runs["depth-shallow"] == ("xj_um", 0.75) and runs["depth-deep"] == ("xj_um", 1.25), (
+            stem
+        )
+        depth = max(abs(math.log(runs[n][1])) for n in ("depth-shallow", "depth-deep"))
+        other = min(abs(math.log(runs[n][1])) for n in runs if not n.startswith("depth"))
+        assert depth < other, stem
+    page = " ".join((REPO_ROOT / "docs/limitations/moscap2d.md").read_text("utf-8").split())
+    assert page.count("by the smaller factors 0.75 and 1.25") == len(factors)
+    assert page.count("by the smaller factors") == len(factors)
 
 
 def test_unswept_list_is_the_cells_without_a_record():
     """The page's paragraph on the calibrated 2D cells not swept is exactly the one the records
-    give: it names the cells with no depletion-shift record, by device, in the order L then W,
-    leaves out a device with none, and is absent when every cell is swept."""
+    give: it names the cells with no depletion-shift record and not in COVERED, by device, in the
+    order L then W, leaves out a device with none, and is absent when there are none. Each cell in
+    COVERED has no record, its W10 cell has one, and the page says that cell's sweep covers it."""
     page = " ".join((REPO_ROOT / "docs/limitations/moscap2d.md").read_text("utf-8").split())
     tree = REPO_ROOT / "results" / "tcad" / "moscap2d"
+    for (device, gid), base_gid in COVERED.items():
+        assert not (ROOT / f"{device}-{gid}.json").exists(), gid
+        assert (ROOT / f"{device}-{base_gid}.json").exists(), base_gid
+        g, b = geometry_of(device, gid), geometry_of(device, base_gid)
+        kind = device[:4]
+        want = (
+            f"The {{term}}`{device}` W{g.w_um:g}/L{g.l_um:.1f} cell has no sweep of its own. "
+            f"Its 2D solve is the {kind} W{b.w_um:g}/L{b.l_um:.1f} cell's, scaled by width "
+            "({ref}`moscap2d-calibrated`), so that cell's sweep covers it."
+        )
+        assert page.count(want) == 1, want
     sentences, total = [], 0
     for device in ("nfet_05v0", "pfet_05v0"):
         cells = sorted(p.name for p in (tree / device / "calibrated").iterdir())
-        left = [g for g in cells if not (ROOT / f"{device}-{g}.json").exists()]
+        left = [g for g in cells
+                if not (ROOT / f"{device}-{g}.json").exists() and (device, g) not in COVERED]  # fmt: skip
         if not left:
             continue
         total += len(left)
@@ -879,7 +976,7 @@ def test_unswept_list_is_the_cells_without_a_record():
         sentences.append(f"For the {device[:4]} {verb} at {at}.")
     opening = "The other calibrated 2D cell"
     if not total:
-        assert opening not in page
+        assert opening not in page and "not swept (issue #108)" not in page
         return
     head = f"{opening} is not swept" if total == 1 else f"{opening}s are not swept"
     want = " ".join([f"{head} (issue #108).", *sentences])

@@ -1922,6 +1922,10 @@ The {term}`nfet_05v0` W1.6/L0.7 cell's depletion crossing lies {{ lim_dshift_nfe
 from SPICE TT, and its verdict on it is {{ lim_v2d_nfet_w1p6_l0p70_dv_dep_verdict }}. It is swept in
 the same three variants. {numref}`fig-moscap2d-dnfet16` shows them.
 
+Its 2D solve is the W10/L0.7 cell's, scaled by width ({ref}`moscap2d-calibrated`). Each of its
+runs crosses where that cell's run does, and each doping change moves it as far as
+{numref}`fig-moscap2d-ddoping-nfet07` shows. Only the SPICE target differs.
+
 ```{figure} /_generated/limitations/depletion-nfet16-light.svg
 :name: fig-moscap2d-dnfet16
 :figclass: only-light
@@ -2009,9 +2013,11 @@ Cgg of the {term}`nfet_05v0` W1.6/L0.7 cell at the drawn poly length against u, 
 Cgg of the {term}`nfet_05v0` W1.6/L0.7 cell at the drawn poly length against u, and of SPICE TT (dotted). Its source/drain reaches under the gate as committed, half as far and twice as far, or is left out. Solid: as committed; dashed: half; dotted coloured: twice; grey: no source and drain. Each vertical line marks that curve's depletion crossing, and each dot its midpoint level.
 ```
 
-These runs use the nfet's selected mesh. No run on a finer mesh checks this cell's changes.
+These runs use the nfet's selected mesh. It is the W10/L0.7 mesh, and the nfet W10/L0.7 cell's
+finer-mesh check covers them ({numref}`fig-moscap2d-dmesh-nfet07`).
 
-The other calibrated 2D cell is not swept (issue #108). For the pfet it is at W = 1.6 µm.
+The {term}`pfet_05v0` W1.6/L0.7 cell has no sweep of its own. Its 2D solve is the pfet W10/L0.7
+cell's, scaled by width ({ref}`moscap2d-calibrated`), so that cell's sweep covers it.
 
 (moscap2d-l10)=
 
