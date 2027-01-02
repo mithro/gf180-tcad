@@ -155,4 +155,4 @@ E4 follows E3b.
   - [x] pfet W10/L2.0 (PR #374): the same reading.
   - [ ] The finer-mesh check of pfet W10/L2.0 (queued after the nfet W10/L2.0 check, `tmp/pfet20-finer-runs.log`).
   - [x] nfet W1.6/L0.7 (PR #377): its runs are the nfet W10/L0.7 cell's scaled by width, as the calibrated 2D section states; the record confirms it to 1e-9 V, and the nfet W10/L0.7 finer-mesh check covers it.
-  - [x] pfet W1.6/L0.7: no sweep of its own, for the same reason; the pfet W10/L0.7 sweep covers it. Its sweep was stopped on 2027-01-02 at 20:00 after one run, as a duplicate (PR #377's review).
+  - [x] pfet W1.6/L0.7: no sweep of its own, for the same reason; the pfet W10/L0.7 sweep covers it. Its sweep was stopped on 2027-01-02 at 20:00 during its first run, as a duplicate (PR #377's review); no run finished.

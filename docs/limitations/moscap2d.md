@@ -2014,7 +2014,7 @@ Cgg of the {term}`nfet_05v0` W1.6/L0.7 cell at the drawn poly length against u, 
 ```
 
 These runs use the nfet's selected mesh. It is the W10/L0.7 mesh, and the nfet W10/L0.7 cell's
-finer-mesh check covers them ({numref}`fig-moscap2d-dmesh-nfet07`).
+finer-mesh check covers every run but the committed one ({numref}`fig-moscap2d-dmesh-nfet07`).
 
 The {term}`pfet_05v0` W1.6/L0.7 cell has no sweep of its own. Its 2D solve is the pfet W10/L0.7
 cell's, scaled by width ({ref}`moscap2d-calibrated`), so that cell's sweep covers it.

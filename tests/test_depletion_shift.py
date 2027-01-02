@@ -878,10 +878,15 @@ def test_swept_section_names_its_cell(tag):
         b = geometry_of(device, base_gid)
         base = f"W{b.w_um:g}/L{b.l_um:.1f}"
         want = (
-            f"It is the {base} mesh, and the {kind} {base} cell's finer-mesh check covers them "
-            f"({{numref}}`fig-moscap2d-dmesh-{base_tag}`)"
+            f"It is the {base} mesh, and the {kind} {base} cell's finer-mesh check covers every "
+            f"run but the committed one ({{numref}}`fig-moscap2d-dmesh-{base_tag}`)"
         )
         assert statement.startswith(want), (tag, statement)
+        # which is what the W10 cell's record holds on the finer level
+        wide = json.loads((ROOT / f"{device}-{base_gid}.json").read_text())["variants"]
+        narrow = json.loads((ROOT / f"{device}-{gid}.json").read_text())["variants"]
+        finer = {n.removesuffix("@finer") for n in wide if n.endswith("@finer")}
+        assert finer == set(narrow) - {"committed"}, (finer, set(narrow))
 
 
 @pytest.mark.parametrize("tag", list(WIDTH_SCALED))
@@ -913,9 +918,16 @@ def test_width_scaled_cell_is_its_w10_cell_scaled(tag):
         f"each doping change moves it as far as {{numref}}`fig-moscap2d-ddoping-{base_tag}` shows",
     )
     assert moves.startswith("Each of its runs crosses where that cell's run does"), moves
+    # "Only the SPICE target differs.": the two records' SPICE crossings differ, nothing else does
+    assert all(run["spice_u_dep_v"] != wide[n]["spice_u_dep_v"] for n, run in narrow.items())
+    text = " ".join(page.split())
+    end = text.index(" ".join(moves.split())) + len(" ".join(moves.split()))
+    assert text[end:].startswith(" Only the SPICE target differs."), text[end : end + 60]
+    # the paragraph sits between the opening and the section's first figure
     opening = _sentences_with(page, f"lim_dshift_{tag}_committed_dep_mv")[0]
-    i = " ".join(page.split()).index(" ".join(opening.split()))
-    assert " ".join(page.split()).index(" ".join(solve.split())) > i, tag
+    i, j = text.index(" ".join(opening.split())), text.index(" ".join(solve.split()))
+    first_figure = text.index(f"/_generated/limitations/depletion-{tag}-light.svg")
+    assert i < j < end < first_figure, tag
 
 
 def test_depth_changes_are_the_smaller_factors():
