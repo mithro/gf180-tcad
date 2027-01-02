@@ -360,6 +360,35 @@ def test_sd_numbers_are_the_records():
         assert sentence in section, sentence
     for gid in lf.SD_CELLS.values():
         assert f"{{repo}}`results/sd-sensitivity/pfet_05v0-{gid}.json`" in section, gid
+    for sentence in (
+        "## The source/drain peak moves the 2D Cgg",
+        (
+            "The pfet source/drain peak, `sd_peak_cm3` = 1e20 cm⁻³, is a `literature` value, not a "
+            "card value."
+        ),
+        "With the junction depth {term}`XJ` fixed, the peak also sets the straggle.",
+        (
+            "The runs are the calibrated cells at W = 10 µm with the fitted poly length bias, at 21 "
+            "gate biases"
+        ),
+    ):
+        assert sentence in section, sentence
+    # both palettes' captions draw the calibrated values, and no sentence on the page gives the
+    # gate edges as the cause any more
+    assert section.count("source/drain doping at the calibrated values for the peaks") == 2
+    assert "matters at the gate edges" not in page
+    assert (
+        "**The pfet source/drain peak is uncertain** and moves the 2D Cgg, most at Lmin "
+        "({ref}`moscap2d-sd`)." in page
+    )
+    # the runs sentence on the records: W = 10 um, 21 biases, the fitted (nonzero) bias
+    from gf180tcad.reference import geometry_of
+
+    for gid in lf.SD_CELLS.values():
+        assert geometry_of("pfet_05v0", gid).w_um == 10, gid
+        for peak, run in lf.sd_record(gid)["peaks"].items():
+            assert len(run["vg"]) == 21, (gid, peak)
+            assert run["poly_bias_nm"] > 0 and run["edge_fit"] is not None, (gid, peak)
     holds("The length ratio, 0.5 / 2, is", ["lim_sd_ratio_length"])
     holds("The 2D Lmin depletion Cgg therefore carries up to",
           ["lim_sd_lmin_lo_worst_pct", "lim_sd_lmin_hi_worst_pct"])  # fmt: skip

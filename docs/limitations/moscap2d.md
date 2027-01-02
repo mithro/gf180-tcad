@@ -2114,6 +2114,6 @@ checks C/Cox ≤ 1 where the gate oxide is the only path, and the fringe is repo
 - **Few calibrated 2D cells** ({ref}`moscap2d-calibrated`, [issue #35](https://github.com/mithro/gf180-tcad/issues/35)).
   They are the nfet W10/L0.6, W10/L0.7, W10/L1, W10/L2 and W1.6/L0.7.
   The pfet cells are W10/L0.5, W10/L0.7, W10/L1, W10/L2 and W1.6/L0.7.
-- **The pfet source/drain peak is uncertain** and matters at the gate edges, most at Lmin ({ref}`moscap2d-sd`).
+- **The pfet source/drain peak is uncertain** and moves the 2D Cgg, most at Lmin ({ref}`moscap2d-sd`).
 
 The modelled cell is in {numref}`Figure %s of Definition of agreement <fig-agreement-cell>`. Its fringe and plateaus are in {numref}`fig-moscap2d-ccox`.
