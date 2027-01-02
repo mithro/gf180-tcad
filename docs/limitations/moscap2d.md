@@ -380,7 +380,7 @@ calibration and the comparison (Phase 2 plan:
 {repo}`calibration <docs/superpowers/plans/2026-10-18-phase2-gplugins-devsim-moscap.md#task-12-calibrate-against-spice-cggvg>`,
 {repo}`results pages <docs/superpowers/plans/2026-10-18-phase2-gplugins-devsim-moscap.md#task-13a-tcad-results-and-docs-pages>`).
 The test {test}`tests/test_sd_sensitivity.py::test_sd_numbers_are_the_records` checks these
-numbers against the records. The sandbox test
+numbers against the records. The {term}`sandbox` test
 {test}`tests/tcad/test_moscap2d.py::test_pfet_sd_rerun_matches_the_record` reruns the cells and
 compares them with the records.
 

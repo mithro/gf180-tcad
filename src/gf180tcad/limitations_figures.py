@@ -123,6 +123,8 @@ STYLE = {
     "sd_factors": (0.5, 1.0, 2.0),
     # decimals of the source/drain peak changes, in percent
     "sd_pct_digits": 2,
+    # decimals of the source/drain ratios (L = 2 um to Lmin, and the length ratio)
+    "sd_ratio_digits": 2,
     # The doping axis spans from this factor below the body doping to this factor above the peak.
     "sd_headroom": 3.0,
     # The C/Cox figure: room above and below the curves (fraction of Cox).
@@ -987,9 +989,16 @@ SD_DEVICE = "pfet_05v0"
 #: The cells of the source/drain peak records (results/sd-sensitivity, issue #203): the shortest
 #: calibrated pfet gate and L = 2 um, by the tag of their substitutions.
 SD_CELLS = {"lmin": "w10p0_l0p50", "l2": "w10p0_l2p00"}
-#: The peak the records' changes are measured from, and the other two, by their record keys.
-SD_REF_PEAK = "1e+20"
-SD_OTHER_PEAKS = {"lo": "5e+19", "hi": "2e+20"}
+
+
+def sd_peaks() -> tuple[str, dict[str, str]]:
+    """The record keys (the ``repr`` of each peak, cm^-3) of the peak the changes are measured
+    from, the process file's, and of the other two, ``lo`` and ``hi``: the peak times the
+    smallest and largest of :data:`STYLE` ``sd_factors``, the peaks the records and the figure
+    use."""
+    peak = process.load(SD_DEVICE).values()["sd_peak_cm3"]
+    factors = STYLE["sd_factors"]
+    return repr(peak), {"lo": repr(peak * min(factors)), "hi": repr(peak * max(factors))}
 
 
 def sd_record(gid: str, roots: Roots = DEFAULT_ROOTS) -> dict:
@@ -1000,28 +1009,28 @@ def sd_record(gid: str, roots: Roots = DEFAULT_ROOTS) -> dict:
 
 
 def sd_changes(gid: str, roots: Roots = DEFAULT_ROOTS) -> dict[str, dict[str, float]]:
-    """The signed change of Cgg in percent against :data:`SD_REF_PEAK` of each peak of
-    :data:`SD_OTHER_PEAKS` (by its key) in :func:`sd_record`: ``worst`` (the largest in size over
-    the sweep), ``worst_vg`` (its gate bias, V), ``acc`` (at Vg = +5 V, accumulation) and
-    ``inv`` (at Vg = -5 V, inversion)."""
+    """The signed change of Cgg in percent against the process file's peak of each other peak of
+    :func:`sd_peaks` (by its key) in :func:`sd_record`: ``worst`` (the largest in size over the
+    sweep), ``worst_vg`` (its gate bias, V), ``acc`` (the first point of the sweep, which runs
+    from accumulation) and ``inv`` (its last point, inversion)."""
     peaks = sd_record(gid, roots)["peaks"]
-    ref = peaks[SD_REF_PEAK]
+    ref_peak, others = sd_peaks()
+    ref = peaks[ref_peak]
     out = {}
-    for key, peak in SD_OTHER_PEAKS.items():
+    for key, peak in others.items():
         run = peaks[peak]
         if run["vg"] != ref["vg"]:
-            raise ValueError(f"{gid}: peak {peak} swept other biases than {SD_REF_PEAK}")
-        d = [(c / c0 - 1) * 100 for c, c0 in zip(run["cgg_total_ff"], ref["cgg_total_ff"],
-                                                  strict=True)]  # fmt: skip
+            raise ValueError(f"{gid}: peak {peak} swept other biases than {ref_peak}")
+        d = [(c / c0 - 1) * UNITS["percent"]
+             for c, c0 in zip(run["cgg_total_ff"], ref["cgg_total_ff"], strict=True)]  # fmt: skip
         k = max(range(len(d)), key=lambda i: abs(d[i]))
-        out[key] = {"worst": d[k], "worst_vg": ref["vg"][k], "acc": d[ref["vg"].index(5.0)],
-                    "inv": d[ref["vg"].index(-5.0)]}  # fmt: skip
+        out[key] = {"worst": d[k], "worst_vg": ref["vg"][k], "acc": d[0], "inv": d[-1]}
     return out
 
 
 def _sd_substitutions(roots: Roots) -> dict[str, str]:
     """The source/drain peak numbers (:func:`sd_changes` of each :data:`SD_CELLS` cell, ``<c>``
-    its tag): per peak key ``<p>`` of :data:`SD_OTHER_PEAKS` the signed changes in percent
+    its tag): per peak key ``<p>`` of :func:`sd_peaks` the signed changes in percent
     ``lim_sd_<c>_<p>_{worst,acc,inv}_pct``; ``lim_sd_<c>_max_pct``, the largest change in size
     rounded up (the "at most" of the text); the L = 2 um to Lmin ratios of the 5e19 changes'
     sizes in accumulation and at worst (``lim_sd_ratio_acc``, ``lim_sd_ratio_worst``) and the
@@ -1035,20 +1044,24 @@ def _sd_substitutions(roots: Roots) -> dict[str, str]:
             for part in ("worst", "acc", "inv"):
                 out[f"lim_sd_{tag}_{key}_{part}_pct"] = _signed_unless_zero(c[part], digits)
         biggest = max(abs(c["worst"]) for c in ch.values())
-        out[f"lim_sd_{tag}_max_pct"] = f"{math.ceil(biggest * 10**digits) / 10**digits:.{digits}f}"
+        step = decimal.Decimal(1).scaleb(-digits)
+        bound = decimal.Decimal(repr(biggest)).quantize(step, rounding=decimal.ROUND_CEILING)
+        out[f"lim_sd_{tag}_max_pct"] = f"{bound}"
     lo, l2 = changes["lmin"]["lo"], changes["l2"]["lo"]
-    out["lim_sd_ratio_acc"] = f"{abs(l2['acc'] / lo['acc']):.2f}"
-    out["lim_sd_ratio_worst"] = f"{abs(l2['worst'] / lo['worst']):.2f}"
+    rd = STYLE["sd_ratio_digits"]
+    out["lim_sd_ratio_acc"] = f"{abs(l2['acc'] / lo['acc']):.{rd}f}"
+    out["lim_sd_ratio_worst"] = f"{abs(l2['worst'] / lo['worst']):.{rd}f}"
     from gf180tcad.reference import geometry_of
 
     lengths = {tag: geometry_of(SD_DEVICE, gid).l_um for tag, gid in SD_CELLS.items()}
-    out["lim_sd_ratio_length"] = f"{lengths['lmin'] / lengths['l2']:.2f}"
+    out["lim_sd_ratio_length"] = f"{lengths['lmin'] / lengths['l2']:.{rd}f}"
     straggles = [{k: v["sd_straggle_um"] for k, v in sd_record(gid, roots)["peaks"].items()}
                  for gid in SD_CELLS.values()]  # fmt: skip
-    if any(abs(a[k] - straggles[0][k]) > 1e-12 for a in straggles for k in a):
+    if any(a != straggles[0] for a in straggles):
         raise ValueError("the source/drain records disagree on a peak's straggle")
-    for key, peak in {**SD_OTHER_PEAKS, "ref": SD_REF_PEAK}.items():
-        out[f"lim_sd_straggle_{key}_nm"] = f"{straggles[0][peak] * 1e3:.1f}"
+    ref_peak, others = sd_peaks()
+    for key, peak in {**others, "ref": ref_peak}.items():
+        out[f"lim_sd_straggle_{key}_nm"] = f"{straggles[0][peak] * UNITS['nm_per_um']:.1f}"
     return out
 
 

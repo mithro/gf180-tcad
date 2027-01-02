@@ -372,7 +372,7 @@ def test_sd_numbers_are_the_records():
     digits = lf.STYLE["sd_pct_digits"]
     for tag, gid in lf.SD_CELLS.items():
         peaks = lf.sd_record(gid)["peaks"]
-        ref = peaks[lf.SD_REF_PEAK]
+        ref = peaks[lf.sd_peaks()[0]]
         ends = min(ref["cgg_total_ff"][0], ref["cgg_total_ff"][-1])
         for key, c in changes[tag].items():
             k = ref["vg"].index(c["worst_vg"])
