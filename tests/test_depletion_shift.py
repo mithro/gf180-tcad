@@ -923,6 +923,8 @@ def test_width_scaled_cell_is_its_w10_cell_scaled(tag):
     text = " ".join(page.split())
     end = text.index(" ".join(moves.split())) + len(" ".join(moves.split()))
     assert text[end:].startswith(" Only the SPICE target differs."), text[end : end + 60]
+    # and the paragraph ends there
+    assert "Only the SPICE target differs.\n\n" in page, tag
     # the paragraph sits between the opening and the section's first figure
     opening = _sentences_with(page, f"lim_dshift_{tag}_committed_dep_mv")[0]
     i, j = text.index(" ".join(opening.split())), text.index(" ".join(solve.split()))
