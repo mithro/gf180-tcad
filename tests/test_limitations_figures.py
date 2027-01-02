@@ -273,11 +273,14 @@ def test_roundoff_points_are_below_the_criterion():
 
 
 def test_sd_profile_straggles_are_the_pages():
-    """The moscap2d page: 44.5, 42.0 and 39.9 nm for 5e19, 1e20 and 2e20 cm⁻³; every vertical
-    profile meets the body doping at XJ."""
+    """The figure's straggles for 5e19, 1e20 and 2e20 cm⁻³ are the ones the moscap2d page prints
+    (lim_sd_straggle_*, from the source/drain peak records); every vertical profile meets the
+    body doping at XJ."""
     k = lf.sd_profiles()
     assert [p["peak"] for p in k["peaks"]] == [5e19, 1e20, 2e20]
-    assert [round(p["straggle_um"] * 1e3, 1) for p in k["peaks"]] == [44.5, 42.0, 39.9]
+    subs = lf.substitutions()
+    page = [subs[f"lim_sd_straggle_{key}_nm"] for key in ("lo", "ref", "hi")]
+    assert [f"{p['straggle_um'] * 1e3:.1f}" for p in k["peaks"]] == page
     for p in k["peaks"]:
         at_xj = p["peak"] * math.exp(-(k["xj_um"] ** 2) / (2 * p["straggle_um"] ** 2))
         assert math.isclose(at_xj, k["n_body"], rel_tol=1e-12)
@@ -1369,7 +1372,11 @@ def check_depletion_reach(fig):
 def check_sd_profile(fig):
     d = Drawn(fig)
     top, bottom = fig.axes
+    # at the calibrated values, the source/drain peak records' (results/sd-sensitivity)
+    from gf180tcad.tcad import calibration, calibration_file
+
     proc = process.load("pfet_05v0")
+    proc = proc.with_values(calibration.read(calibration_file("pfet_05v0"), "pfet_05v0"))
     v = proc.values()
     pal = _palette(d("XJ", top), "text")
     colours = []
@@ -2393,7 +2400,10 @@ def test_page_numbers_are_the_committed_files():
     # and the C-V page's: tests/test_two_d_validation_numbers.py and
     # tests/test_comparison_figures.py::test_cv_page_prints_the_edge_split
     skip = ("lim_charon_", "lim_abrupt_", "lim_mcfit_", "lim_v2d_", "lim_split_", "lim_cell_")
-    for key in (k for k in subs if not k.startswith(skip)):
+    # the process-data page's source/drain bounds: tests/test_sd_sensitivity.py
+    # ::test_sd_numbers_are_the_records
+    elsewhere = {"lim_sd_lmin_max_pct", "lim_sd_l2_max_pct"}
+    for key in (k for k in subs if not k.startswith(skip) and k not in elsewhere):
         assert f"{{{{ {key} }}}}" in page, key
     for old in ("2.7e-8", "1.071", "1.090"):
         assert old not in page, old

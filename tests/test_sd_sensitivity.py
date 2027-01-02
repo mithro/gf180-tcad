@@ -264,3 +264,210 @@ def test_grid_is_on_the_2d_jobs_grid():
     """Every bias of U_GRID is a bias of the committed 2D cells' sweep (CV_VG), so the 1e20 run
     can be compared with the committed cell at each of them."""
     assert set(_load("variant").U_GRID) <= set(process.CV_VG)
+
+
+#: How far a record's 1e20 curve may be from the committed cell's cv.csv, relative. Both are the
+#: same cell at the same values; the record sweeps 21 biases and the committed job 201, so the
+#: solver's continuation path differs and the curves differ by solver noise (6.4e-10 at most on
+#: the committed records).
+RECORD_REF_TOL = 1e-8
+
+
+@pytest.mark.parametrize("gid", ["w10p0_l0p50", "w10p0_l2p00"])
+def test_record_reference_is_the_committed_cell(gid):
+    """Each record's 1e20 run is the committed calibrated 2D cell: its Cgg equals the committed
+    cv.csv's cgg_total within RECORD_REF_TOL at each of its 21 biases, all on that sweep, and its
+    calibration is the committed one."""
+    import csv
+    import io
+    import math
+
+    from gf180tcad.tcad import calibration, calibration_file
+
+    record = json.loads(
+        (REPO_ROOT / "results" / "sd-sensitivity" / f"pfet_05v0-{gid}.json").read_text()
+    )
+    ref = record["peaks"]["1e+20"]
+    path = REPO_ROOT / "results" / "tcad" / "moscap2d" / "pfet_05v0" / "calibrated" / gid / "cv.csv"
+    text = "".join(
+        line for line in path.read_text().splitlines(keepends=True) if not line.startswith("#")
+    )
+    committed = {float(r["vg"]): float(r["cgg_total"]) for r in csv.DictReader(io.StringIO(text))}
+    assert len(ref["vg"]) == 21 and set(ref["vg"]) <= set(committed)
+    for vg, c in zip(ref["vg"], ref["cgg_total_ff"], strict=True):
+        assert math.isclose(c, committed[vg], rel_tol=RECORD_REF_TOL), (gid, vg, c, committed[vg])
+    assert ref["calibration_sha256"] == calibration.sha256_file(calibration_file("pfet_05v0"))
+
+
+def _page_text(rel: str) -> str:
+    """The page ``rel`` under docs/, whitespace joined."""
+    return " ".join((REPO_ROOT / "docs" / rel).read_text("utf-8").split())
+
+
+def test_sd_numbers_are_the_records():
+    """The source/drain peak section of docs/limitations/moscap2d.md and its sentence on
+    docs/comparison/process-data.md print the records' numbers (results/sd-sensitivity, through
+    limitations_figures' lim_sd_* substitutions), each key in the sentence that names it, and
+    what the sentences claim holds on the records: the largest change of each peak is in
+    depletion (at a bias where the 1e20 Cgg is below both ends of the sweep), every change is
+    smaller at L = 2 um, "at most" rounds up, and the figure's straggles are the records'."""
+    import math
+
+    from gf180tcad import limitations_figures as lf
+
+    subs = lf.substitutions()
+    page = _page_text("limitations/moscap2d.md")
+    section = page[page.index("(moscap2d-sd)=") : page.index("(moscap2d-l2)=")]
+
+    def holds(start: str, keys: list[str]) -> None:
+        """The sentence that starts with ``start`` holds ``keys`` in that order."""
+        i = section.index(start)
+        end = section.index(". ", i)
+        text = section[i:end]
+        pos = [text.index(f"{{{{ {k} }}}}") for k in keys]
+        assert pos == sorted(pos), (start, keys)
+
+    assert "A factor of two in the peak moves the pfet Cgg most in depletion." in section
+    assert "The changes are smaller at L = 2 µm." in section
+    # each sentence as written: its keys, their order, the peaks and regimes they are named by
+    # and the records it names
+    for sentence in (
+        (
+            "At the calibrated values it is {{ lim_sd_straggle_lo_nm }}, {{ lim_sd_straggle_ref_nm }} "
+            "and {{ lim_sd_straggle_hi_nm }} nm for 5e19, 1e20 and 2e20 cm⁻³."
+        ),
+        (
+            "At {term}`Lmin` (0.5 µm) the peaks 5e19 and 2e20 cm⁻³ against 1e20 cm⁻³ move it by "
+            "{{ lim_sd_lmin_lo_worst_pct }} % / {{ lim_sd_lmin_hi_worst_pct }} % at worst."
+        ),
+        (
+            "In accumulation they move it by {{ lim_sd_lmin_lo_acc_pct }} % / "
+            "{{ lim_sd_lmin_hi_acc_pct }} %, and in inversion by {{ lim_sd_lmin_lo_inv_pct }} % / "
+            "{{ lim_sd_lmin_hi_inv_pct }} %."
+        ),
+        (
+            "At L = 2 µm the same three changes are {{ lim_sd_l2_lo_worst_pct }} % / "
+            "{{ lim_sd_l2_hi_worst_pct }} %, {{ lim_sd_l2_lo_acc_pct }} % / {{ lim_sd_l2_hi_acc_pct }} % "
+            "and {{ lim_sd_l2_lo_inv_pct }} % / {{ lim_sd_l2_hi_inv_pct }} %"
+        ),
+        (
+            "There the 5e19 change is {{ lim_sd_ratio_acc }} times the Lmin change in accumulation and "
+            "{{ lim_sd_ratio_worst }} times the Lmin change at worst."
+        ),
+        "The peak and the straggle together set how far the p⁺ edge reaches under the gate.",
+        "Fixing XJ is a modelling choice that couples the peak and the straggle.",
+    ):
+        assert sentence in section, sentence
+    for gid in lf.SD_CELLS.values():
+        assert f"{{repo}}`results/sd-sensitivity/pfet_05v0-{gid}.json`" in section, gid
+    for sentence in (
+        "## The source/drain peak moves the 2D Cgg",
+        (
+            "The pfet source/drain peak, `sd_peak_cm3` = 1e20 cm⁻³, is a `literature` value, not a "
+            "card value."
+        ),
+        "With the junction depth {term}`XJ` fixed, the peak also sets the straggle.",
+        (
+            "The runs are the calibrated cells at W = 10 µm with the fitted poly length bias, at 21 "
+            "gate biases"
+        ),
+    ):
+        assert sentence in section, sentence
+    # both palettes' captions draw the calibrated values, and no sentence on the page gives the
+    # gate edges as the cause any more
+    assert section.count("source/drain doping at the calibrated values for the peaks") == 2
+    assert "matters at the gate edges" not in page
+    assert (
+        "**The pfet source/drain peak is uncertain** and moves the 2D Cgg, most at Lmin "
+        "({ref}`moscap2d-sd`)." in page
+    )
+    # the runs sentence on the records: W = 10 um, 21 biases, the fitted (nonzero) bias
+    from gf180tcad.reference import geometry_of
+
+    for gid in lf.SD_CELLS.values():
+        assert geometry_of("pfet_05v0", gid).w_um == 10, gid
+        for peak, run in lf.sd_record(gid)["peaks"].items():
+            assert len(run["vg"]) == 21, (gid, peak)
+            assert run["poly_bias_nm"] > 0 and run["edge_fit"] is not None, (gid, peak)
+    holds("The length ratio, 0.5 / 2, is", ["lim_sd_ratio_length"])
+    holds("The 2D Lmin depletion Cgg therefore carries up to",
+          ["lim_sd_lmin_lo_worst_pct", "lim_sd_lmin_hi_worst_pct"])  # fmt: skip
+    data = _page_text("comparison/process-data.md")
+    i = data.index("Halving or doubling it changes its {term}`Cgg` by at most")
+    text = data[i : data.index(". ", i)]
+    assert (
+        text.index("{{ lim_sd_lmin_max_pct }}")
+        < text.index("{{ lim_sd_l2_max_pct }}")
+        < text.index("L = 2 µm")
+    )
+    assert "{term}`Lmin`" in text[: text.index("{{ lim_sd_l2_max_pct }}")]
+
+    changes = {tag: lf.sd_changes(gid) for tag, gid in lf.SD_CELLS.items()}
+    # sd_changes against the records, computed here on their own: the pfet accumulates at
+    # Vg = +5 V and inverts at -5 V, and the worst is the largest change in size
+    for tag, gid in lf.SD_CELLS.items():
+        peaks = json.loads(
+            (REPO_ROOT / "results" / "sd-sensitivity" / f"pfet_05v0-{gid}.json").read_text()
+        )["peaks"]
+        ref = peaks["1e+20"]
+        for key, peak in (("lo", "5e+19"), ("hi", "2e+20")):
+            rel = {v: (c / c0 - 1) * 100 for v, c, c0 in
+                   zip(ref["vg"], peaks[peak]["cgg_total_ff"], ref["cgg_total_ff"], strict=True)}  # fmt: skip
+            c = changes[tag][key]
+            assert math.isclose(c["acc"], rel[5.0], abs_tol=1e-12), (tag, key)
+            assert math.isclose(c["inv"], rel[-5.0], abs_tol=1e-12), (tag, key)
+            assert math.isclose(abs(c["worst"]), max(abs(x) for x in rel.values()), abs_tol=1e-12)
+            assert math.isclose(c["worst"], rel[c["worst_vg"]], abs_tol=1e-12), (tag, key)
+    digits = lf.STYLE["sd_pct_digits"]
+    for tag, gid in lf.SD_CELLS.items():
+        peaks = lf.sd_record(gid)["peaks"]
+        ref = peaks[lf.sd_peaks()[0]]
+        # depletion: the dip of the 1e20 curve, below the midpoint between its least value and
+        # the lower end of the sweep (the plateaus of accumulation and inversion)
+        least = min(ref["cgg_total_ff"])
+        half = least + (min(ref["cgg_total_ff"][0], ref["cgg_total_ff"][-1]) - least) / 2
+        for key, c in changes[tag].items():
+            k = ref["vg"].index(c["worst_vg"])
+            assert ref["cgg_total_ff"][k] < half, (tag, key, c["worst_vg"])
+            assert abs(c["worst"]) >= max(abs(c["acc"]), abs(c["inv"])), (tag, key)
+            for part in ("worst", "acc", "inv"):
+                want = (
+                    f"{c[part]:+.{digits}f}"
+                    if round(c[part], digits)
+                    else f"{abs(c[part]):.{digits}f}"
+                )
+                assert subs[f"lim_sd_{tag}_{key}_{part}_pct"] == want, (tag, key, part)
+        biggest = max(abs(c["worst"]) for c in changes[tag].values())
+        bound = float(subs[f"lim_sd_{tag}_max_pct"])
+        assert biggest <= bound < biggest + 10**-digits, (tag, biggest, bound)
+    for key in ("lo", "hi"):
+        for part in ("worst", "acc", "inv"):
+            assert abs(changes["l2"][key][part]) < abs(changes["lmin"][key][part]), (key, part)
+    assert subs["lim_sd_ratio_length"] == "0.25"
+    lo, l2 = changes["lmin"]["lo"], changes["l2"]["lo"]
+    assert subs["lim_sd_ratio_worst"] == f"{abs(l2['worst'] / lo['worst']):.2f}"
+    assert subs["lim_sd_ratio_acc"] == f"{abs(l2['acc'] / lo['acc']):.2f}"
+    assert math.isclose(float(subs["lim_sd_ratio_acc"]),
+                        abs(changes["l2"]["lo"]["acc"] / changes["lmin"]["lo"]["acc"]), abs_tol=0.005)  # fmt: skip
+    # the figure draws the records' profiles: its straggles are the records'
+    profiles = [(p["peak"], p["straggle_um"]) for p in lf.sd_profiles()["peaks"]]
+    for gid in lf.SD_CELLS.values():
+        for peak, run in lf.sd_record(gid)["peaks"].items():
+            (s,) = [v for k, v in profiles if math.isclose(k, float(peak))]
+            assert math.isclose(s, run["sd_straggle_um"], rel_tol=1e-12), (gid, peak)
+
+
+@pytest.mark.parametrize("tree", ["sd-sensitivity", "depletion-shift"])
+def test_records_are_the_manifests(tree):
+    """Each record of ``tree`` under results/ has the sha256 results/MANIFEST.sha256 lists for it,
+    and every record there is listed, so an edit to a record that keeps the pages' claims true
+    still fails here."""
+    listed = {}
+    for line in (REPO_ROOT / "results" / "MANIFEST.sha256").read_text().splitlines():
+        digest, path = line.split(maxsplit=1)
+        if path.startswith(f"{tree}/"):
+            listed[path] = digest
+    files = sorted((REPO_ROOT / "results" / tree).glob("*.json"))
+    assert files and {f"{tree}/{f.name}" for f in files} == set(listed)
+    for f in files:
+        assert hashlib.sha256(f.read_bytes()).hexdigest() == listed[f"{tree}/{f.name}"], f.name

@@ -392,50 +392,29 @@ def test_charge_conservation(driver, device):
         assert abs(total / cgg - 1) < 1e-3, (ac["vg"][i], total, cgg)
 
 
-class SdSensitivity(AssertionError):
-    """pfet Cgg moves by >= 0.1 % for a factor of 2 in sd_peak_cm3 (the xfail signature)."""
-
-
-# At Lmin the S/D peak is load-bearing (Task 11 report): with XJ fixed the peak sets the
-# straggle (44.5 / 42.0 / 39.9 nm for 5e19 / 1e20 / 2e20) and so how far the p+ edge reaches
-# under the 0.5 um gate, an edge effect of about 1/L. Measured worst change against 1e20, in
-# depletion: -1.52 % (5e19) and +1.25 % (2e20); accumulation -0.56 % / +0.50 %; inversion
-# -0.030 % / +0.032 %. Strict: an unexpected pass fails, and only SdSensitivity xfails.
-_SD_LMIN_REASON = (
-    "sd_peak_cm3 is load-bearing at Lmin (0.5 um): Cgg moves -1.52 % / +1.25 % (worst, "
-    "depletion) for 5e19 / 2e20 against 1e20; fixed XJ couples peak and straggle"
-)
-# At L = 2 um it is load-bearing too (issue #203, first run with a 2D job's memory): worst
-# -0.528 % (5e19) / +0.442 % (2e20) in depletion at Vg = 0 V, -0.151 % / +0.137 % at +5 V and
-# -0.008 % / +0.009 % at -5 V. Issue #203 replaces the 0.1 % bound with these measured numbers.
-_SD_L2_REASON = (
-    "sd_peak_cm3 is load-bearing at L = 2 um too (issue #203): Cgg moves -0.53 % / +0.44 % "
-    "(worst, depletion) for 5e19 / 2e20 against 1e20"
-)
+#: How far a rerun of a source/drain peak cell may move Cgg from its record, relative: the same
+#: code builds and solves it (``variant.run``), so only a change of the code or image moves it.
+SD_RERUN_TOL = 1e-6
 
 
 @pytest.mark.sandbox
-@pytest.mark.parametrize(
-    "case",
-    [
-        pytest.param(
-            "sd_pfet_05v0_lmin",
-            marks=pytest.mark.xfail(strict=True, raises=SdSensitivity, reason=_SD_LMIN_REASON),
-        ),
-        pytest.param(
-            "sd_pfet_05v0_l2",
-            marks=pytest.mark.xfail(strict=True, raises=SdSensitivity, reason=_SD_L2_REASON),
-        ),
-    ],
-)
-def test_pfet_sd_doping_insensitive(driver, case):
-    """pfet Cgg changes by < 0.1 % at every bias for sd_peak_cm3 in {5e19, 1e20, 2e20}."""
+@pytest.mark.parametrize(("case", "gid"), [("sd_pfet_05v0_lmin", "w10p0_l0p50"),
+                                           ("sd_pfet_05v0_l2", "w10p0_l2p00")])  # fmt: skip
+def test_pfet_sd_rerun_matches_the_record(driver, case, gid):
+    """The driver's rerun of the pfet cell ``gid`` at each source/drain peak has the record's
+    peaks, biases and straggles, and its Cgg within SD_RERUN_TOL of the record's at every bias
+    (results/sd-sensitivity, issue #203; the pages' numbers come from the records)."""
+    record = json.loads(
+        (sandbox.REPO_ROOT / "results" / "sd-sensitivity" / f"pfet_05v0-{gid}.json").read_text()
+    )
     d = driver[case]
-    ref = d[repr(1e20)]["c_per_area"]
-    for peak in (5e19, 2e20):
-        worst = max(abs(a / b - 1) for a, b in zip(d[repr(peak)]["c_per_area"], ref, strict=True))
-        if not worst < 1e-3:
-            raise SdSensitivity(f"{case}: sd_peak_cm3 {peak!r}: worst |dC/C| {worst!r} >= 1e-3")
+    assert set(d) == set(record["peaks"])
+    for peak, run in record["peaks"].items():
+        assert d[peak]["vg"] == run["vg"], peak
+        assert math.isclose(d[peak]["sd_straggle_um"], run["sd_straggle_um"], rel_tol=1e-12), peak
+        worst = max(abs(a / b - 1) for a, b in zip(d[peak]["cgg_total_ff"], run["cgg_total_ff"],
+                                                    strict=True))  # fmt: skip
+        assert worst < SD_RERUN_TOL, (peak, worst)
 
 
 @pytest.mark.sandbox
