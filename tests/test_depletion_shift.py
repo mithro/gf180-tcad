@@ -923,8 +923,10 @@ def test_width_scaled_cell_is_its_w10_cell_scaled(tag):
     text = " ".join(page.split())
     end = text.index(" ".join(moves.split())) + len(" ".join(moves.split()))
     assert text[end:].startswith(" Only the SPICE target differs."), text[end : end + 60]
-    # and the paragraph ends there
-    assert "Only the SPICE target differs.\n\n" in page, tag
+    # and the paragraph that holds the solve sentence ends there
+    paras = [" ".join(p.split()) for p in page.split("\n\n")]
+    (para,) = [p for p in paras if f"Its 2D solve is the {base} cell's, scaled by width" in p]
+    assert para.endswith(f"{moves} Only the SPICE target differs."), para
     # the paragraph sits between the opening and the section's first figure
     opening = _sentences_with(page, f"lim_dshift_{tag}_committed_dep_mv")[0]
     i, j = text.index(" ".join(opening.split())), text.index(" ".join(solve.split()))
