@@ -859,25 +859,32 @@ def test_swept_section_names_its_cell(tag):
 
 
 def test_unswept_list_is_the_cells_without_a_record():
-    """The page's list of the calibrated 2D cells not swept names exactly the cells with no
-    depletion-shift record, by device, in the order L then W."""
-    import re
-
+    """The page's paragraph on the calibrated 2D cells not swept is exactly the one the records
+    give: it names the cells with no depletion-shift record, by device, in the order L then W,
+    leaves out a device with none, and is absent when every cell is swept."""
     page = " ".join((REPO_ROOT / "docs/limitations/moscap2d.md").read_text("utf-8").split())
-    para = page[page.index("The other calibrated 2D cells are not swept") :].split(
-        " (moscap2d-l10)"
-    )[0]
     tree = REPO_ROOT / "results" / "tcad" / "moscap2d"
+    sentences, total = [], 0
     for device in ("nfet_05v0", "pfet_05v0"):
         cells = sorted(p.name for p in (tree / device / "calibrated").iterdir())
         left = [g for g in cells if not (ROOT / f"{device}-{g}.json").exists()]
+        if not left:
+            continue
+        total += len(left)
         geoms = [geometry_of(device, g) for g in left]
         named = [f"W = {g.w_um:g} µm" if g.w_um != 10 else f"L = {g.l_um:g} µm"
                  for g in sorted(geoms, key=lambda g: (g.w_um != 10, g.l_um))]  # fmt: skip
-        want = named[0] if len(named) == 1 else ", ".join(named[:-1]) + " and " + named[-1]
-        kind = device[:4]
-        found = re.search(rf"For the {kind} they are at (.+?)\.(?: |$)", para)
-        assert found and found.group(1) == want, (device, found and found.group(1), want)
+        at = named[0] if len(named) == 1 else ", ".join(named[:-1]) + " and " + named[-1]
+        verb = "it is" if len(left) == 1 else "they are"
+        sentences.append(f"For the {device[:4]} {verb} at {at}.")
+    opening = "The other calibrated 2D cell"
+    if not total:
+        assert opening not in page
+        return
+    head = f"{opening} is not swept" if total == 1 else f"{opening}s are not swept"
+    want = " ".join([f"{head} (issue #108).", *sentences])
+    para = page[page.index(opening) :].split(" (moscap2d-l10)")[0]
+    assert para == want, (para, want)
 
 
 @pytest.mark.parametrize("tag", list(SWEPT))
