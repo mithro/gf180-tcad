@@ -43,7 +43,16 @@ from gf180tcad.explain import data
 from gf180tcad.explain import figures as ef
 from gf180tcad.sandbox import REPO_ROOT
 from gf180tcad.spice import xyce
-from gf180tcad.tcad import analytic, meshconv, moscap1d, moscap2d, process, stack
+from gf180tcad.tcad import (
+    analytic,
+    calibration,
+    calibration_file,
+    meshconv,
+    moscap1d,
+    moscap2d,
+    process,
+    stack,
+)
 from gf180tcad.tcad.mesh import MeshSpec
 
 STYLE = {
@@ -112,6 +121,8 @@ STYLE = {
     "sd_lateral_um": (-0.15, 0.15),
     "sd_points": 601,
     "sd_factors": (0.5, 1.0, 2.0),
+    # decimals of the source/drain peak changes, in percent
+    "sd_pct_digits": 2,
     # The doping axis spans from this factor below the body doping to this factor above the peak.
     "sd_headroom": 3.0,
     # The C/Cox figure: room above and below the curves (fraction of Cox).
@@ -973,8 +984,77 @@ def _memory_trim_substitutions(roots: Roots) -> dict[str, str]:
 SD_DEVICE = "pfet_05v0"
 
 
+#: The cells of the source/drain peak records (results/sd-sensitivity, issue #203): the shortest
+#: calibrated pfet gate and L = 2 um, by the tag of their substitutions.
+SD_CELLS = {"lmin": "w10p0_l0p50", "l2": "w10p0_l2p00"}
+#: The peak the records' changes are measured from, and the other two, by their record keys.
+SD_REF_PEAK = "1e+20"
+SD_OTHER_PEAKS = {"lo": "5e+19", "hi": "2e+20"}
+
+
+def sd_record(gid: str, roots: Roots = DEFAULT_ROOTS) -> dict:
+    """The committed source/drain peak record of the pfet cell ``gid`` (one of
+    :data:`SD_CELLS`): the calibrated 2D cell, with the fitted poly length bias, at each peak."""
+    path = Path(roots.spice).parent / "sd-sensitivity" / f"{SD_DEVICE}-{gid}.json"
+    return json.loads(path.read_text("utf-8"))
+
+
+def sd_changes(gid: str, roots: Roots = DEFAULT_ROOTS) -> dict[str, dict[str, float]]:
+    """The signed change of Cgg in percent against :data:`SD_REF_PEAK` of each peak of
+    :data:`SD_OTHER_PEAKS` (by its key) in :func:`sd_record`: ``worst`` (the largest in size over
+    the sweep), ``worst_vg`` (its gate bias, V), ``acc`` (at Vg = +5 V, accumulation) and
+    ``inv`` (at Vg = -5 V, inversion)."""
+    peaks = sd_record(gid, roots)["peaks"]
+    ref = peaks[SD_REF_PEAK]
+    out = {}
+    for key, peak in SD_OTHER_PEAKS.items():
+        run = peaks[peak]
+        if run["vg"] != ref["vg"]:
+            raise ValueError(f"{gid}: peak {peak} swept other biases than {SD_REF_PEAK}")
+        d = [(c / c0 - 1) * 100 for c, c0 in zip(run["cgg_total_ff"], ref["cgg_total_ff"],
+                                                  strict=True)]  # fmt: skip
+        k = max(range(len(d)), key=lambda i: abs(d[i]))
+        out[key] = {"worst": d[k], "worst_vg": ref["vg"][k], "acc": d[ref["vg"].index(5.0)],
+                    "inv": d[ref["vg"].index(-5.0)]}  # fmt: skip
+    return out
+
+
+def _sd_substitutions(roots: Roots) -> dict[str, str]:
+    """The source/drain peak numbers (:func:`sd_changes` of each :data:`SD_CELLS` cell, ``<c>``
+    its tag): per peak key ``<p>`` of :data:`SD_OTHER_PEAKS` the signed changes in percent
+    ``lim_sd_<c>_<p>_{worst,acc,inv}_pct``; ``lim_sd_<c>_max_pct``, the largest change in size
+    rounded up (the "at most" of the text); the L = 2 um to Lmin ratios of the 5e19 changes'
+    sizes in accumulation and at worst (``lim_sd_ratio_acc``, ``lim_sd_ratio_worst``) and the
+    length ratio (``lim_sd_ratio_length``); and each peak's straggle (``lim_sd_straggle_<p>_nm``,
+    ``<p>`` also ``ref``), which both records must agree on."""
+    digits = STYLE["sd_pct_digits"]
+    out: dict[str, str] = {}
+    changes = {tag: sd_changes(gid, roots) for tag, gid in SD_CELLS.items()}
+    for tag, ch in changes.items():
+        for key, c in ch.items():
+            for part in ("worst", "acc", "inv"):
+                out[f"lim_sd_{tag}_{key}_{part}_pct"] = _signed_unless_zero(c[part], digits)
+        biggest = max(abs(c["worst"]) for c in ch.values())
+        out[f"lim_sd_{tag}_max_pct"] = f"{math.ceil(biggest * 10**digits) / 10**digits:.{digits}f}"
+    lo, l2 = changes["lmin"]["lo"], changes["l2"]["lo"]
+    out["lim_sd_ratio_acc"] = f"{abs(l2['acc'] / lo['acc']):.2f}"
+    out["lim_sd_ratio_worst"] = f"{abs(l2['worst'] / lo['worst']):.2f}"
+    from gf180tcad.reference import geometry_of
+
+    lengths = {tag: geometry_of(SD_DEVICE, gid).l_um for tag, gid in SD_CELLS.items()}
+    out["lim_sd_ratio_length"] = f"{lengths['lmin'] / lengths['l2']:.2f}"
+    straggles = [{k: v["sd_straggle_um"] for k, v in sd_record(gid, roots)["peaks"].items()}
+                 for gid in SD_CELLS.values()]  # fmt: skip
+    if any(abs(a[k] - straggles[0][k]) > 1e-12 for a in straggles for k in a):
+        raise ValueError("the source/drain records disagree on a peak's straggle")
+    for key, peak in {**SD_OTHER_PEAKS, "ref": SD_REF_PEAK}.items():
+        out[f"lim_sd_straggle_{key}_nm"] = f"{straggles[0][peak] * 1e3:.1f}"
+    return out
+
+
 def sd_profiles(device: str = SD_DEVICE) -> dict:
-    """The source/drain doping of ``device`` at the start values for the peaks of
+    """The source/drain doping of ``device`` at the calibrated values (the values of the source/drain
+    peak records, :func:`sd_record`) for the peaks of
     :data:`STYLE` ``sd_factors`` × the process file's peak: per peak the straggle
     (:func:`gf180tcad.tcad.stack.sd_straggle_um`), the vertical Gaussian inside the source/drain,
     away from the gate edge (where the lateral factor below is 1), and the
@@ -982,6 +1062,7 @@ def sd_profiles(device: str = SD_DEVICE) -> dict:
     :data:`gf180tcad.tcad.stack.LATERAL_STRAGGLE_RATIO` (the lateral mask-edge factor
     (1 − erf(x / (√2 s))) / 2 of the plugin's ``doping.Lateral``)."""
     proc = process.load(device)
+    proc = proc.with_values(calibration.read(calibration_file(device), device))
     v = proc.values()
     y = np.linspace(*STYLE["sd_depth_um"], STYLE["sd_points"])
     x = np.linspace(*STYLE["sd_lateral_um"], STYLE["sd_points"])
@@ -2758,6 +2839,7 @@ def substitutions(roots: Roots = DEFAULT_ROOTS) -> dict[str, str]:
         **_long_cell_substitutions(roots),
         **_precision_substitutions(roots),
         **_dshift_substitutions(roots),
+        **_sd_substitutions(roots),
         **_memory_trim_substitutions(roots),
         **_two_d_validation_substitutions(roots),
         **_edge_split_substitutions(roots),

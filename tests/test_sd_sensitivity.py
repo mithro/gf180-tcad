@@ -264,3 +264,91 @@ def test_grid_is_on_the_2d_jobs_grid():
     """Every bias of U_GRID is a bias of the committed 2D cells' sweep (CV_VG), so the 1e20 run
     can be compared with the committed cell at each of them."""
     assert set(_load("variant").U_GRID) <= set(process.CV_VG)
+
+
+def _page_text(rel: str) -> str:
+    """The page ``rel`` under docs/, whitespace joined."""
+    return " ".join((REPO_ROOT / "docs" / rel).read_text("utf-8").split())
+
+
+def test_sd_numbers_are_the_records():
+    """The source/drain peak section of docs/limitations/moscap2d.md and its sentence on
+    docs/comparison/process-data.md print the records' numbers (results/sd-sensitivity, through
+    limitations_figures' lim_sd_* substitutions), each key in the sentence that names it, and
+    what the sentences claim holds on the records: the largest change of each peak is in
+    depletion (at a bias where the 1e20 Cgg is below both ends of the sweep), every change is
+    smaller at L = 2 um, "at most" rounds up, and the figure's straggles are the records'."""
+    import math
+
+    from gf180tcad import limitations_figures as lf
+
+    subs = lf.substitutions()
+    page = _page_text("limitations/moscap2d.md")
+    section = page[page.index("(moscap2d-sd)=") : page.index("(moscap2d-l2)=")]
+
+    def holds(start: str, keys: list[str]) -> None:
+        """The sentence that starts with ``start`` holds ``keys`` in that order."""
+        i = section.index(start)
+        end = section.index(". ", i)
+        text = section[i:end]
+        pos = [text.index(f"{{{{ {k} }}}}") for k in keys]
+        assert pos == sorted(pos), (start, keys)
+
+    assert "A factor of two in the peak moves the pfet Cgg most in depletion." in section
+    assert "The changes are smaller at L = 2 µm." in section
+    holds("At the calibrated values it is",
+          ["lim_sd_straggle_lo_nm", "lim_sd_straggle_ref_nm", "lim_sd_straggle_hi_nm"])  # fmt: skip
+    holds(
+        "At {term}`Lmin` (0.5 µm) the peaks",
+        ["lim_sd_lmin_lo_worst_pct", "lim_sd_lmin_hi_worst_pct"],
+    )
+    holds("In accumulation they move it by", ["lim_sd_lmin_lo_acc_pct", "lim_sd_lmin_hi_acc_pct",
+                                              "lim_sd_lmin_lo_inv_pct", "lim_sd_lmin_hi_inv_pct"])  # fmt: skip
+    holds("At L = 2 µm the same three changes are",
+          [f"lim_sd_l2_{p}_{part}_pct" for part in ("worst", "acc", "inv") for p in ("lo", "hi")])  # fmt: skip
+    holds("There the 5e19 change is", ["lim_sd_ratio_acc", "lim_sd_ratio_worst"])
+    holds("The length ratio, 0.5 / 2, is", ["lim_sd_ratio_length"])
+    holds("The 2D Lmin depletion Cgg therefore carries up to",
+          ["lim_sd_lmin_lo_worst_pct", "lim_sd_lmin_hi_worst_pct"])  # fmt: skip
+    data = _page_text("comparison/process-data.md")
+    i = data.index("Halving or doubling it changes its {term}`Cgg` by at most")
+    text = data[i : data.index(". ", i)]
+    assert (
+        text.index("{{ lim_sd_lmin_max_pct }}")
+        < text.index("{{ lim_sd_l2_max_pct }}")
+        < text.index("L = 2 µm")
+    )
+    assert "{term}`Lmin`" in text[: text.index("{{ lim_sd_l2_max_pct }}")]
+
+    changes = {tag: lf.sd_changes(gid) for tag, gid in lf.SD_CELLS.items()}
+    digits = lf.STYLE["sd_pct_digits"]
+    for tag, gid in lf.SD_CELLS.items():
+        peaks = lf.sd_record(gid)["peaks"]
+        ref = peaks[lf.SD_REF_PEAK]
+        ends = min(ref["cgg_total_ff"][0], ref["cgg_total_ff"][-1])
+        for key, c in changes[tag].items():
+            k = ref["vg"].index(c["worst_vg"])
+            assert ref["cgg_total_ff"][k] < ends, (tag, key)  # in depletion
+            assert abs(c["worst"]) >= max(abs(c["acc"]), abs(c["inv"])), (tag, key)
+            for part in ("worst", "acc", "inv"):
+                want = (
+                    f"{c[part]:+.{digits}f}"
+                    if round(c[part], digits)
+                    else f"{abs(c[part]):.{digits}f}"
+                )
+                assert subs[f"lim_sd_{tag}_{key}_{part}_pct"] == want, (tag, key, part)
+        biggest = max(abs(c["worst"]) for c in changes[tag].values())
+        bound = float(subs[f"lim_sd_{tag}_max_pct"])
+        assert biggest <= bound < biggest + 10**-digits, (tag, biggest, bound)
+    for key in ("lo", "hi"):
+        for part in ("worst", "acc", "inv"):
+            assert abs(changes["l2"][key][part]) < abs(changes["lmin"][key][part]), (key, part)
+    assert subs["lim_sd_ratio_length"] == "0.25"
+    assert math.isclose(float(subs["lim_sd_ratio_acc"]),
+                        abs(changes["l2"]["lo"]["acc"] / changes["lmin"]["lo"]["acc"]), abs_tol=0.005)  # fmt: skip
+    # the figure draws the records' profiles: its straggles are the records'
+    profiles = [(p["peak"], p["straggle_um"]) for p in lf.sd_profiles()["peaks"]]
+    for gid in lf.SD_CELLS.values():
+        for peak, run in lf.sd_record(gid)["peaks"].items():
+            (s,) = [v for k, v in profiles if math.isclose(k, float(peak))]
+            assert math.isclose(s, run["sd_straggle_um"], rel_tol=1e-12), (gid, peak)

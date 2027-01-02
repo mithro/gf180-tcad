@@ -327,9 +327,10 @@ Solid: the first run of each precision; dashed: the second.
 ## The source/drain peak matters at the gate edges
 
 The pfet source/drain peak, `sd_peak_cm3` = 1e20 cm⁻³, is a `literature` value, not a card value.
-With the junction depth {term}`XJ` fixed, the peak also sets the straggle (44.5, 42.0 and 39.9 nm
-for 5e19, 1e20 and 2e20 cm⁻³), and so how far the p⁺ edge reaches under the gate: fixing XJ is a
-modelling choice that couples the two.
+With the junction depth {term}`XJ` fixed, the peak also sets the straggle. At the calibrated
+values it is {{ lim_sd_straggle_lo_nm }}, {{ lim_sd_straggle_ref_nm }} and {{ lim_sd_straggle_hi_nm }} nm
+for 5e19, 1e20 and 2e20 cm⁻³, and it sets how far the p⁺ edge reaches under the gate. Fixing XJ
+is a modelling choice that couples the two.
 
 The three profiles are in {numref}`fig-moscap2d-sd`.
 
@@ -338,7 +339,7 @@ The three profiles are in {numref}`fig-moscap2d-sd`.
 :figclass: only-light
 :alt: Two plots of doping on a log axis. Top: three Gaussian curves against depth that all cross a dashed body-doping line at the same depth, XJ. Bottom: the same three along the surface, falling under the gate and reaching the body doping at slightly different distances.
 
-The {term}`pfet_05v0` source/drain doping at the start values for the peaks 5e19, 1e20 and 2e20
+The {term}`pfet_05v0` source/drain doping at the calibrated values for the peaks 5e19, 1e20 and 2e20
 cm⁻³, with {term}`XJ` fixed ({py:func}`gf180tcad.tcad.stack.sd_straggle_um`). Top: against depth
 inside the source/drain, away from the gate edge. Bottom: along the surface, the gate edge
 at 0, where each is half its peak. The dashed line is the body doping.
@@ -348,29 +349,40 @@ at 0, where each is half its peak. The dashed line is the body doping.
 :figclass: only-dark
 :alt: Two plots of doping on a log axis. Top: three Gaussian curves against depth that all cross a dashed body-doping line at the same depth, XJ. Bottom: the same three along the surface, falling under the gate and reaching the body doping at slightly different distances.
 
-The {term}`pfet_05v0` source/drain doping at the start values for the peaks 5e19, 1e20 and 2e20
+The {term}`pfet_05v0` source/drain doping at the calibrated values for the peaks 5e19, 1e20 and 2e20
 cm⁻³, with {term}`XJ` fixed ({py:func}`gf180tcad.tcad.stack.sd_straggle_um`). Top: against depth
 inside the source/drain, away from the gate edge. Bottom: along the surface, the gate edge
 at 0, where each is half its peak. The dashed line is the body doping.
 ```
 
 
-A factor of two in the peak moves the pfet Cgg most in depletion. At {term}`Lmin` (0.5 µm) the
-peaks 5e19 and 2e20 cm⁻³ against 1e20 cm⁻³ move it by −1.52 % / +1.25 % at worst. In accumulation they
-move it by −0.56 % / +0.50 %, and in inversion by −0.03 % / +0.03 %. At L = 2 µm the same three
-changes are −0.53 % / +0.44 %, −0.15 % / +0.14 % and −0.01 % / +0.01 %
+A factor of two in the peak moves the pfet Cgg most in depletion. The runs are the calibrated
+cells at W = 10 µm with the fitted poly length bias, at 21 gate biases
+({repo}`results/sd-sensitivity/pfet_05v0-w10p0_l0p50.json`,
+{repo}`results/sd-sensitivity/pfet_05v0-w10p0_l2p00.json`).
+
+At {term}`Lmin` (0.5 µm) the peaks 5e19 and 2e20 cm⁻³ against 1e20 cm⁻³ move it by
+{{ lim_sd_lmin_lo_worst_pct }} % / {{ lim_sd_lmin_hi_worst_pct }} % at worst. In accumulation they
+move it by {{ lim_sd_lmin_lo_acc_pct }} % / {{ lim_sd_lmin_hi_acc_pct }} %, and in inversion by
+{{ lim_sd_lmin_lo_inv_pct }} % / {{ lim_sd_lmin_hi_inv_pct }} %. At L = 2 µm the same three changes
+are {{ lim_sd_l2_lo_worst_pct }} % / {{ lim_sd_l2_hi_worst_pct }} %,
+{{ lim_sd_l2_lo_acc_pct }} % / {{ lim_sd_l2_hi_acc_pct }} % and
+{{ lim_sd_l2_lo_inv_pct }} % / {{ lim_sd_l2_hi_inv_pct }} %
 ([issue #203](https://github.com/mithro/gf180-tcad/issues/203)).
 
-The effect is at the gate edges, so it falls as L grows. At L = 2 µm it is 0.27 times the Lmin
-change in accumulation and 0.35 times the worst change in depletion. The length ratio, 0.5 / 2,
-is 0.25 (all three our arithmetic).
+The changes are smaller at L = 2 µm. There the 5e19 change is {{ lim_sd_ratio_acc }} times the
+Lmin change in accumulation and {{ lim_sd_ratio_worst }} times the Lmin change at worst. The
+length ratio, 0.5 / 2, is {{ lim_sd_ratio_length }}.
 
-The 2D Lmin depletion Cgg therefore carries up to −1.52 % / +1.25 % from this value. This
-belongs in the uncertainty list of the calibration and the comparison (Phase 2 plan:
+The 2D Lmin depletion Cgg therefore carries up to {{ lim_sd_lmin_lo_worst_pct }} % /
+{{ lim_sd_lmin_hi_worst_pct }} % from this value. This belongs in the uncertainty list of the
+calibration and the comparison (Phase 2 plan:
 {repo}`calibration <docs/superpowers/plans/2026-10-18-phase2-gplugins-devsim-moscap.md#task-12-calibrate-against-spice-cggvg>`,
 {repo}`results pages <docs/superpowers/plans/2026-10-18-phase2-gplugins-devsim-moscap.md#task-13a-tcad-results-and-docs-pages>`).
-The test {test}`tests/tcad/test_moscap2d.py::test_pfet_sd_doping_insensitive` keeps the 0.1 %
-bound, as a {term}`strict expected failure` at both lengths on the sensitivity assertion only.
+The test {test}`tests/test_sd_sensitivity.py::test_sd_numbers_are_the_records` checks these
+numbers against the records. The sandbox test
+{test}`tests/tcad/test_moscap2d.py::test_pfet_sd_rerun_matches_the_record` reruns the cells and
+compares them with the records.
 
 (moscap2d-l2)=
 

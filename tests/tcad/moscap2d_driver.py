@@ -23,7 +23,6 @@ VG_AC = (-5.0, -2.0, 0.0, 1.0, 2.0, 5.0)
 # The uniform (2D = 1D) structure's length (um): the result does not depend on it (Neumann
 # sides); 1 um keeps the mesh small.
 UNIFORM_L_UM = 1.0
-SD_PEAKS = (5e19, 1e20, 2e20)
 
 
 def _pol(proc) -> float:
@@ -101,22 +100,24 @@ def case_ac(device: str) -> dict:
     }
 
 
-def case_sd(l_um: float) -> dict:
-    """pfet Cgg for three source/drain peaks at W = 10 um and gate length ``l_um``."""
-    from gf180tcad.devices import Geometry
+def case_sd(gid: str) -> dict:
+    """The pfet cell ``gid`` at each source/drain peak, run as its record's runs were: through
+    ``variant.run`` of experiments/sd-sensitivity (the calibrated values with the fitted poly
+    length bias, the committed geometry, the same 21 biases and mesh). Per peak (its ``repr``, the
+    record's key) the biases, the Cgg and the straggle."""
+    import importlib.util
 
-    proc = process.load("pfet_05v0")
-    g = Geometry(10.0, l_um, "calibration")
-    mesh = meshconv.selected_spec("pfet_05v0", 2)
-    vg = tuple(-v + 0.0 for v in VG21)
+    path = Path(__file__).resolve().parents[2] / "experiments" / "sd-sensitivity" / "variant.py"
+    spec = importlib.util.spec_from_file_location("sd_sensitivity_variant", path)
+    variant = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(variant)
     out = {}
-    for peak in SD_PEAKS:
-        xs = stack.build(proc, stack.cell("pfet_05v0", g), with_sd=True, sd_peak_cm3=peak)
-        cv = moscap2d.simulate(
-            proc, g, vg=vg, with_sd=True, method="qs", mesh=mesh, structure=xs,
-            mesh_file=OUT / f"sd_{peak!r}.msh",
-        )  # fmt: skip
-        out[repr(peak)] = {**_curve(cv), "straggle_um": xs.sd_straggle_um}
+    for peak in variant.PEAKS:
+        work = OUT / f"sd_{gid}_{peak!r}"
+        work.mkdir(parents=True, exist_ok=True)
+        d = variant.run(gid, peak, work)
+        out[repr(peak)] = {"vg": d["vg"], "cgg_total_ff": d["cgg_total_ff"],
+                           "sd_straggle_um": d["sd_straggle_um"]}  # fmt: skip
     return out
 
 
@@ -243,8 +244,8 @@ CASES = {
     **{f"uniform_{d}": (lambda d=d: case_uniform(d)) for d in process.DEVICES},
     **{f"nosd_{d}": (lambda d=d: case_nosd(d)) for d in process.DEVICES},
     **{f"ac_{d}": (lambda d=d: case_ac(d)) for d in process.DEVICES},
-    "sd_pfet_05v0_lmin": lambda: case_sd(0.5),
-    "sd_pfet_05v0_l2": lambda: case_sd(2.0),
+    "sd_pfet_05v0_lmin": lambda: case_sd("w10p0_l0p50"),
+    "sd_pfet_05v0_l2": lambda: case_sd("w10p0_l2p00"),
     "dualgate": case_dualgate,
 }
 
