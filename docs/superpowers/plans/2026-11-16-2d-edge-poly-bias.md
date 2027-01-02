@@ -133,9 +133,10 @@ E4 follows E3b.
   - [x] The harness, [`experiments/sd-sensitivity`](../../../experiments/sd-sensitivity/README.md) (PR #369): `variant.py` builds the committed cell at one peak, `run.py` runs a cell's peaks, `record.py` writes `results/sd-sensitivity/pfet_05v0-<gid>.json`. Host tests: [`tests/test_sd_sensitivity.py`](../../../tests/test_sd_sensitivity.py).
     - As built: no `variant` module shared with E1. The cell is the committed one; only `sd_peak_cm3` differs, given to `stack.build`, which keeps the junction depth.
     - As built: the grid is the 2D test driver's 21 biases (`U_GRID`), so `case_sd` can call `variant.run` and its sandbox rerun can equal the record.
-  - [ ] The six runs (two cells, three peaks), one 16 GiB job at a time, queued after the #108 cells; then the records, in their own PR.
-  - [ ] In that PR: `case_sd` calls `variant.run`; `test_pfet_sd_doping_insensitive` becomes the host test of the pages' numbers and the sandbox comparison with the record; the strict expected failures go; the pages' numbers come from the records.
+  - [x] The six runs (two cells, three peaks), one 16 GiB job at a time, queued after the #108 cells; then the records, in their own PR (#379). All six ended rc 0 on 2027-01-02 and 2027-01-03.
+  - [x] In that PR: `case_sd` calls `variant.run`; `test_pfet_sd_doping_insensitive` becomes the host test of the pages' numbers and the sandbox comparison with the record; the strict expected failures go; the pages' numbers come from the records.
     - Also a host test that each record's 1e20 curve equals the committed cell's `cv.csv` at its 21 biases, all of which are on the committed sweep (`test_grid_is_on_the_2d_jobs_grid`).
+    - As built: `test_record_reference_is_the_committed_cell` (within 1e-8 relative; the records differ by 6.4e-10 at most), `test_sd_numbers_are_the_records` and the sandbox `test_pfet_sd_rerun_matches_the_record`. The section's profile figure is drawn at the calibrated values, the records' values.
   - [ ] The `pfet_05v0.toml` note, in the next restamp, with #294 and #296.
 
 ## Task E4: check the depletion crossing

@@ -266,6 +266,39 @@ def test_grid_is_on_the_2d_jobs_grid():
     assert set(_load("variant").U_GRID) <= set(process.CV_VG)
 
 
+#: How far a record's 1e20 curve may be from the committed cell's cv.csv, relative. Both are the
+#: same cell at the same values; the record sweeps 21 biases and the committed job 201, so the
+#: solver's continuation path differs and the curves differ by solver noise (6.4e-10 at most on
+#: the committed records).
+RECORD_REF_TOL = 1e-8
+
+
+@pytest.mark.parametrize("gid", ["w10p0_l0p50", "w10p0_l2p00"])
+def test_record_reference_is_the_committed_cell(gid):
+    """Each record's 1e20 run is the committed calibrated 2D cell: its Cgg equals the committed
+    cv.csv's cgg_total within RECORD_REF_TOL at each of its 21 biases, all on that sweep, and its
+    calibration is the committed one."""
+    import csv
+    import io
+    import math
+
+    from gf180tcad.tcad import calibration, calibration_file
+
+    record = json.loads(
+        (REPO_ROOT / "results" / "sd-sensitivity" / f"pfet_05v0-{gid}.json").read_text()
+    )
+    ref = record["peaks"]["1e+20"]
+    path = REPO_ROOT / "results" / "tcad" / "moscap2d" / "pfet_05v0" / "calibrated" / gid / "cv.csv"
+    text = "".join(
+        line for line in path.read_text().splitlines(keepends=True) if not line.startswith("#")
+    )
+    committed = {float(r["vg"]): float(r["cgg_total"]) for r in csv.DictReader(io.StringIO(text))}
+    assert len(ref["vg"]) == 21 and set(ref["vg"]) <= set(committed)
+    for vg, c in zip(ref["vg"], ref["cgg_total_ff"], strict=True):
+        assert math.isclose(c, committed[vg], rel_tol=RECORD_REF_TOL), (gid, vg, c, committed[vg])
+    assert ref["calibration_sha256"] == calibration.sha256_file(calibration_file("pfet_05v0"))
+
+
 def _page_text(rel: str) -> str:
     """The page ``rel`` under docs/, whitespace joined."""
     return " ".join((REPO_ROOT / "docs" / rel).read_text("utf-8").split())
@@ -321,6 +354,21 @@ def test_sd_numbers_are_the_records():
     assert "{term}`Lmin`" in text[: text.index("{{ lim_sd_l2_max_pct }}")]
 
     changes = {tag: lf.sd_changes(gid) for tag, gid in lf.SD_CELLS.items()}
+    # sd_changes against the records, computed here on their own: the pfet accumulates at
+    # Vg = +5 V and inverts at -5 V, and the worst is the largest change in size
+    for tag, gid in lf.SD_CELLS.items():
+        peaks = json.loads(
+            (REPO_ROOT / "results" / "sd-sensitivity" / f"pfet_05v0-{gid}.json").read_text()
+        )["peaks"]
+        ref = peaks["1e+20"]
+        for key, peak in (("lo", "5e+19"), ("hi", "2e+20")):
+            rel = {v: (c / c0 - 1) * 100 for v, c, c0 in
+                   zip(ref["vg"], peaks[peak]["cgg_total_ff"], ref["cgg_total_ff"], strict=True)}  # fmt: skip
+            c = changes[tag][key]
+            assert math.isclose(c["acc"], rel[5.0], abs_tol=1e-12), (tag, key)
+            assert math.isclose(c["inv"], rel[-5.0], abs_tol=1e-12), (tag, key)
+            assert math.isclose(abs(c["worst"]), max(abs(x) for x in rel.values()), abs_tol=1e-12)
+            assert math.isclose(c["worst"], rel[c["worst_vg"]], abs_tol=1e-12), (tag, key)
     digits = lf.STYLE["sd_pct_digits"]
     for tag, gid in lf.SD_CELLS.items():
         peaks = lf.sd_record(gid)["peaks"]
